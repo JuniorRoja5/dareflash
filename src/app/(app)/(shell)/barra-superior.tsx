@@ -1,3 +1,4 @@
+import { SelectorIdiomaBarra } from "@/components/selector-idioma";
 import { ConmutadorTemaServidor } from "@/components/ui/conmutador-tema-servidor";
 
 import { BuscadorBarra } from "./buscador-barra";
@@ -46,6 +47,10 @@ export function BarraSuperior({
         {/* Tema claro/oscuro del sitio público. También para el INVITADO: es una preferencia de
             lectura, no de cuenta. En móvil la vía es la columna de acciones del perfil. */}
         <ConmutadorTemaServidor />
+
+        {/* Idioma (P5c1): botón discreto con el código, junto a la campana y la cuenta. También para
+            el INVITADO. Con un solo idioma servido no se pinta. */}
+        <SelectorIdiomaBarra conSesion={usuario !== null} />
 
         {/* Campana de avisos: solo con sesión. Su número lo lleva el contador compartido. */}
         {usuario && !esCuentaEmpresa ? <CampanaNotificaciones /> : null}

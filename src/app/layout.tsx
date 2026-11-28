@@ -63,10 +63,13 @@ export default async function RootLayout({
   const tema = temaDesdeCookie((await cookies()).get(TEMA_COOKIE)?.value);
   // EL IDIOMA Y LA ZONA DE QUIEN MIRA (Fase 11 · P1), para los componentes de cliente que formatean:
   // los mismos que usa el servidor, así el HTML hidrata igual a los dos lados (ver `lib/zona-espectador`).
-  const [idioma, zona, idiomaTextos] = await Promise.all([
+  // Y LOS IDIOMAS QUE SE PUEDEN ELEGIR (P5c1): con uno solo (producción hoy), no hay selector.
+  const { idiomasServidosAhora } = await import("@/server/idiomas-servidos");
+  const [idioma, zona, idiomaTextos, idiomasServidos] = await Promise.all([
     idiomaDeLaPeticion(),
     zonaDeLaPeticion(),
     idiomaDeTextosDeLaPeticion(),
+    idiomasServidosAhora(),
   ]);
   return (
     <html
@@ -81,7 +84,12 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_ZONA }} />
       </head>
       <body className="flex min-h-full flex-col">
-        <FormatoProvider idioma={idioma} zona={zona} idiomaTextos={idiomaTextos}>
+        <FormatoProvider
+          idioma={idioma}
+          zona={zona}
+          idiomaTextos={idiomaTextos}
+          idiomasServidos={idiomasServidos}
+        >
           {children}
         </FormatoProvider>
       </body>

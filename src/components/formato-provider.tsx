@@ -16,21 +16,37 @@ const Contexto = createContext<{
   idioma: Idioma;
   zona: ZonaHoraria | null;
   idiomaTextos: IdiomaDeTextos;
+  idiomasServidos: readonly Idioma[];
 } | null>(null);
 
 export function FormatoProvider({
   idioma,
   zona,
   idiomaTextos = idioma,
+  idiomasServidos = [IDIOMA_RAIZ],
   children,
 }: {
   idioma: Idioma;
   zona: ZonaHoraria | null;
   /** El de los TEXTOS y los enlaces (Fase 11 · P5b1): el mismo, o el pseudo-idioma `xx` en desarrollo. */
   idiomaTextos?: IdiomaDeTextos;
+  /**
+   * Los idiomas que se pueden ELEGIR (P5c1): los servidos en esta petición (`idiomasServidosAhora`). Con
+   * uno solo —producción hoy— el selector no se pinta. Por defecto, solo el de la raíz.
+   */
+  idiomasServidos?: readonly Idioma[];
   children: React.ReactNode;
 }) {
-  return <Contexto.Provider value={{ idioma, zona, idiomaTextos }}>{children}</Contexto.Provider>;
+  return (
+    <Contexto.Provider value={{ idioma, zona, idiomaTextos, idiomasServidos }}>
+      {children}
+    </Contexto.Provider>
+  );
+}
+
+/** Los idiomas que se pueden elegir. Fuera del proveedor, solo el de la raíz (= no hay selector). */
+export function useIdiomasServidos(): readonly Idioma[] {
+  return useContext(Contexto)?.idiomasServidos ?? [IDIOMA_RAIZ];
 }
 
 /**
@@ -48,6 +64,7 @@ export function useFormato(): {
   idioma: Idioma;
   zona: ZonaHoraria | null;
   idiomaTextos: IdiomaDeTextos;
+  idiomasServidos: readonly Idioma[];
 } {
   const v = useContext(Contexto);
   if (!v) throw new Error("useFormato fuera de FormatoProvider");

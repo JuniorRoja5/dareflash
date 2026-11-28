@@ -1,3 +1,4 @@
+import { PieIdioma } from "@/components/pie-idioma";
 import { TextosProvider } from "@/components/textos-provider";
 import { PieLegal } from "@/components/ui/pie-legal";
 import { textos, textosClienteDeLaPeticion } from "@/textos/servidor";
@@ -44,6 +45,8 @@ export default async function EntrarPage() {
           es donde más falta hace poder abrir la política. Sin barra inferior: /entrar está fuera del
           grupo `(app)`. */}
       <PieLegal />
+      {/* El idioma (P5c1): en el pie, porque aquí no hay barra ni menú. Con un solo idioma, nada. */}
+      <PieIdioma />
     </div>
   );
 }

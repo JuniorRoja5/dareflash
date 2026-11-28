@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ComponentProps, useCallback, useMemo } from "react";
 
-import { ruta, rutaSinIdioma } from "@/lib/idioma-ruta";
+import { rutaEnIdioma } from "@/lib/idioma-preferencia";
+import { ruta, rutaSinIdioma, type IdiomaDeTextos } from "@/lib/idioma-ruta";
 import { navegarDuro } from "@/lib/navegacion-dura";
 
 import { useIdiomaDeLaPagina } from "./formato-provider";
@@ -61,4 +62,16 @@ export function useNavegar() {
 export function useNavegarDuro(): (href: string) => void {
   const idioma = useIdiomaDeLaPagina();
   return useCallback((href: string) => navegarDuro(ruta(idioma, href)), [idioma]);
+}
+
+/**
+ * IR A LA MISMA PÁGINA EN OTRO IDIOMA (Fase 11 · P5c1): la del selector y la del aviso. En DURO, como el
+ * login: cambia el idioma de TODO lo pintado y lo pre-cargado. La ruta, la query y el ancla se leen de
+ * la barra del navegador al pulsar (`rutaEnIdioma`): no se pierde dónde estabas.
+ */
+export function useIrAIdioma(): (destino: IdiomaDeTextos) => void {
+  return useCallback(
+    (destino: IdiomaDeTextos) => navegarDuro(rutaEnIdioma(window.location, destino)),
+    [],
+  );
 }

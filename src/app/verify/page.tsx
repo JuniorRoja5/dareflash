@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { PieIdioma } from "@/components/pie-idioma";
 import { TextosProvider } from "@/components/textos-provider";
 import { textos, textosClienteDeLaPeticion } from "@/textos/servidor";
 
@@ -37,6 +38,8 @@ export default async function VerifyPage() {
           <TarjetaVerificacion />
         </Suspense>
       </TextosProvider>
+      {/* El idioma (P5c1): en el pie, porque aquí no hay barra ni menú. Con un solo idioma, nada. */}
+      <PieIdioma className="absolute inset-x-0 bottom-0" />
     </main>
   );
 }

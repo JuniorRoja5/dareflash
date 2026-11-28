@@ -1,3 +1,4 @@
+import { PieIdioma } from "@/components/pie-idioma";
 import { TextosProvider } from "@/components/textos-provider";
 import { textosClienteDeLaPeticion } from "@/textos/servidor";
 
@@ -9,8 +10,12 @@ import { Desbloqueo } from "./desbloqueo";
  */
 export default async function UnlockPage() {
   return (
-    <TextosProvider textos={await textosClienteDeLaPeticion(["desbloquear"] as const)}>
-      <Desbloqueo />
-    </TextosProvider>
+    <>
+      <TextosProvider textos={await textosClienteDeLaPeticion(["desbloquear"] as const)}>
+        <Desbloqueo />
+      </TextosProvider>
+      {/* El idioma (P5c1): en el pie, porque aquí no hay barra ni menú. Con un solo idioma, nada. */}
+      <PieIdioma />
+    </>
   );
 }

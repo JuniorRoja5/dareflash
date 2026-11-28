@@ -17,7 +17,8 @@
  * envoltorio de cookie (server-only) vive en `current-user.ts`.
  */
 import { createHash, randomBytes } from "node:crypto";
-import type { ZonaHoraria } from "@/lib/formato";
+import type { Idioma, ZonaHoraria } from "@/lib/formato";
+import { idiomaParaGuardar } from "@/lib/idioma-preferencia";
 import type { Ubicacion } from "@/lib/geo";
 import { zonaParaGuardar } from "@/lib/zona-espectador";
 
@@ -119,6 +120,12 @@ export interface SessionUser {
    * lo mismo que `ubicacion`: ausente = no la sabemos.
    */
   zonaHoraria?: ZonaHoraria | null;
+  /**
+   * El idioma que ELIGIÓ (Fase 11 · P5c1), leído en la MISMA consulta y pasado por `idiomaParaGuardar`.
+   * Solo decide la raíz `/` (vía la cookie) y el aviso de idioma; la URL manda. `null` = no ha elegido.
+   * Opcional por lo mismo que `ubicacion`.
+   */
+  idioma?: Idioma | null;
 }
 
 /**
@@ -178,6 +185,7 @@ export async function validateSession(
           bannedAt: true,
           esCuentaEmpresa: true,
           zonaHoraria: true,
+          idioma: true,
         },
       },
     },
@@ -228,6 +236,7 @@ export async function validateSession(
     sessionId: row.id,
     ubicacion: { paisIso: row.geoPais, estadoCodigo: row.geoEstado, ciudadId: row.geoCiudadId },
     zonaHoraria: zonaGuardada,
+    idioma: idiomaParaGuardar(row.user.idioma),
   };
 }
 

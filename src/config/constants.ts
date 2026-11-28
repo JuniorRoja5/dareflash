@@ -1255,6 +1255,8 @@ export const RATE_LIMITS = {
   // Marcar avisos como leídos: lo dispara abrir la campana o la página de avisos. Barato (un UPDATE
   // acotado a las filas del propio usuario), pero es una escritura: tope por usuario.
   NOTIF_LEER_PER_USER: { limit: 120, windowMs: 15 * 60 * 1000 }, // 120 / 15 min por usuario
+  // Elegir idioma (P5c1): una escritura de una columna, que se hace una vez y muy de vez en cuando.
+  IDIOMA_PER_USER: { limit: 30, windowMs: 15 * 60 * 1000 }, // 30 / 15 min por usuario
   // Votar: el modelo es UN voto por reto, asi que el uso legitimo es bajo (votar, quiza mover una o
   // dos veces mientras se decide, quiza quitarlo). Mas ajustado que el de "visto" porque aqui SI hay
   // efectos: mueve contadores. No pretende frenar el fraude —eso es el gate, el no-autovoto y el

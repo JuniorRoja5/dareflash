@@ -38,6 +38,15 @@ const svg = (hijos: ReactNode) => (
 );
 
 const ICONO: Record<string, ReactNode> = {
+  // IDIOMA (P5c1) — el globo con su meridiano y su ecuador: la marca universal de «idioma/región». Solo
+  // sale en el menú «Más» de móvil, en la fila del selector.
+  idioma: svg(
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M4 12h16" />
+      <path d="M12 4c2.2 2.3 3.3 5 3.3 8s-1.1 5.7-3.3 8c-2.2-2.3-3.3-5-3.3-8s1.1-5.7 3.3-8z" />
+    </>,
+  ),
   inicio: svg(
     <>
       <path d="M3 10.5 12 4l9 6.5" />
@@ -230,7 +239,12 @@ export function NavegacionInferior({
       {/* EL QUINTO HUECO. Va después del bucle y no dentro: no es un destino del catálogo, es la
           puerta a los que no caben. Recibe el MISMO juego de iconos, así que las filas del
           desplegable se ven como las de la lateral y no como otra cosa. */}
-      <MenuMasMovil activo={activo} icono={ICONO} esCuentaEmpresa={esCuentaEmpresa} />
+      <MenuMasMovil
+        activo={activo}
+        icono={ICONO}
+        esCuentaEmpresa={esCuentaEmpresa}
+        conSesion={rol !== null}
+      />
     </nav>
   );
 }

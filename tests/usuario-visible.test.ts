@@ -155,6 +155,8 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/empresas.ts#listarEmpresas": "panel",
   "src/server/services/empresas.ts#fichaEmpresa": "panel",
   "src/server/services/gobierno-cuentas.ts#cuentaDestino": "panel",
+  // P5c1: el idioma ELEGIDO de la propia cuenta, para hablarle sin petición (sus correos, P7).
+  "src/server/services/idioma-usuario.ts#idiomaDeUsuario": "la propia cuenta",
   "src/server/services/ledger.ts#applyLedgerCore": "interno (cerrojo del saldo)",
   "src/server/services/monedero-admin.ts#listarAjustesMonedero": "panel",
   "src/server/services/monedero-admin.ts#fichaMonedero": "panel",

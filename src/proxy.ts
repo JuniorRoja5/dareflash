@@ -3,6 +3,7 @@ import { NextResponse, userAgent } from "next/server";
 
 import { IDIOMAS_PUBLICADOS, SESSION_COOKIE } from "@/config/constants";
 import { env } from "@/config/env";
+import { COOKIE_IDIOMA_PREF, idiomaPreferido, idiomasServidos } from "@/lib/idioma-preferencia";
 import {
   CABECERA_IDIOMA,
   CABECERA_RUTA,
@@ -23,10 +24,18 @@ function pseudoPublicado(): boolean {
   return env.NODE_ENV === "development";
 }
 
-/** ¿Se sirve este prefijo? Los publicados, y el pseudo-idioma solo en desarrollo. */
+/**
+ * Los idiomas que se sirven AHORA (P5c1): los publicados y, en desarrollo, todo el catálogo. Lee `env`
+ * solo cuando hace falta (un prefijo no publicado, o una raíz con preferencia).
+ */
+function servidos() {
+  return idiomasServidos(IDIOMAS_PUBLICADOS, env.NODE_ENV === "development");
+}
+
+/** ¿Se sirve este prefijo? Los servidos, y el pseudo-idioma solo en desarrollo. */
 function prefijoServido(prefijo: IdiomaDeTextos): boolean {
   if (prefijo === IDIOMA_PSEUDO) return pseudoPublicado();
-  return IDIOMAS_PUBLICADOS.includes(prefijo);
+  return IDIOMAS_PUBLICADOS.includes(prefijo) || servidos().includes(prefijo);
 }
 
 /**
@@ -50,6 +59,10 @@ function prefijoServido(prefijo: IdiomaDeTextos): boolean {
  *     (incl. tablet o indefinido) -> /inicio. OBLIGATORIO no cacheable: la respuesta lleva
  *     `Cache-Control: no-store` + `Vary: User-Agent`. Detras de Caddy, una "/" cacheada
  *     serviria la redireccion equivocada a otro dispositivo. Con prefijo, igual: `/en` -> `/en/inicio`.
+ *     LA RAIZ SIN PREFIJO, Y SOLO ELLA, respeta la PREFERENCIA (P5c1): la cookie `df-idioma-pref`, si es
+ *     un idioma servido (`/` -> `/en/inicio`). Sin ella, o invalida: castellano, como siempre. Nunca por
+ *     `Accept-Language` ni por la IP. Ninguna otra URL se redirige por preferencia: la URL manda. Por eso
+ *     la respuesta varia tambien por `Cookie`.
  *
  *  2) GATE de acciones PROTEGIDAS (capa de UX). Modelo: publico = ver feed/retos/perfiles;
  *     protegido = crear/subir/votar/comentar. Un ANONIMO (sin cookie de sesion) que pisa una
@@ -117,11 +130,15 @@ export function proxy(req: NextRequest): NextResponse {
   if (resto === "/") {
     const { device } = userAgent(req);
     const destino = device.type === "mobile" ? "/feed" : "/inicio";
+    // La URL manda: con prefijo (`/en`), su idioma. Sin él, la preferencia de la cookie si se sirve.
+    const cookiePref = req.cookies.get(COOKIE_IDIOMA_PREF)?.value;
+    const idiomaRaiz =
+      prefijo === null && cookiePref ? (idiomaPreferido(cookiePref, servidos()) ?? idioma) : idioma;
     const url = req.nextUrl.clone();
-    url.pathname = ruta(idioma, destino);
+    url.pathname = ruta(idiomaRaiz, destino);
     const res = NextResponse.redirect(url);
     res.headers.set("Cache-Control", "no-store");
-    res.headers.set("Vary", "User-Agent");
+    res.headers.set("Vary", "User-Agent, Cookie");
     return res;
   }
 

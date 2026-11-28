@@ -19,8 +19,9 @@ export type Textos = typeof es;
 export type NombreEspacio = Exclude<keyof Textos, "__idioma">;
 
 /**
- * Hasta la P5c solo existe el castellano: `en` y `de` lo reutilizan, y no importa porque no se
- * publican (el proxy los da por 404). La P5c pone aquí `en` y `de` (con `satisfies Diccionario<typeof es>`).
+ * Hasta la P5c2 solo existe el castellano: `en` y `de` lo reutilizan (PROVISIONAL), y no importa porque
+ * no se publican (el proxy los da por 404 en producción; en desarrollo se sirven para probar el selector,
+ * P5c1). La P5c2 pone aquí `en` y `de` (con `satisfies Diccionario<typeof es>`).
  */
 const DICCIONARIOS: Record<Idioma, Textos> = { es, en: es, de: es };
 

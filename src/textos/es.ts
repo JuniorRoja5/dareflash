@@ -231,6 +231,23 @@ export const es = conMarcasConocidas({
     ocupado: "El servicio está ocupado. Reinténtalo en unos segundos.",
   },
   /**
+   * ELEGIR IDIOMA (Fase 11 · P5c1): el selector (barra de escritorio, menú «Más» de móvil, pie de las
+   * pantallas de acceso) y el aviso de «esta página está en otro idioma». Los idiomas en el SELECTOR se
+   * nombran en su propio idioma y no están aquí (`NOMBRE_PROPIO_IDIOMA`, no se traducen); `nombre_*` es
+   * cómo se llama cada idioma EN ESTE (el aviso habla en el idioma preferido de quien mira).
+   */
+  idioma: {
+    etiqueta: "Idioma",
+    opcionMenu: "Idioma: {nombre}",
+    botonAria: "Idioma: {nombre}. Elegir otro",
+    avisoTexto: "Esta página está en {pagina}.",
+    avisoCambiar: "¿Cambiar a {preferido}?",
+    avisoCerrar: "Cerrar el aviso",
+    nombre_es: "español",
+    nombre_en: "inglés",
+    nombre_de: "alemán",
+  },
+  /**
    * LOS AVISOS de la campana y de /notificaciones (Fase 11 · P5b4; antes, una tabla ES/EN en
    * `lib/notificaciones` de la que solo se leía el castellano). `datosDeAviso` dice cuál y con qué
    * valores; `componerAviso` (server/avisos-texto) la compone en el idioma que se le pase. Los dos

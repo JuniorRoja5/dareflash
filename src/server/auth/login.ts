@@ -8,6 +8,8 @@
  */
 import { SESSION_TTL_BY_ROLE } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
+import type { Idioma } from "@/lib/formato";
+import { idiomaParaGuardar } from "@/lib/idioma-preferencia";
 
 import { hashPassword, needsRehash, verifyPasswordConstantTime } from "./password";
 import { createSession, type CreatedSession } from "./session";
@@ -19,6 +21,8 @@ export type LoginResult =
       role: "USER" | "MODERATOR" | "ADMIN";
       /** Para elegir el destino tras entrar (su portal). No autoriza nada. */
       esCuentaEmpresa: boolean;
+      /** El idioma que eligió la cuenta (P5c1), leído en la MISMA consulta. `null` = no eligió. */
+      idioma: Idioma | null;
       session: CreatedSession;
     }
   | { ok: false; reason: "INVALID_CREDENTIALS" | "EMAIL_NOT_VERIFIED" };
@@ -41,6 +45,8 @@ export async function login(
       bannedAt: true,
       // Solo para decidir el DESTINO tras entrar (su portal): no autoriza nada.
       esCuentaEmpresa: true,
+      // El idioma elegido (P5c1): en la MISMA consulta, para dejar la cookie de preferencia igual.
+      idioma: true,
     },
   });
 
@@ -90,6 +96,7 @@ export async function login(
     userId: user.id,
     role: user.role,
     esCuentaEmpresa: user.esCuentaEmpresa,
+    idioma: idiomaParaGuardar(user.idioma),
     session,
   };
 }

@@ -51,6 +51,11 @@ export async function idiomaDeLaApi(req: Request): Promise<IdiomaDeTextos> {
     return env.NODE_ENV === "development" ? IDIOMA_PSEUDO : IDIOMA_RAIZ;
   }
   if (esIdioma(v) && IDIOMAS_PUBLICADOS.includes(v)) return v;
+  // Un idioma del catálogo NO publicado solo vale en desarrollo (P5c1: se sirven todos para probar).
+  if (esIdioma(v)) {
+    const { env } = await import("@/config/env");
+    return env.NODE_ENV === "development" ? v : IDIOMA_RAIZ;
+  }
   return IDIOMA_RAIZ;
 }
 

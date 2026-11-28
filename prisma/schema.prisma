@@ -239,6 +239,15 @@ model User {
   /// mas larga mide 32. La escribe `validateSession`, solo si cambia (ver alli cuando).
   zonaHoraria String? @db.VarChar(64)
 
+  /// EL IDIOMA QUE ELIGIÓ (Fase 11 · P5c1). NULL = no ha elegido, y no se deduce (ni de la IP ni del
+  /// navegador): la URL manda siempre, y esto solo decide adónde lleva la raíz `/`, el aviso de «esta
+  /// página está en otro idioma» y, en la P7, el idioma de sus correos. Catálogo CERRADO (`es`/`en`/`de`):
+  /// lo valida `idiomaParaGuardar` (`lib/idioma-preferencia`) al entrar y al leer, y la BD lo repite con
+  /// un CHECK (`User_idioma_catalogo`, en la migración: Prisma no los modela). Se lee en la MISMA
+  /// consulta de `validateSession`; lo escribe la ruta de preferencia y, una vez, el login (si no tenía y
+  /// el navegador traía la cookie `df-idioma-pref`).
+  idioma String? @db.VarChar(2)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

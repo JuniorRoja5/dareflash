@@ -22,6 +22,7 @@ export const ESPACIOS_ARMAZON = [
   "cta",
   "nav",
   "tema",
+  "idioma",
   "categorias",
   "voto",
   "like",

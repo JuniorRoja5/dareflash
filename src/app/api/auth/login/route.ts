@@ -96,6 +96,11 @@ export async function POST(req: Request) {
     await resetRateLimit(prisma, acctKey);
     // La cookie SOLO se fija ahora, tras verificar la contrasena.
     await setSessionCookie(result.session.rawToken, result.session.expires);
+    // EL IDIOMA ELEGIDO (P5c1): si la cuenta no tiene y el navegador traía uno servido, se guarda el del
+    // navegador; si la tiene, manda la de la cuenta. Y la cookie de preferencia queda igual a la que
+    // quedó: es la que lee el proxy para la raíz `/`. Fuera del hueco: no es trabajo de argon2.
+    const { preferenciaTrasEntrar } = await import("@/server/preferencia-idioma");
+    await preferenciaTrasEntrar(prisma, result.userId, result.idioma);
     // DÓNDE ESTÁ (Fase 9 · P5): se guarda en la fila de la sesión, una vez. FUERA del hueco y SIN
     // await: puede esperar a que el fichero de IP termine de cargar, y ni el semáforo de argon2 ni la
     // respuesta tienen por qué pagarlo. Best-effort: si falla, la sesión queda «desconocida».

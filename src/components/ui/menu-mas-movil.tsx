@@ -1,6 +1,7 @@
 "use client";
 
 import { Enlace } from "@/components/enlace";
+import { OpcionIdiomaMenu } from "@/components/selector-idioma";
 import { useTextos } from "@/components/textos-provider";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -50,6 +51,7 @@ export function MenuMasMovil({
   icono,
   etiqueta,
   esCuentaEmpresa = false,
+  conSesion = false,
 }: {
   /** Clave del destino activo, para marcar la fila y encender el botón si lo que se ve está dentro. */
   activo?: string;
@@ -58,6 +60,8 @@ export function MenuMasMovil({
   etiqueta?: string;
   /** Cuenta de EMPRESA: su menú, derivado de SUS listas (`NAV_MOVIL_MAS_EMPRESA`). */
   esCuentaEmpresa?: boolean;
+  /** ¿Hay sesión? El selector de idioma guarda entonces la elección también en la cuenta (P5c1). */
+  conSesion?: boolean;
 }) {
   const t = useTextos("nav");
   const textoBoton = etiqueta ?? t("mas");
@@ -133,6 +137,12 @@ export function MenuMasMovil({
               </li>
             );
           })}
+          {/* EL IDIOMA (P5c1), la última fila: en móvil no hay barra superior, así que vive aquí. No es
+              un destino (no se navega a una sección): despliega los idiomas dentro del menú. Con un solo
+              idioma servido no se pinta (`OpcionIdiomaMenu` devuelve null). */}
+          <li>
+            <OpcionIdiomaMenu conSesion={conSesion} icono={icono.idioma} />
+          </li>
         </ul>
       ) : null}
 

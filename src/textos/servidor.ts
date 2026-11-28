@@ -7,6 +7,7 @@
  */
 import "server-only";
 
+import type { Idioma } from "@/lib/formato";
 import type { IdiomaDeTextos } from "@/lib/idioma-ruta";
 import { idiomaDeLaPeticion, idiomaDeTextosDeLaPeticion } from "@/server/formato-peticion";
 
@@ -24,6 +25,17 @@ export async function textos<N extends NombreEspacio>(espacio: N): Promise<Funci
     idiomaDeLaPeticion(),
   ]);
   return crearT(diccionario(idiomaTextos)[espacio], idiomaFormato);
+}
+
+/**
+ * La `t` de un espacio en un idioma DADO, no en el de la página (P5c1): para el aviso de «esta página está
+ * en otro idioma», que se dirige a quien mira en SU idioma preferido, no en el de la URL.
+ */
+export function textosEnIdioma<N extends NombreEspacio>(
+  espacio: N,
+  idioma: Idioma,
+): FuncionT<Textos[N]> {
+  return crearT(diccionario(idioma)[espacio], idioma);
 }
 
 /** La `tRico` de un espacio (las frases con formato dentro), en el idioma de la petición. */

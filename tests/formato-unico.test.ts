@@ -244,7 +244,12 @@ describe("3 · el censo de las variantes con nombre propio", () => {
   });
 
   it("`IDIOMA_SIN_PETICION`: solo los correos que no nacen de una petición, y nombrados", () => {
-    const PERMITIDOS = ["src/lib/formato.ts", "src/server/services/publicidad-moderacion.ts"];
+    const PERMITIDOS = [
+      "src/lib/formato.ts",
+      "src/server/services/publicidad-moderacion.ts",
+      // P5c1: el idioma de una cuenta SIN petición (para los correos de la P7): el que eligió o este.
+      "src/server/services/idioma-usuario.ts",
+    ];
     expect(usan(/\bIDIOMA_SIN_PETICION\b/).filter((r) => !PERMITIDOS.includes(r))).toEqual([]);
   });
 
@@ -273,8 +278,9 @@ describe("4 · la zona de quien mira: cookie escrita en el navegador, validada y
   it("el layout raíz pone el script de la cookie en el <head> y el proveedor alrededor del cuerpo", () => {
     expect(layout).toMatch(/<script dangerouslySetInnerHTML=\{\{ __html: SCRIPT_ZONA \}\} \/>/);
     // P5b1: además, el idioma de los textos (el pseudo-idioma `xx` en desarrollo).
+    // P5c1: y los idiomas que se pueden elegir (con uno solo, ningún selector).
     expect(layout).toMatch(
-      /<FormatoProvider idioma=\{idioma\} zona=\{zona\} idiomaTextos=\{idiomaTextos\}>/,
+      /<FormatoProvider\s+idioma=\{idioma\}\s+zona=\{zona\}\s+idiomaTextos=\{idiomaTextos\}\s+idiomasServidos=\{idiomasServidos\}\s*>/,
     );
   });
 

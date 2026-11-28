@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AvisoIdiomaServidor } from "@/components/aviso-idioma-servidor";
 import { TextosProvider } from "@/components/textos-provider";
 import { ESPACIOS_ARMAZON } from "@/textos/espacios";
 import { textosClienteDeLaPeticion } from "@/textos/servidor";
@@ -49,6 +50,10 @@ export default async function ArmazonLayout({ children }: { children: ReactNode 
 
           {/* Contenido: solo reserva el hueco de la lateral (lg). El pb-24 de la barra inferior lo pone el shell. */}
           <div className="min-h-full lg:pl-56">{children}</div>
+
+          {/* El aviso de «esta página está en otro idioma» (P5c1): solo si la URL y la preferencia no
+              coinciden; propone, nunca redirige. Sin consultas: la sesión ya está leída. */}
+          <AvisoIdiomaServidor />
 
           {/* Barra inferior fija — solo movil; el wrapper pinta el safe-area del mismo color que la barra */}
           <div className="fixed inset-x-0 bottom-0 z-40 bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">

@@ -85,6 +85,9 @@ describe("sesiones en base de datos", () => {
       // Fase 11 · P2: la zona guardada, también de la misma consulta (para la primera vista desde un
       // dispositivo sin la cookie de zona). Una cuenta nueva aún no la tiene.
       zonaHoraria: null,
+      // Fase 11 · P5c1: el idioma ELEGIDO, de la misma consulta (la raíz `/` y el aviso de idioma). Una
+      // cuenta nueva no ha elegido.
+      idioma: null,
     });
   });
 
