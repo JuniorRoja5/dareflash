@@ -59,7 +59,10 @@ export function Marcador({
   const t = TAMANOS[tamano];
   const contenedor = apilarEnMovil
     ? `flex flex-col items-start gap-0.5 lg:flex-row lg:items-center lg:gap-3`
-    : `inline-flex items-center ${t.gap}`;
+    : // `flex-wrap` (P5c2): si el plazo no cabe junto al premio, BAJA de línea en vez de salirse de la
+      // tarjeta. Pasó en alemán («4 Tg. 23 Std.» es el doble que «4 d 23 h») en la tarjeta del reto de
+      // la portada a 390. Donde cabe —el castellano, casi siempre— sigue en una línea, como siempre.
+      `inline-flex flex-wrap items-center ${t.gap} gap-y-1`;
   const filete = apilarEnMovil
     ? `hidden lg:block w-px ${t.filete} shrink-0 bg-line`
     : `w-px ${t.filete} shrink-0 bg-line`;

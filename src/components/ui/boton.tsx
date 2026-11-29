@@ -9,8 +9,11 @@ import { botonTokens, type BotonVariante } from "./logic";
 const CLASE_FONDO = { action: "bg-action", alarm: "bg-alarm" } as const;
 const CLASE_TEXTO = { void: "text-void", text: "text-text" } as const;
 
+// `py-2 text-center` (P5c2): un texto que parte en dos líneas —en alemán, «Hast du ein Unternehmen? Hier
+// registrieren»— tocaba el borde arriba y abajo (la altura era solo el mínimo de 44 px, sin relleno). En
+// una línea no cambia nada: 20 px de texto + 16 de relleno caben en los 44.
 const BASE =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-sm border px-5 text-sm font-semibold transition-[filter,background-color,border-color] duration-150 ease-mechanical disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100 disabled:hover:bg-transparent";
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-sm border px-5 py-2 text-center text-sm font-semibold transition-[filter,background-color,border-color] duration-150 ease-mechanical disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100 disabled:hover:bg-transparent";
 
 /**
  * Clases de la variante (fuente: `botonTokens`, testeada). COMPARTIDAS por las dos formas (boton y
