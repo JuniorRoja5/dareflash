@@ -11,6 +11,7 @@
  *  - hacer que `estadoEnVuelo` mire el porcentaje en vez de `subidaCompleta` -> cae el invariante;
  *  - meter un literal de copy a mano en el modal -> cae el test estructural.
  */
+import { de } from "@/textos/de";
 import { en } from "@/textos/en";
 import { es } from "@/textos/es";
 import { readFileSync } from "node:fs";
@@ -38,7 +39,7 @@ const copySubida = (e: string): string => (es.subida as Record<string, string>)[
  * mismas reglas que el castellano: sin códigos crudos, sin plazos y sin prometer reanudar.
  */
 const copyOtros = (e: string): string[] =>
-  [en.subida].map((s) => (s as Record<string, string>)[`estado_${e}`] ?? "");
+  [en.subida, de.subida].map((s) => (s as Record<string, string>)[`estado_${e}`] ?? "");
 /** Las claves `estado_*` de la pantalla de subida, sin el prefijo. */
 const ESTADOS_DICCIONARIO = Object.keys(es.subida)
   .filter((k) => k.startsWith("estado_"))
@@ -243,6 +244,7 @@ describe("el copy es humano, bilingüe y no promete de más", () => {
   it("'en cola' dice que el vídeo está A SALVO: es lo que evita que parezca que se ha perdido", () => {
     expect(copySubida("en-cola")).toMatch(/a salvo/i);
     expect(copyOtros("en-cola")[0]).toMatch(/safe/i);
+    expect(copyOtros("en-cola")[1]).toMatch(/sicher/i);
   });
 
   it("el fallo de conexión y el de corte NO dicen lo mismo", () => {

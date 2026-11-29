@@ -11,6 +11,7 @@ import "server-only";
 import type { Idioma } from "@/lib/formato";
 import { IDIOMA_PSEUDO, type IdiomaDeTextos } from "@/lib/idioma-ruta";
 
+import { de } from "./de";
 import { en } from "./en";
 import { es } from "./es";
 import { crearT, type Diccionario, type FuncionT } from "./plantilla";
@@ -33,7 +34,7 @@ export type NombreEspacio = Exclude<keyof Textos, "__idioma">;
  */
 const comoTextos = (d: Diccionario<typeof es>): Textos => d as unknown as Textos;
 
-const DICCIONARIOS: Record<Idioma, Textos> = { es, en: comoTextos(en), de: es };
+const DICCIONARIOS: Record<Idioma, Textos> = { es, en: comoTextos(en), de: comoTextos(de) };
 
 let pseudo: Textos | null = null;
 export function diccionario(idioma: IdiomaDeTextos): Textos {

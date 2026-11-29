@@ -18,6 +18,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { de } from "../src/textos/de";
 import { en } from "../src/textos/en";
 import { es } from "../src/textos/es";
 
@@ -52,7 +53,10 @@ function marcas(t: Texto): Record<string, number> {
 }
 
 const ES = claves(es as unknown as Dic);
-const TRADUCCIONES = [["en", claves(en as unknown as Dic), en.__idioma]] as const;
+const TRADUCCIONES = [
+  ["en", claves(en as unknown as Dic), en.__idioma],
+  ["de", claves(de as unknown as Dic), de.__idioma],
+] as const;
 
 /**
  * LO QUE PUEDE QUEDARSE IGUAL QUE EN CASTELLANO, con su porqué. Lista CERRADA: una frase nueva idéntica
