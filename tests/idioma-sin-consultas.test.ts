@@ -11,7 +11,8 @@
  * `formato-peticion`, las funciones del idioma y de la ruta solo leen `headers()`.
  *
  * Para romperlo: que `idiomaDeLaPeticion` mire la sesión o la BD (p. ej. por la preferencia del usuario,
- * que es de la P5c y va en la MISMA consulta de `validateSession`) → rojo.
+ * que es de la P5c y va en la MISMA consulta de `validateSession`) → rojo. O que elegir el diccionario de
+ * un idioma (P5c2) consulte algo → rojo.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -35,6 +36,14 @@ describe("las piezas del idioma no tocan la base de datos ni la sesión", () => 
     "src/server/metadatos-idioma.ts",
     "src/server/redirigir.ts",
     "src/components/enlace.tsx",
+    // P5c: elegir el diccionario de cada idioma, los idiomas servidos y la regla de la preferencia
+    // tampoco preguntan nada (los diccionarios son datos; los servidos, `env`; la preferencia, pura).
+    "src/textos/diccionarios.ts",
+    "src/textos/es.ts",
+    "src/textos/en.ts",
+    "src/textos/de.ts",
+    "src/server/idiomas-servidos.ts",
+    "src/lib/idioma-preferencia.ts",
   ])("%s", (f) => {
     expect(leer(f)).not.toMatch(E_S);
   });
