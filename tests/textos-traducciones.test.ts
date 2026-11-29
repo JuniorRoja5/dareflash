@@ -151,3 +151,16 @@ describe("cada traducción tiene las mismas piezas que el castellano", () => {
     expect(Object.keys(IGUALES_PERMITIDAS).filter((k) => !ES.has(k))).toEqual([]);
   });
 });
+
+describe("4 · la política de privacidad traducida lleva su nota", () => {
+  it("cada idioma dice la nota en SU idioma (no la del castellano)", () => {
+    expect(en.privacidad.notaTraduccion).toMatch(/courtesy/i);
+    expect(en.privacidad.notaTraduccion).toMatch(/Spanish/);
+    expect(de.privacidad.notaTraduccion).toMatch(/spanisch/i);
+    expect(en.privacidad.notaTraduccion).not.toBe(es.privacidad.notaTraduccion);
+    expect(de.privacidad.notaTraduccion).not.toBe(es.privacidad.notaTraduccion);
+  });
+
+  // Que la PÁGINA la pinte fuera del castellano (y no en castellano) lo fija el render real:
+  // `tests/render/marcado-p5b2b-privacidad`.
+});

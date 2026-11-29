@@ -1,3 +1,5 @@
+import { IDIOMA_RAIZ } from "@/lib/idioma-ruta";
+import { idiomaDeTextosDeLaPeticion } from "@/server/formato-peticion";
 import type { ReactNode } from "react";
 
 import { PieLegal } from "@/components/ui/pie-legal";
@@ -75,7 +77,11 @@ const PENDIENTE =
   "rounded-xs border border-dashed border-line bg-raised px-1.5 py-0.5 text-text-dim";
 
 export default async function PrivacidadPage() {
-  const [t, tr] = await Promise.all([textos("privacidad"), textosRicos("privacidad")]);
+  const [t, tr, idioma] = await Promise.all([
+    textos("privacidad"),
+    textosRicos("privacidad"),
+    idiomaDeTextosDeLaPeticion(),
+  ]);
   const marcas = {
     resaltado: { className: "text-text" },
     pendiente: { className: PENDIENTE },
@@ -92,6 +98,18 @@ export default async function PrivacidadPage() {
       >
         {t("titulo")}
       </h1>
+
+      {/* LA NOTA DE LA TRADUCCIÓN (Fase 11 · P5c2), solo fuera del castellano: la versión que vale es la
+          española, y quien lee una traducción tiene que saberlo antes de leerla. En castellano no sale. */}
+      {idioma === IDIOMA_RAIZ ? null : (
+        <p
+          role="note"
+          data-nota-traduccion=""
+          className="mt-5 rounded-sm border border-line bg-surface/60 p-4 text-sm font-medium text-text"
+        >
+          {t("notaTraduccion")}
+        </p>
+      )}
 
       {/* EL ESTADO DEL DOCUMENTO, VISIBLE. Quien lo lee tiene que saber que todavía no es la versión
           definitiva; esconderlo sería dejarle creer que ya lo es. */}
