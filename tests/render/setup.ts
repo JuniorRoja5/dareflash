@@ -42,8 +42,9 @@ vi.mock("@/components/textos-provider", async (original) => {
   };
 });
 // LOS IDIOMAS QUE SE SIRVEN (Fase 11 · P5c1): en la app los decide el entorno (`env.NODE_ENV`), que aquí
-// no existe. Se sirve lo de PRODUCCIÓN —solo el castellano—, así que ningún selector se pinta y el
-// marcado de cada pantalla queda como en producción. Un test del selector monta su propio proveedor.
+// no existe. Aquí se sirve UNO, el castellano, aunque desde la P5c2 producción publique tres: así el
+// marcado fijado de cada pantalla no depende del selector, que lo prueba su propio test
+// (`render/selector-idioma`, con su proveedor y sus tres idiomas).
 vi.mock("@/server/idiomas-servidos", () => ({
   idiomasServidosAhora: async () => ["es"],
 }));

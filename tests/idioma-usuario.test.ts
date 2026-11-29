@@ -26,7 +26,20 @@ const H = vi.hoisted(() => ({
   getCurrentUser: null as unknown as (() => Promise<unknown>) | null,
   entorno: "development",
   jarra: new Map<string, string>(),
+  publicados: null as string[] | null,
 }));
+vi.mock("@/config/constants", async (original) => {
+  const real = await original<typeof import("../src/config/constants")>();
+  return {
+    ...real,
+    // Los publicados de VERDAD (desde la P5c2, los tres), salvo donde un caso simula uno que no lo
+    // está (`H.publicados = ["es"]`): la regla de «no servido» tiene que seguir mordiendo para el día
+    // que llegue un cuarto idioma.
+    get IDIOMAS_PUBLICADOS() {
+      return H.publicados ?? real.IDIOMAS_PUBLICADOS;
+    },
+  };
+});
 
 vi.mock("@/config/env", () => ({
   env: {
@@ -77,6 +90,7 @@ beforeEach(async () => {
   await resetDb(prisma);
   userId = await crearUsuario(prisma);
   H.entorno = "development";
+  H.publicados = null;
   H.jarra.clear();
   H.getCurrentUser = async () => ({
     userId,
@@ -191,14 +205,17 @@ describe("3 · la ruta guarda un idioma SERVIDO y deja la cookie igual", () => {
     expect(H.jarra.get("df-idioma-pref")).toBe("de");
   });
 
-  it("`en` en producción (no servido): 400 y nada cambia", async () => {
+  it("en producción, `de` publicado (P5c2): 200 y guardado", async () => {
     H.entorno = "production";
-    expect((await elegir("en")).status).toBe(400);
-    expect(await guardado()).toBeNull();
+    expect((await elegir("de")).status).toBe(200);
+    expect(await guardado()).toBe("de");
   });
 
-  it("`es` en producción sí (es el servido)", async () => {
+  it("un idioma del catálogo NO publicado en producción (simulado): 400 y nada cambia", async () => {
     H.entorno = "production";
+    H.publicados = ["es"];
+    expect((await elegir("en")).status).toBe(400);
+    expect(await guardado()).toBeNull();
     expect((await elegir("es")).status).toBe(200);
     expect(await guardado()).toBe("es");
   });
@@ -237,6 +254,7 @@ describe("4 · al entrar", () => {
     H.jarra.set("df-idioma-pref", "fr");
     await preferenciaTrasEntrar(prisma, userId, null);
     H.entorno = "production";
+    H.publicados = ["es"];
     H.jarra.set("df-idioma-pref", "en");
     await preferenciaTrasEntrar(prisma, userId, null);
     expect(await guardado()).toBeNull();

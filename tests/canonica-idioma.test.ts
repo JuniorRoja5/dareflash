@@ -47,12 +47,22 @@ beforeEach(() => {
 describe("alternativasDeLaPeticion", () => {
   it("con la ruta del proxy: canónica absoluta y hreflang de los publicados + x-default", async () => {
     H.cabeceras = { "x-df-idioma": "es", "x-df-ruta": "/retos/abc-x" };
+    // P5c2: los TRES publicados, más `x-default` (la raíz, el castellano).
+    const tres = {
+      es: "https://plataforma.test/retos/abc-x",
+      en: "https://plataforma.test/en/retos/abc-x",
+      de: "https://plataforma.test/de/retos/abc-x",
+      "x-default": "https://plataforma.test/retos/abc-x",
+    };
     expect(await alternativasDeLaPeticion()).toEqual({
       canonical: "https://plataforma.test/retos/abc-x",
-      languages: {
-        es: "https://plataforma.test/retos/abc-x",
-        "x-default": "https://plataforma.test/retos/abc-x",
-      },
+      languages: tres,
+    });
+    // Y en alemán, la canónica es la suya; las alternativas, las mismas.
+    H.cabeceras = { "x-df-idioma": "de", "x-df-ruta": "/retos/abc-x" };
+    expect(await alternativasDeLaPeticion()).toEqual({
+      canonical: "https://plataforma.test/de/retos/abc-x",
+      languages: tres,
     });
   });
 

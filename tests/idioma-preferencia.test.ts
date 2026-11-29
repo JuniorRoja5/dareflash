@@ -45,9 +45,11 @@ describe("una regla para lo que entra y lo que se lee", () => {
 });
 
 describe("qué se sirve", () => {
-  it("en producción, SOLO lo publicado (hoy «es»): con uno, no hay nada que elegir", () => {
-    expect(IDIOMAS_PUBLICADOS).toEqual(["es"]);
-    expect(idiomasServidos(IDIOMAS_PUBLICADOS, false)).toEqual(["es"]);
+  it("en producción, SOLO lo publicado (desde la P5c2, los tres)", () => {
+    expect(IDIOMAS_PUBLICADOS).toEqual(["es", "en", "de"]);
+    expect(idiomasServidos(IDIOMAS_PUBLICADOS, false)).toEqual(["es", "en", "de"]);
+    // Con uno solo publicado, solo ese: no habría nada que elegir.
+    expect(idiomasServidos(["es"], false)).toEqual(["es"]);
   });
 
   it("en desarrollo, el catálogo entero (para construir el selector antes de publicar)", () => {

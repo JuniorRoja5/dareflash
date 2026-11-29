@@ -1036,9 +1036,10 @@ export const SESSION_COOKIE = "df_session";
  * LOS IDIOMAS QUE SE SIRVEN (Fase 11 · P5a). El castellano vive en la raíz (`/feed`); el resto, con su
  * prefijo (`/en/feed`, `/de/feed`). Un idioma del catálogo (`IDIOMAS`, en `lib/formato`) que NO está aquí
  * da 404 con su prefijo y no sale en el `hreflang`: el enrutado existe, pero no se publica hasta que
- * tenga sus textos (P5c). Lo aplica el proxy; ver `lib/idioma-ruta`.
+ * tenga sus textos. Lo aplica el proxy; ver `lib/idioma-ruta`. Desde la P5c2, los tres: con más de uno
+ * publicado aparece el selector (P5c1) y el `hreflang` lista los tres más `x-default`.
  */
-export const IDIOMAS_PUBLICADOS: readonly Idioma[] = ["es"];
+export const IDIOMAS_PUBLICADOS: readonly Idioma[] = ["es", "en", "de"];
 
 /** Bytes de aleatoriedad del token de sesion (256 bits). */
 export const SESSION_TOKEN_BYTES = 32;

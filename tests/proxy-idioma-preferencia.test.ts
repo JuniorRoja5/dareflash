@@ -8,7 +8,8 @@
  *  3. NINGUNA OTRA URL se redirige por preferencia: todas las de hoy, con la cookie puesta, responden
  *     sin redirigir y en el idioma de su URL. `/en` (raíz CON prefijo) sigue su URL, no la preferencia.
  *  4. La respuesta de la raíz varía también por `Cookie` y no se cachea.
- *  5. En desarrollo se sirven `en`/`de` (para probar el selector); en producción siguen dando 404.
+ *  5. En desarrollo se sirve todo el catálogo; en producción, los publicados (desde la P5c2, los tres;
+ *     uno no publicado —simulado— sigue dando 404).
  *
  * Para romperlo: leer `accept-language` en el proxy (rojo 1), no validar la cookie (rojo 2), redirigir
  * otra URL por preferencia (rojo 3), quitar `Cookie` del `Vary` (rojo 4), servir `en` en producción (5).
@@ -20,7 +21,7 @@ import { getRedirectUrl } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const H = vi.hoisted(() => ({ entorno: "production" }));
+const H = vi.hoisted(() => ({ entorno: "production", publicados: null as string[] | null }));
 vi.mock("@/config/env", () => ({
   env: {
     get NODE_ENV() {
@@ -28,6 +29,19 @@ vi.mock("@/config/env", () => ({
     },
   },
 }));
+
+vi.mock("@/config/constants", async (original) => {
+  const real = await original<typeof import("../src/config/constants")>();
+  return {
+    ...real,
+    // Los publicados de VERDAD (desde la P5c2, los tres), salvo donde un caso simula uno que no lo
+    // está (`H.publicados = ["es"]`): la regla de «no servido» tiene que seguir mordiendo para el día
+    // que llegue un cuarto idioma.
+    get IDIOMAS_PUBLICADOS() {
+      return H.publicados ?? real.IDIOMAS_PUBLICADOS;
+    },
+  };
+});
 
 import { proxy } from "../src/proxy";
 
@@ -70,6 +84,7 @@ function urlsDeHoy(): string[] {
 
 beforeEach(() => {
   H.entorno = "production";
+  H.publicados = null;
 });
 
 describe("1 · sin preferencia, la raíz va adonde iba: nunca por el navegador", () => {
@@ -116,8 +131,14 @@ describe("2 · con preferencia servida, la raíz va a su idioma; inválida = sin
     },
   );
 
-  it("en producción, `en` no se sirve: la preferencia `en` no es usable y la raíz va a /inicio", () => {
+  it("en producción, con `en` publicado (P5c2), la preferencia `en` lleva a /en/inicio", () => {
     H.entorno = "production";
+    expect(destino(proxy(peticion("/", { cookie: "df-idioma-pref=en" })))).toBe("/en/inicio");
+  });
+
+  it("un idioma NO publicado en producción (simulado) no es preferencia: la raíz va a /inicio", () => {
+    H.entorno = "production";
+    H.publicados = ["es"];
     expect(destino(proxy(peticion("/", { cookie: "df-idioma-pref=en" })))).toBe("/inicio");
   });
 });
@@ -157,7 +178,7 @@ describe("4 · la raíz no se cachea y varía por dispositivo Y por cookie", () 
   });
 });
 
-describe("5 · en desarrollo se sirven en/de; en producción, 404", () => {
+describe("5 · servidos: en desarrollo, todo el catálogo; en producción, los publicados", () => {
   it("desarrollo: /en/feed y /de/retos se reescriben con su idioma", () => {
     H.entorno = "development";
     for (const [url, idioma] of [
@@ -170,7 +191,20 @@ describe("5 · en desarrollo se sirven en/de; en producción, 404", () => {
     }
   });
 
-  it("producción: /en/feed da 404", () => {
+  it("producción (P5c2): /en/feed y /de/feed se sirven, con su idioma y sin redirigir", () => {
+    for (const [url, idioma] of [
+      ["/en/feed", "en"],
+      ["/de/feed", "de"],
+    ]) {
+      const res = proxy(peticion(url!));
+      expect(res.headers.get("x-middleware-request-x-df-idioma")).toBe(idioma);
+      expect(res.headers.get("x-middleware-rewrite")).not.toContain("/_no-existe");
+      expect(getRedirectUrl(res)).toBeNull();
+    }
+  });
+
+  it("producción con un idioma NO publicado (simulado): su prefijo da 404", () => {
+    H.publicados = ["es"];
     const res = proxy(peticion("/en/feed"));
     expect(res.headers.get("x-middleware-rewrite")).toContain("/_no-existe");
   });
