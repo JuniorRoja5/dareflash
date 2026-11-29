@@ -146,7 +146,7 @@ export const en = conMarcasConocidas({
     nivel: "{nombre} level",
   },
   cuentaAtras: {
-    diasHoras: "{dias}d {horas}h",
+    diasHoras: { one: "{n}d {horas}h", other: "{n}d {horas}h" },
   },
   errorPantalla: {
     texto:
@@ -162,7 +162,7 @@ export const en = conMarcasConocidas({
     fallo: "We couldn't copy it. Select it and copy it by hand.",
   },
   toque: {
-    dar: "Nudge",
+    dar: "Send a nudge",
     enviado: "Nudge sent.",
     repetido: "You've already nudged them today.",
     limiteDiario: "You've already sent {veces} nudges today. {reinicio}",
@@ -175,9 +175,9 @@ export const en = conMarcasConocidas({
   },
   tiempoRelativo: {
     ahora: "Now",
-    minutos: "{n} min ago",
-    horas: "{n} h ago",
-    dias: "{n} d ago",
+    minutos: "{n}m ago",
+    horas: "{n}h ago",
+    dias: "{n}d ago",
   },
   errorComun: {
     limite: "Too many attempts, wait a moment.",
@@ -224,7 +224,7 @@ export const en = conMarcasConocidas({
   duracion: {
     minutos: { one: "{n} minute", other: "{n} minutes" },
     horas: { one: "{n} hour", other: "{n} hours" },
-    horasMinutos: "{horas} h {minutos} min",
+    horasMinutos: "{horas}h {minutos}m",
     enCrudo: "{valor} minutes",
   },
   paginacion: {
@@ -503,10 +503,10 @@ export const en = conMarcasConocidas({
     pistaLarga: "Better if it's long and doesn't contain obvious words or sequences.",
     nacimiento: "Date of birth",
     consentimiento:
-      "I confirm that I'm of legal age and I accept the terms and the {enlace:privacy policy}.",
+      "I confirm that I'm {edad} or older and I accept the terms and the {enlace:privacy policy}.",
     creando: "Creating…",
     teEnviaremos: "We'll send you an email to verify your account.",
-    edadMinima: "You must be of legal age to sign up.",
+    edadMinima: "You must be {edad} or older to sign up.",
     revisaCorreo: "Check your email. We've sent you a message to continue signing up.",
     errorValidacion:
       "Check your email, use a password of 10+ characters (long and hard to guess), and make sure you're at least {edad} years old.",
@@ -717,7 +717,7 @@ export const en = conMarcasConocidas({
     pieDesde: "From {n} points",
     metricaProgreso: "Progress to the next one",
     pieMaximo: "You're already at the top level",
-    pieFaltan: "{n} to go for {nivel}",
+    pieFaltan: "{n} more to reach {nivel}",
     escalera: "The five levels",
     desdePrimerDia: "From day one",
     estasAqui: "You're here",
@@ -782,7 +782,7 @@ export const en = conMarcasConocidas({
     saldoOculto: "Available balance:",
     intro:
       "What you win in challenges adds up here. Once you reach the minimum, you can ask us to send it to your bank.",
-    puedesCobrar: "You can get paid out from {importe}",
+    puedesCobrar: "You can withdraw from {importe}",
     faltanMinimo: "You need {importe} more to reach the minimum",
     enCurso: "{importe} in progress",
     cobrados: "{importe} paid out",
@@ -1744,7 +1744,7 @@ export const en = conMarcasConocidas({
     tienesQueAceptar: "You have to accept the terms to sign up.",
     datosDeRegistro: "Invalid sign-up details.",
     revisaTuFecha: "Check your date of birth.",
-    tienesQueSer: "You must be of legal age to sign up.",
+    tienesQueSer: "You must be {edad} or older to sign up.",
     revisaElEnlace: "Check the link and the password.",
     elEnlacePara: "The password reset link is invalid or has expired.",
     elEnlaceDe: "The unlock link is invalid or has expired.",

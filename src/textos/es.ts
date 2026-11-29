@@ -179,7 +179,7 @@ export const es = conMarcasConocidas({
    * lo diga al revés. Por debajo de un día es un reloj (`02:41:09`) y no lleva palabras.
    */
   cuentaAtras: {
-    diasHoras: "{dias} d {horas} h",
+    diasHoras: { one: "{n} d {horas} h", other: "{n} d {horas} h" },
   },
   /** La pantalla de error de una sección (`ErrorPantalla`, en los `error.tsx`). */
   errorPantalla: {

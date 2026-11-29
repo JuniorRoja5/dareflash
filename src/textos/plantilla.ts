@@ -17,6 +17,7 @@
  */
 import type { MouseEvent } from "react";
 
+import { EDAD_MIN_USO } from "@/config/constants";
 import { MARCA } from "@/config/marca";
 import { formaDePlural, formatearNumero, type Idioma } from "@/lib/formato";
 
@@ -163,14 +164,21 @@ function rellenar(plantilla: string, valores: Record<string, string>): string {
 }
 
 /**
- * Los valores con los que se rellena una plantilla: `{marca}` desde `MARCA` y cada número formateado con
- * la P1. Lo comparten `t` y `tRico`, para que los dos digan lo mismo.
+ * Los valores con los que se rellena una plantilla: `{marca}` desde `MARCA`, `{edad}` desde `EDAD_MIN_USO`
+ * y cada número formateado con la P1. Lo comparten `t` y `tRico`, para que los dos digan lo mismo.
+ *
+ * `{edad}` como `{marca}` (P5c2): el inglés dice «{edad} or older» donde el castellano dice «mayor de
+ * edad», una frase SIN parámetro, así que nadie se lo pasa. Sale de la config, nunca escrito en un
+ * diccionario; quien ya lo pasa (la política de privacidad) da el mismo valor.
  */
 export function valoresDe(
   parametros: Record<string, string | number> | undefined,
   idioma: Idioma,
 ): Record<string, string> {
-  const valores: Record<string, string> = { marca: MARCA };
+  const valores: Record<string, string> = {
+    marca: MARCA,
+    edad: formatearNumero(EDAD_MIN_USO, idioma),
+  };
   for (const [k, v] of Object.entries(parametros ?? {})) {
     valores[k] = typeof v === "number" ? formatearNumero(v, idioma) : v;
   }

@@ -148,7 +148,7 @@ export const de = conMarcasConocidas({
     nivel: "Level {nombre}",
   },
   cuentaAtras: {
-    diasHoras: "{dias} Tg. {horas} Std.",
+    diasHoras: { one: "{n} Tag {horas} Std.", other: "{n} Tage {horas} Std." },
   },
   errorPantalla: {
     texto:
@@ -344,7 +344,7 @@ export const de = conMarcasConocidas({
 
   inicio: {
     titulo: "Start",
-    h1: "Fordere die Welt heraus. Gewinne wirklich.",
+    h1: "Fordere die Welt heraus. Gewinne echte Preise.",
     introEmpresa:
       "Du siehst {marca} als Unternehmen: Challenges kannst du hier ansehen, aber nicht mitmachen. In deinem Portal schlägst du Challenges vor und startest deine Werbung.",
     intro:
@@ -365,7 +365,7 @@ export const de = conMarcasConocidas({
     ariaDestacado: "Empfohlene Challenge: {titulo}",
     chapaDestacado: "Empfohlene Challenge",
     sinParticipantes: "Noch hat niemand mitgemacht: Du kannst den Anfang machen",
-    participantes: { one: "{n} Teilnehmer", other: "{n} Teilnehmer" },
+    participantes: { one: "{n} Person macht mit", other: "{n} Personen machen mit" },
     votos: { one: "{n} Stimme", other: "{n} Stimmen" },
     elegido: "Ausgewählt vom {resaltado:{marca}-Team}",
     mayorPremio: "Der {resaltado:höchste Preis}, um den es gerade geht",
@@ -872,7 +872,7 @@ export const de = conMarcasConocidas({
     reemplazoAviso:
       "Gib alles noch mal vollständig ein: Wir speichern die Daten verschlüsselt, und sie verlassen den Server nie wieder – nicht mal, um dieses Formular auszufüllen. Beim Speichern ersetzt du die bisherige Methode – und das ändert nichts daran, wohin eine schon beantragte Auszahlung geht.",
     iban: "IBAN",
-    ibanPlaceholder: "ES00 0000 0000 0000 0000 0000",
+    ibanPlaceholder: "DE00 0000 0000 0000 0000 00",
     titular: "Name des Kontoinhabers",
     errorGuardar: "Diese Methode konnte nicht gespeichert werden.",
     errorBorrar: "Diese Methode konnte nicht gelöscht werden.",
@@ -1066,7 +1066,7 @@ export const de = conMarcasConocidas({
     titulo: "Wie willst du {marca} nutzen?",
     subtitulo:
       "Zwei verschiedene Konten, die sich nicht mischen lassen: Wähl, mit welchem du startest.",
-    participante: "Teilnehmer",
+    participante: "Teilnehmende",
     negocio: "Unternehmen",
     participarTitulo: "Ich will mitmachen",
     participarCuerpo: "Lade deine Videos hoch, tritt in Challenges an und gewinne echte Preise.",
@@ -1987,7 +1987,7 @@ export const de = conMarcasConocidas({
     retiradaNoRegistrada: "Dein Antrag konnte nicht gespeichert werden.",
     nivelInsuficiente: "Du musst {nivel} sein, um bei dieser Challenge mitzumachen.",
     participacionBloqueada:
-      "Eine Moderatorin oder ein Moderator hat deinen Beitrag zu dieser Challenge entfernt, deshalb kannst du nicht noch mal mitmachen.",
+      "Das Moderationsteam hat deinen Beitrag zu dieser Challenge entfernt, deshalb kannst du nicht noch mal mitmachen.",
     boostSinSaldo: "Du hast keine Boosts mehr. Kauf einen, um dein Profil hervorzuheben.",
     cuerpoDeLaPeticionInvalido: "Ungültiger Inhalt der Anfrage.",
     cuentaReactivada: "Konto reaktiviert. Du kannst jetzt wieder versuchen, dich anzumelden.",

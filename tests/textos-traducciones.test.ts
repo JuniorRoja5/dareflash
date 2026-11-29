@@ -12,15 +12,19 @@
  *  4. LA NOTA LEGAL: la política de privacidad traducida lleva su «traducción de cortesía; prevalece la
  *     versión en español», en su idioma (que la página la pinte lo fija `render/marcado-p5b2b-privacidad`).
  *
- * Para romperlo: quitar un `{reto}` de una frase en `de.ts` (rojo 1), quitar un `{enlace:…}` en `en.ts`
+ * (1 admite que una traducción AÑADA un parámetro global —`{marca}`, `{edad}`— que la plantilla pone sola.)
+ *
+ * Para romperlo: quitar un `{reto}` de una frase en `de.ts`, o añadir uno que nadie pasa (rojo 1), quitar un `{enlace:…}` en `en.ts`
  * (rojo 2), dejar una frase del castellano en `en.ts` (rojo 3), vaciar `notaTraduccion` o quitarla de la
  * página (rojo 4).
  */
 import { describe, expect, it } from "vitest";
 
+import { EDAD_MIN_USO } from "../src/config/constants";
 import { de } from "../src/textos/de";
 import { en } from "../src/textos/en";
 import { es } from "../src/textos/es";
+import { crearT } from "../src/textos/plantilla";
 
 type Texto = string | { one: string; other: string };
 type Dic = Record<string, unknown>;
@@ -53,6 +57,12 @@ function marcas(t: Texto): Record<string, number> {
 }
 
 const ES = claves(es as unknown as Dic);
+
+/**
+ * Los parámetros que rellena la PLANTILLA sin que nadie los pase (`valoresDe`): la marca y la edad mínima
+ * (P5c2: el inglés dice «{edad} or older» donde el castellano dice «mayor de edad», sin parámetro).
+ */
+const GLOBALES = ["marca", "edad"];
 const TRADUCCIONES = [
   ["en", claves(en as unknown as Dic), en.__idioma],
   ["de", claves(de as unknown as Dic), de.__idioma],
@@ -89,11 +99,16 @@ describe("cada traducción tiene las mismas piezas que el castellano", () => {
       });
 
       it("1 · los mismos parámetros, clave a clave", () => {
+        // Todo parámetro del castellano está en la traducción; y la traducción solo puede AÑADIR los
+        // que pone la plantilla sola (`GLOBALES`: nadie los pasa, así que no se quedan con sus llaves).
         const distintos: string[] = [];
         for (const [k, t] of ES) {
-          const a = parametros(t).join(",");
-          const b = parametros(dic.get(k) ?? "").join(",");
-          if (a !== b) distintos.push(`${k}: es {${a}} ≠ ${idioma} {${b}}`);
+          const a = parametros(t);
+          const b = parametros(dic.get(k) ?? "");
+          const faltan = a.filter((p) => !b.includes(p));
+          const sobran = b.filter((p) => !a.includes(p) && !GLOBALES.includes(p));
+          if (faltan.length || sobran.length)
+            distintos.push(`${k}: es {${a.join(",")}} ≠ ${idioma} {${b.join(",")}}`);
         }
         expect(distintos).toEqual([]);
       });
@@ -163,4 +178,23 @@ describe("4 · la política de privacidad traducida lleva su nota", () => {
 
   // Que la PÁGINA la pinte fuera del castellano (y no en castellano) lo fija el render real:
   // `tests/render/marcado-p5b2b-privacidad`.
+});
+
+describe("correcciones de Junior (29 nov) que dependen de la plantilla", () => {
+  it("«{edad} or older»: la edad sale de la config, sin llaves y sin cifra escrita", () => {
+    // Tipada como en la app: con la forma del CASTELLANO (`Textos`), donde esa frase no lleva parámetros.
+    const t = crearT(en.registro as unknown as typeof es.registro, "en");
+    expect(t("edadMinima")).toBe(`You must be ${EDAD_MIN_USO} or older to sign up.`);
+    expect(en.registro.edadMinima).not.toMatch(/\d/);
+    const ta = crearT(en.api as unknown as typeof es.api, "en");
+    expect(ta("tienesQueSer")).toBe(`You must be ${EDAD_MIN_USO} or older to sign up.`);
+  });
+
+  it("la cuenta atrás en alemán, con el plural de verdad", () => {
+    const t = crearT(de.cuentaAtras, "de");
+    expect(t("diasHoras", { n: 1, horas: "04" })).toBe("1 Tag 04 Std.");
+    expect(t("diasHoras", { n: 4, horas: "23" })).toBe("4 Tage 23 Std.");
+    // Y el castellano, letra a letra lo de antes.
+    expect(crearT(es.cuentaAtras, "es")("diasHoras", { n: 1, horas: "04" })).toBe("1 d 04 h");
+  });
 });

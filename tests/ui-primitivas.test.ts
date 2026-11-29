@@ -53,7 +53,7 @@ describe("cuenta atras: formato con cifras tabulares", () => {
   // Las palabras salen del diccionario (`cuentaAtras.diasHoras`), con la `t` de verdad: así este caso
   // fija también que la plantilla castellana dice lo de siempre.
   const t = crearT(es.cuentaAtras, "es");
-  const DIAS_HORAS = (dias: number, horas: string) => t("diasHoras", { dias: String(dias), horas });
+  const DIAS_HORAS = (dias: number, horas: string) => t("diasHoras", { n: dias, horas });
 
   it(">=24 h -> 'N d HH h'; <24 h -> HH:MM:SS; agotado -> 00:00:00", () => {
     expect(formatearCuentaAtras(6 * 24 * H + 4 * H, DIAS_HORAS)).toBe("6 d 04 h");

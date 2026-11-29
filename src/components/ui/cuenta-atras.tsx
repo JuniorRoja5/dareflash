@@ -2,9 +2,7 @@
 
 import { type CSSProperties, useEffect, useState } from "react";
 
-import { useFormato } from "@/components/formato-provider";
 import { useTextos } from "@/components/textos-provider";
-import { formatearNumero } from "@/lib/formato";
 
 import { type CuentaHacia, formatearCuentaAtras, tokenCuentaAtras } from "./logic";
 
@@ -41,7 +39,6 @@ export function CuentaAtras({
 }) {
   const [ms, setMs] = useState<number | null>(null);
   const t = useTextos("cuentaAtras");
-  const { idioma } = useFormato();
 
   useEffect(() => {
     if (deadlineMs === null) return;
@@ -69,7 +66,9 @@ export function CuentaAtras({
       {ms === null
         ? PLACEHOLDER
         : formatearCuentaAtras(ms, (dias, horas) =>
-            t("diasHoras", { dias: formatearNumero(dias, idioma), horas }),
+            // `n` (los días) elige la forma del plural —«1 Tag» / «4 Tage» en alemán— y `t` la formatea
+            // con la P1 (P5c2). En castellano las dos formas son la misma: «{n} d {horas} h».
+            t("diasHoras", { n: dias, horas }),
           )}
     </span>
   );
