@@ -47,8 +47,10 @@ export function centinelasTextos(raiz) {
       // una cadena —«https://tu-web.com»— se comía el resto de la línea con su comilla de cierre, y las
       // comillas se emparejaban mal (salían «centinelas» como «,» que casan con cualquier trozo de JS).
       .replace(/^\s*\/\/.*$/gm, "");
-    for (const m of sinComentarios.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
-      for (const trozo of m[1].split(/\{\w+\}/)) {
+    // Y entre comillas SIMPLES (P5c2): prettier deja en simples la cadena que lleva comillas dobles dentro
+    // (`'You won "{reto}"…'`), y en inglés las hay. Sin esto, esas frases no tendrían centinela.
+    for (const m of sinComentarios.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/g)) {
+      for (const trozo of (m[1] ?? m[2]).split(/\{\w+\}/)) {
         const t = trozo.trim();
         if (t.length >= 20) candidatos.add(t);
       }

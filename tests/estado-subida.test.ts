@@ -11,7 +11,7 @@
  *  - hacer que `estadoEnVuelo` mire el porcentaje en vez de `subidaCompleta` -> cae el invariante;
  *  - meter un literal de copy a mano en el modal -> cae el test estructural.
  */
-import { SUBIDA_EN_BORRADOR } from "@/textos/borradores/avisos-en";
+import { en } from "@/textos/en";
 import { es } from "@/textos/es";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -34,11 +34,11 @@ import {
 /** Lo que pinta la pantalla de subida: el diccionario (P5b3; antes `copySubida`). */
 const copySubida = (e: string): string => (es.subida as Record<string, string>)[`estado_${e}`]!;
 /**
- * El inglés que tenía `COPY_SUBIDA` (borrado en la P5b4): un borrador SIN PUBLICAR para la P5c. Sus
- * reglas se siguen mirando aquí para que no entre en `en.ts` con una promesa que no se cumple.
+ * Lo que dice cada estado en INGLÉS y en ALEMÁN (P5c2; el inglés salió del borrador de la P5b4). Las
+ * mismas reglas que el castellano: sin códigos crudos, sin plazos y sin prometer reanudar.
  */
-const copyEn = (e: string): string | undefined =>
-  (SUBIDA_EN_BORRADOR as Record<string, string>)[`estado_${e}`];
+const copyOtros = (e: string): string[] =>
+  [en.subida].map((s) => (s as Record<string, string>)[`estado_${e}`] ?? "");
 /** Las claves `estado_*` de la pantalla de subida, sin el prefijo. */
 const ESTADOS_DICCIONARIO = Object.keys(es.subida)
   .filter((k) => k.startsWith("estado_"))
@@ -202,30 +202,30 @@ describe("el copy es humano, bilingüe y no promete de más", () => {
     "demasiado-largo",
   ];
 
-  it("cada estado tiene texto en el diccionario (y en el borrador en inglés)", () => {
+  it("cada estado tiene texto en el diccionario, también en inglés y en alemán", () => {
     for (const e of TODOS) {
       expect(copySubida(e)?.length ?? 0).toBeGreaterThan(10);
-      expect(copyEn(e)?.length ?? 0).toBeGreaterThan(10);
+      for (const c of copyOtros(e)) expect(c.length).toBeGreaterThan(10);
     }
     // Sin estados de más ni de menos: el catálogo y el tipo no se separan sin que esto se caiga.
     expect([...ESTADOS_DICCIONARIO].sort()).toEqual([...TODOS].sort());
-    expect(Object.keys(SUBIDA_EN_BORRADOR).length).toBe(TODOS.length);
   });
 
   it("ningún texto enseña un código crudo ni jerga técnica", () => {
     const prohibido = /\b(40[0-9]|41[0-9]|50[0-9]|PENDING|FAILED|tus|TUS|Bunny|HTTP|null)\b/;
     for (const e of TODOS) {
       expect(copySubida(e)).not.toMatch(prohibido);
-      expect(copyEn(e)).not.toMatch(prohibido);
+      for (const c of copyOtros(e)) expect(c).not.toMatch(prohibido);
     }
   });
 
   it("no se promete un plazo que no conocemos", () => {
     // La cola de codificación no nos dice cuánto tarda. "En un momento" es una promesa inventada.
-    const promesas = /en un momento|enseguida|in a moment|shortly|any second/i;
+    const promesas =
+      /en un momento|enseguida|in a moment|shortly|any second|gleich|in Kürze|sofort/i;
     for (const e of TODOS) {
       expect(copySubida(e)).not.toMatch(promesas);
-      expect(copyEn(e)).not.toMatch(promesas);
+      for (const c of copyOtros(e)) expect(c).not.toMatch(promesas);
     }
   });
 
@@ -233,16 +233,16 @@ describe("el copy es humano, bilingüe y no promete de más", () => {
     // Se escribió esta promesa por inercia ("TUS es reanudable") sin que el botón la cumpla: reintentar
     // pide credencial nueva y sube desde el principio. Si algún día se reanuda de verdad, este test es
     // el que obliga a cambiar las dos cosas a la vez.
-    const reanudar = /donde lo dejó|donde lo dejo|reanud|pick up where|resume/i;
+    const reanudar = /donde lo dejó|donde lo dejo|reanud|pick up where|resume|fortsetz|weitermach/i;
     for (const e of TODOS) {
       expect(copySubida(e)).not.toMatch(reanudar);
-      expect(copyEn(e)).not.toMatch(reanudar);
+      for (const c of copyOtros(e)) expect(c).not.toMatch(reanudar);
     }
   });
 
   it("'en cola' dice que el vídeo está A SALVO: es lo que evita que parezca que se ha perdido", () => {
     expect(copySubida("en-cola")).toMatch(/a salvo/i);
-    expect(copyEn("en-cola")).toMatch(/safe/i);
+    expect(copyOtros("en-cola")[0]).toMatch(/safe/i);
   });
 
   it("el fallo de conexión y el de corte NO dicen lo mismo", () => {

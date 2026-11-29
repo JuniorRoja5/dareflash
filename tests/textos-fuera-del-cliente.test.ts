@@ -60,11 +60,11 @@ describe("los diccionarios no llegan al cliente", () => {
 
   it("el detector SÍ ve una cadena (control: si no la viera, el anterior sería un verde vacío)", () => {
     const servidor = path.join(RAIZ, "src/textos/servidor.ts");
-    expect(cadenaHastaDiccionario(servidor)).toEqual([
-      "src/textos/servidor.ts",
-      "src/textos/diccionarios.ts",
-      "src/textos/es.ts",
-    ]);
+    // Llega a UN diccionario por `diccionarios.ts`; desde la P5c2 hay tres, y la cadena más corta acaba
+    // en cualquiera de ellos (el orden de los imports decide cuál): los tres valen como control.
+    const c = cadenaHastaDiccionario(servidor);
+    expect(c?.slice(0, 2)).toEqual(["src/textos/servidor.ts", "src/textos/diccionarios.ts"]);
+    expect(c?.[2]).toMatch(/^src\/textos\/(es|en|de)\.ts$/);
   });
 
   it("y el castellano lleva su marca de idioma (la que busca la revisión de la imagen)", () => {

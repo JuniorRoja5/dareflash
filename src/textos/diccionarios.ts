@@ -11,19 +11,29 @@ import "server-only";
 import type { Idioma } from "@/lib/formato";
 import { IDIOMA_PSEUDO, type IdiomaDeTextos } from "@/lib/idioma-ruta";
 
+import { en } from "./en";
 import { es } from "./es";
-import { crearT, type FuncionT } from "./plantilla";
+import { crearT, type Diccionario, type FuncionT } from "./plantilla";
 import { pseudoDiccionario } from "./pseudo";
 
 export type Textos = typeof es;
 export type NombreEspacio = Exclude<keyof Textos, "__idioma">;
 
 /**
- * Hasta la P5c2 solo existe el castellano: `en` y `de` lo reutilizan (PROVISIONAL), y no importa porque
- * no se publican (el proxy los da por 404 en producción; en desarrollo se sirven para probar el selector,
- * P5c1). La P5c2 pone aquí `en` y `de` (con `satisfies Diccionario<typeof es>`).
+ * Los tres idiomas (Fase 11 · P5c2). `en` y `de` cumplen la forma del castellano por
+ * `satisfies Diccionario<typeof es>` (una clave que falta o sobra no compila) y sus piezas —parámetros
+ * y marcas— las fija `tests/textos-traducciones`. Se SIRVEN según `IDIOMAS_PUBLICADOS`: este mapa no
+ * publica nada por sí mismo.
  */
-const DICCIONARIOS: Record<Idioma, Textos> = { es, en: es, de: es };
+/**
+ * Un diccionario traducido COMO `Textos`. `Textos` es el tipo LITERAL del castellano (de él salen las
+ * claves y los parámetros de `t`), así que ninguna traducción es `typeof es` al pie de la letra; su FORMA
+ * —mismas claves, plurales donde los hay— ya la exige su `satisfies Diccionario<typeof es>`, y esto solo
+ * lo dice una vez en vez de en cada uso.
+ */
+const comoTextos = (d: Diccionario<typeof es>): Textos => d as unknown as Textos;
+
+const DICCIONARIOS: Record<Idioma, Textos> = { es, en: comoTextos(en), de: es };
 
 let pseudo: Textos | null = null;
 export function diccionario(idioma: IdiomaDeTextos): Textos {

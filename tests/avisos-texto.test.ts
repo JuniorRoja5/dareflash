@@ -11,14 +11,14 @@
  *     su `case` no compila: `datosDeAviso` dejaría de devolver siempre un `DatosAviso`).
  *  4. Una fila que no se sabe pintar (un `tipo` de otra versión, `datos` incompletos) sale con la frase
  *     genérica, y el log dice el `tipo` y nada más.
- *  5. El borrador en inglés (`textos/borradores`) no lo importa nadie en `src`: no se publica.
+ *  5. El borrador en inglés de la P5b4 ya no existe: su inglés vive en `en.ts` (P5c2).
  *
  * Para romperlo: importar `formato-peticion` o `next/headers` desde `server/avisos-texto` (rojo 1);
  * escribir una frase en `datosDeAviso` (rojo 2); quitar una clave de `es.avisos` (no compila) o dejar
  * una sin usar (rojo 3); devolver `null` para una fila inválida, o anotar sus `datos` (rojo 4);
- * importar el borrador desde `textos/diccionarios` (rojo 5).
+ * volver a crear `textos/borradores` (rojo 5).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import ts from "typescript";
@@ -268,19 +268,12 @@ describe("un aviso que no se sabe pintar no rompe la campana", () => {
 
 // ---------------------------------------------------------------------------------------------------
 
-describe("el borrador en inglés no se publica", () => {
-  it("ningún fichero de `src` importa `textos/borradores`", () => {
-    const BORRADORES = path.join(RAIZ, "src/textos/borradores");
+describe("el borrador en inglés ya no existe (P5c2)", () => {
+  it("su inglés pasó a `en.ts` y la carpeta `textos/borradores` se borró: nada que importar", () => {
+    expect(existsSync(path.join(RAIZ, "src/textos/borradores"))).toBe(false);
     const quien = ficherosDeSrc().filter((f) =>
-      especificadores(readFileSync(f, "utf8")).some((e) =>
-        (resolver(f, e) ?? "").startsWith(BORRADORES),
-      ),
+      especificadores(readFileSync(f, "utf8")).some((e) => e.includes("borradores")),
     );
     expect(quien.map(rel)).toEqual([]);
-  });
-
-  it("y el borrador existe (si no, esto no mira nada)", async () => {
-    const b = await import("../src/textos/borradores/avisos-en");
-    expect(Object.keys(b.AVISOS_EN_BORRADOR).sort()).toEqual(Object.keys(es.avisos).sort());
   });
 });

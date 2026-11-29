@@ -1704,6 +1704,9 @@ export const es = conMarcasConocidas({
    */
   privacidad: {
     titulo: "Política de Privacidad",
+    // La nota de las TRADUCCIONES (P5c2): se pinta solo cuando la página NO está en castellano. Aquí,
+    // la frase que dice la nota en cada idioma, y en castellano no se enseña nunca.
+    notaTraduccion: "Traducción de cortesía; prevalece la versión en español.",
     enPreparacion:
       "{resaltado:Documento en preparación.} Esta versión describe cómo tratamos tus datos hoy, pero todavía no es la definitiva: los huecos marcados como {pendiente:[PENDIENTE — pendiente]} se completan antes del lanzamiento, y el texto está pendiente de revisión legal.",
     actualizacion: "Última actualización: {pendiente:[PENDIENTE — fecha de publicación]}",
