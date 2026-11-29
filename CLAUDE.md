@@ -136,6 +136,14 @@ rate-limit y cola de trabajos.
   [src/components/enlace.tsx](src/components/enlace.tsx) (`Enlace`, `useNavegar`, `useNavegarDuro`,
   `useRutaSinIdioma`) y [src/server/redirigir.ts](src/server/redirigir.ts); la canónica y el
   `hreflang` salen del layout raíz. El panel, la API y `/ir` no llevan idioma.
+  La PREFERENCIA (Fase 11 · P5c1, [src/lib/idioma-preferencia.ts](src/lib/idioma-preferencia.ts)) no
+  cambia el idioma de ninguna página: solo decide adónde lleva la raíz `/` (la única URL que se
+  redirige por ella, nunca por `Accept-Language`) y si sale el aviso «esta página está en otro
+  idioma», que propone y no redirige. Vive en `User.idioma` (leída en la consulta de `validateSession`,
+  CHECK del catálogo en la BD) y en la cookie `df-idioma-pref`. **DECISIÓN ACEPTADA (analista, 28 nov
+  2026):** la raíz sigue la COOKIE DEL DISPOSITIVO, no la cuenta, porque el proxy no consulta la BD; la
+  cookie se iguala a la cuenta al entrar y al elegir, así que un cambio hecho en otro dispositivo no
+  mueve la raíz de este hasta que vuelva a entrar o a elegir aquí. El aviso sí sigue a la cuenta.
 
 ### Mutaciones: `mutatingRoute` es obligatorio
 
