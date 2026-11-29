@@ -340,7 +340,7 @@ export const en = conMarcasConocidas({
 
   inicio: {
     titulo: "Home",
-    h1: "Challenge the world. Win for real.",
+    h1: "Chal\u00ADlenge the world. Win for real.",
     introEmpresa:
       "You're viewing {marca} as a business: here, challenges are for watching, not joining. From your portal you propose challenges and launch your ads.",
     intro:

@@ -868,6 +868,19 @@
   html {
     background-color: var(--color-void);
   }
+  /* LOS TITULARES EN OTRO IDIOMA (Fase 11 · P5c2). El inglés y, sobre todo, el alemán traen palabras
+     que no caben enteras en un titular grande a 320–390 px («Datenschutzerklärung», «Benachrichtigungen»,
+     «wiederherstellen», «Challenge» junto al rayo de la portada): ensanchaban su caja, y la página
+     acababa con desplazamiento horizontal o con el texto recortado. Con el `lang` de la página, el
+     navegador las parte con guion donde toca. `anywhere` (y no `break-word`) porque es el único que
+     también ENCOGE el ancho mínimo de la caja: con `break-word`, una tarjeta en rejilla o en flex seguía
+     midiendo lo que la palabra entera, y donde el navegador no tiene el diccionario de guiones (Chrome en
+     Windows lo descarga bajo demanda) no se partía nada. El castellano NO lleva esta regla: sus titulares
+     caben (rastreado a 320 y 390) y quedan exactamente como estaban. */
+  :is(:lang(en), :lang(de)) h1 {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
   /* EL PUESTO 1/2/3 de una fila de ranking. En OSCURO va en oro, como siempre. En CLARO el oro
      metálico no llega a contraste como texto pequeño (3,25:1 sobre blanco), así que el número va
      SOBRE el oro: mismo significado —el podio se distingue del resto por el oro— y legible (6,5:1).

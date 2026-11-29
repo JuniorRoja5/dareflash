@@ -138,8 +138,9 @@ export function BuscarCliente({
 
   return (
     <div className="space-y-6">
-      {/* Pestañas (neutras, activo elevado — nunca el acento). */}
-      <div role="tablist" aria-label={t("tiposAria")} className="flex gap-2">
+      {/* Pestañas (neutras, activo elevado — nunca el acento). `flex-wrap` (P5c2): en alemán las tres
+          no caben a 320 px y la página se desplazaba en horizontal; ahora la tercera baja de línea. */}
+      <div role="tablist" aria-label={t("tiposAria")} className="flex flex-wrap gap-2">
         <PildoraFiltro activo={tab === "usuarios"} onClick={() => cambiarTab("usuarios")}>
           {t("tab_usuarios")}
         </PildoraFiltro>

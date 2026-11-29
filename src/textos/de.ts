@@ -517,7 +517,7 @@ export const de = conMarcasConocidas({
       "Prüf deine E-Mail, ein Passwort mit 10+ Zeichen (lang und schwer zu erraten) und ob du mindestens {edad} Jahre alt bist.",
   },
   recuperar: {
-    titulo: "Passwort wiederherstellen",
+    titulo: "Passwort wieder\u00ADher\u00ADstellen",
     intro:
       "Gib deine E-Mail ein und wir schicken dir einen Link, um ein neues Passwort festzulegen.",
     yaTeAcuerdas: "Doch wieder eingefallen? {enlace:Anmelden}",
@@ -598,7 +598,7 @@ export const de = conMarcasConocidas({
   },
 
   notificaciones: {
-    titulo: "Benachrichtigungen",
+    titulo: "Benach\u00ADrichti\u00ADgungen",
     vacioAntiguos: "Keine älteren Benachrichtigungen.",
     vacio:
       "Du hast noch keine Benachrichtigungen. Lade ein Video hoch oder mach bei einer Challenge mit – hier siehst du dann, was passiert.",
@@ -1447,7 +1447,7 @@ export const de = conMarcasConocidas({
   // Traducción de cortesía de la política (texto legal): fiel al castellano, que es el que prevalece.
   // Los huecos `{pendiente:…}` se traducen como huecos: no se inventa ningún dato.
   privacidad: {
-    titulo: "Datenschutzerklärung",
+    titulo: "Datenschutz\u00ADerklärung",
     notaTraduccion: "Unverbindliche Übersetzung; maßgeblich ist die spanische Fassung.",
     enPreparacion:
       "{resaltado:Dokument in Vorbereitung.} Diese Fassung beschreibt, wie wir deine Daten heute verarbeiten, ist aber noch nicht endgültig: Die als {pendiente:[AUSSTEHEND — ausstehend]} markierten Lücken werden vor dem Start ergänzt, und der Text muss noch rechtlich geprüft werden.",
