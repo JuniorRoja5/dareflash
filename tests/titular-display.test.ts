@@ -10,21 +10,25 @@
  *  2. Ningún elemento con `df-titular-display` lleva una utilidad que parta (`hyphens-auto`,
  *     `break-words`, `break-all`, `wrap-anywhere`…), y el `h1` del hero de la portada es display y fluido.
  *  3. Ninguna clave que pinta un titular de display lleva guion blando (`­`), en ningún idioma.
- *  4. Lo que mide la palabra más ancha se suma letra a letra con la tabla medida (`lib/titular`).
+ *  4. Lo que mide la palabra más ancha se suma letra a letra con la tabla medida (`lib/titular`), y la
+ *     tabla está ATADA a lo que se midió: la huella de cada fichero de Archivo y el peso y la anchura
+ *     del titular. Si cambian, rojo: «vuelve a medir ANCHO_LETRA_EM».
  *
  * El diente que mira de verdad la pantalla es el RASTREO en el navegador (PU2): es/en/de a 320, 390,
  * 768, 1024, 1280 y 1440, ninguna palabra del titular partida ni fuera de su caja. Este test fija las
  * decisiones que lo hacen posible, para que nadie las deshaga sin enterarse.
  *
  * Para romperlo: quitar el `:not(.df-titular-display)` de la regla general (rojo 1); poner
- * `hyphens-auto` en el `h1` del hero (rojo 2); volver a escribir «Chal­lenge» (rojo 3).
+ * `hyphens-auto` en el `h1` del hero (rojo 2); volver a escribir «Chal­lenge» (rojo 3); cambiar un
+ * byte de una huella de `MEDIDA_DE_LA_TABLA`, o el peso del titular (rojo 4).
  */
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { emDeLaPalabraMasAncha, emDePalabra } from "../src/lib/titular";
+import { emDeLaPalabraMasAncha, emDePalabra, MEDIDA_DE_LA_TABLA } from "../src/lib/titular";
 import { de } from "../src/textos/de";
 import { en } from "../src/textos/en";
 import { es } from "../src/textos/es";
@@ -149,5 +153,42 @@ describe("4 · lo que mide la palabra más ancha", () => {
       5.62 * 1.04,
       1,
     );
+  });
+});
+
+describe("4 · la tabla de anchos está atada a la fuente y a los ajustes con que se midió", () => {
+  const VUELVE =
+    "vuelve a medir ANCHO_LETRA_EM (src/lib/titular.ts) y actualiza MEDIDA_DE_LA_TABLA";
+  const FUENTES = path.join(RAIZ, "src/app/fuentes");
+
+  it("los ficheros de Archivo son los que se midieron, byte a byte", () => {
+    const reales = Object.fromEntries(
+      readdirSync(FUENTES)
+        .filter((n) => /^archivo-.*\.woff2$/.test(n))
+        .map((n) => [
+          n,
+          createHash("sha256")
+            .update(readFileSync(path.join(FUENTES, n)))
+            .digest("hex"),
+        ]),
+    );
+    expect(reales, VUELVE).toEqual(MEDIDA_DE_LA_TABLA.ficheros);
+  });
+
+  it("y el titular del hero se pinta con el peso y la anchura con que se midió", () => {
+    const portada = leer("src/app/(app)/(shell)/inicio/page.tsx");
+    const h1 = portada.slice(portada.indexOf("<h1"), portada.indexOf("</h1>"));
+    const ajustes = /fontVariationSettings:\s*'"wght" (\d+), "wdth" (\d+)'/.exec(h1);
+    expect(
+      ajustes,
+      "el h1 del hero ya no declara su peso y anchura así: revisa este test",
+    ).not.toBeNull();
+    expect({ wght: Number(ajustes![1]), wdth: Number(ajustes![2]) }, VUELVE).toEqual({
+      wght: MEDIDA_DE_LA_TABLA.wght,
+      wdth: MEDIDA_DE_LA_TABLA.wdth,
+    });
+    // Y sigue siendo la fuente de display (Archivo): con otra, la tabla no vale.
+    expect(h1, VUELVE).toMatch(/fontFamily: "var\(--font-display\)"/);
+    expect(leer("src/app/globals.css"), VUELVE).toMatch(/--font-display:\s*var\(--font-archivo\)/);
   });
 });

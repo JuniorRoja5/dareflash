@@ -11,9 +11,26 @@
  * o se quedaba corto en alemán (la «w» y la «G» son anchas) o encogía el castellano de más. Un carácter
  * fuera de la tabla cuenta como `ANCHO_DESCONOCIDO`, el de una mayúscula ancha. `MARGEN`, por el redondeo.
  *
- * Si cambia la fuente o su peso/anchura, se vuelve a medir (el porqué, en la PU2). Quien confirma que
+ * Si cambia la fuente o su peso/anchura, se vuelve a medir: lo exige `MEDIDA_DE_LA_TABLA`. Quien confirma que
  * ninguna palabra se parte ni se sale, en es/en/de y a 320–1440, es el rastreo en el navegador.
  */
+
+/**
+ * CON QUÉ SE MIDIÓ la tabla (PU2): la huella (sha256) de cada fichero de Archivo del repositorio y los
+ * ajustes de peso y anchura del titular del hero. La tabla es una MEDIDA de esa fuente con esos ajustes:
+ * si cambia un fichero o un ajuste, sigue «en verde» sin describir ya lo que se pinta (el fallo de
+ * `logo-cabe` en la PM2). `tests/titular-display` compara esto con los ficheros reales y con el estilo
+ * del `h1`: si no coinciden, rojo con «vuelve a medir ANCHO_LETRA_EM».
+ */
+export const MEDIDA_DE_LA_TABLA = {
+  ficheros: {
+    "archivo-latin.woff2": "4c98b9d490d1698ec95f2ff17a6c7d0e72691864c0c5d7bc2a2c161b45afe5ad",
+    "archivo-latin-ext.woff2": "a75c792f980dc1dbe0e85efb721808267e32d2e7ef6c4a99d525c842d8712a08",
+    "archivo-vietnamese.woff2": "e65711486b93fdc7683ea3c64e713fa0224a93e444ec97e323917e61ebd17772",
+  },
+  wght: 860,
+  wdth: 130,
+} as const;
 
 /** El ancho de cada carácter de la fuente de display, en `em` (medido en Chrome). */
 export const ANCHO_LETRA_EM: Readonly<Record<string, number>> = {
