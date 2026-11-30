@@ -43,7 +43,7 @@ export async function HeroInvitacion({
         <div className="min-w-0">
           <h1
             id="invitar"
-            className="text-[clamp(1.75rem,5vw,2.75rem)] leading-[1.05] text-text"
+            className="df-titular-display text-[clamp(1.75rem,5vw,2.75rem)] leading-[1.05] text-text"
             style={{
               fontFamily: "var(--font-display)",
               fontVariationSettings: '"wght" 800, "wdth" 110',

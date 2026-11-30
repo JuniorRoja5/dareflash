@@ -22,7 +22,9 @@ export function RayoHero({ tema }: { tema: Tema }) {
   return (
     <span
       aria-hidden
-      className="df-rayo pointer-events-none relative block w-20 shrink-0 sm:w-28 lg:w-44"
+      // El ancho es `--df-rayo` (de `.df-hero-fila`, en `globals.css`): el MISMO que resta el tamaño del
+      // titular para que su palabra más larga quepa a su lado (PU2). 5rem, 7rem desde sm y 11rem desde xl.
+      className="df-rayo pointer-events-none relative block w-[var(--df-rayo)] shrink-0"
     >
       <span className="df-rayo-flota relative block">
         {/* CON PRIORIDAD, y es la ÚNICA de la página: medido, el rayo ES el elemento LCP en escritorio. */}

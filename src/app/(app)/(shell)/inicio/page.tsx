@@ -1,5 +1,6 @@
 import { Enlace } from "@/components/enlace";
 
+import { emDeLaPalabraMasAncha } from "@/lib/titular";
 import { CTA_NEGOCIO } from "@/config/constants";
 import { socioFundador } from "@/textos/empresa";
 import { Boton } from "@/components/ui/boton";
@@ -144,15 +145,27 @@ export default async function InicioPage() {
         {/* SIN `df-rise` en el hero, a propósito: la entrada parte de opacidad 0, y un elemento a
             opacidad 0 no cuenta para el LCP — medido, retrasaba el LCP en móvil. El hero se pinta ya;
             los bloques de abajo sí entran escalonados. */}
-        <section className="grid gap-8 lg:grid-cols-2 lg:items-center">
-          <div>
-            <div className="flex items-start justify-between gap-3">
+        {/* EN ESCRITORIO EL TITULAR GANA ANCHURA (PU2): desde 1280 px, su columna es más ancha que la del
+            reto destacado (1,4 : 1), que se ajusta; con dos mitades iguales el titular no cabía entero y la
+            derecha quedaba medio vacía. Entre 1024 y 1279 (con la barra lateral, ~740 px de contenido) no
+            caben dos columnas dignas: la tarjeta se aplastaba. Ahí va en UNA columna, como en tableta:
+            titular a lo ancho y la tarjeta debajo. `minmax(0, …)`: ninguna columna crece por su contenido. */}
+        <section className="grid gap-8 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-center">
+          {/* `@container`: el tamaño del titular sale del ancho de ESTA columna (`cqi`). */}
+          <div className="@container">
+            <div className="df-hero-fila flex items-start justify-between gap-3">
+              {/* EL TITULAR DE DISPLAY (PU2): nunca parte una palabra (`df-titular-display`) y su letra
+                  se ajusta para que la más larga quepa entera (`df-hero-titular`, con lo que mide esa
+                  palabra en `--df-palabra-em`). Ver `lib/titular` y `globals.css`. */}
               <h1
-                className="min-w-0 text-[2.6rem] leading-[1.02] text-balance text-text sm:text-6xl lg:text-hero"
-                style={{
-                  fontFamily: "var(--font-display)",
-                  fontVariationSettings: '"wght" 860, "wdth" 130',
-                }}
+                className="df-titular-display df-hero-titular min-w-0 leading-[1.02] text-balance text-text"
+                style={
+                  {
+                    fontFamily: "var(--font-display)",
+                    fontVariationSettings: '"wght" 860, "wdth" 130',
+                    "--df-palabra-em": emDeLaPalabraMasAncha(t("h1")),
+                  } as React.CSSProperties
+                }
               >
                 {t("h1")}
               </h1>

@@ -88,7 +88,7 @@ export default async function DestacadosPage({
                 ancho alto. El salto de línea es parte del remate ("Bajo los focos / ahora mismo"),
                 así que se escribe, no se deja al azar del ancho. */}
             <h1
-              className="text-[clamp(2.25rem,6.5vw,4.5rem)] leading-[0.95] tracking-tight text-text"
+              className="df-titular-display text-[clamp(2.25rem,6.5vw,4.5rem)] leading-[0.95] tracking-tight text-text"
               style={{
                 fontFamily: "var(--font-display)",
                 fontVariationSettings: '"wght" 900, "wdth" 115',

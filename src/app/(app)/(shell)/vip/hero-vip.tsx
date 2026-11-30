@@ -64,7 +64,7 @@ export async function HeroVip({ idioma }: { idioma: Idioma }) {
           <div className="min-w-0">
             <h1
               id="vip-mythic"
-              className="text-[clamp(1.75rem,5vw,2.75rem)] leading-none text-[var(--vip-gold)]"
+              className="df-titular-display text-[clamp(1.75rem,5vw,2.75rem)] leading-none text-[var(--vip-gold)]"
               style={{
                 fontFamily: "var(--font-display)",
                 fontVariationSettings: '"wght" 800, "wdth" 110',

@@ -31,7 +31,7 @@ export async function CierrePortada({
       />
       <h2
         id="cierre-portada"
-        className="mx-auto max-w-2xl text-2xl text-balance text-text lg:text-4xl"
+        className="df-titular-display mx-auto max-w-2xl text-2xl text-balance text-text lg:text-4xl"
         style={{
           fontFamily: "var(--font-display)",
           fontVariationSettings: '"wght" 820, "wdth" 120',

@@ -76,7 +76,7 @@ export async function HeroBoosts({
           </p>
           <h1
             id="mis-boosts"
-            className="mt-1 text-[clamp(3rem,10vw,4.5rem)] leading-[0.95] tabular-nums text-text"
+            className="df-titular-display mt-1 text-[clamp(3rem,10vw,4.5rem)] leading-[0.95] tabular-nums text-text"
             style={{
               fontFamily: "var(--font-display)",
               fontVariationSettings: '"wght" 800, "wdth" 125',

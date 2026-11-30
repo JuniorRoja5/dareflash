@@ -98,7 +98,7 @@ export async function HeroNivel({
               "Tus puntos:" delante en voz: un encabezado que solo diga "905" no dice nada. */}
           <h1
             id="mi-nivel"
-            className="mt-1 text-[clamp(3rem,10vw,4.5rem)] leading-[0.95] tabular-nums text-text"
+            className="df-titular-display mt-1 text-[clamp(3rem,10vw,4.5rem)] leading-[0.95] tabular-nums text-text"
             style={{
               fontFamily: "var(--font-display)",
               fontVariationSettings: '"wght" 800, "wdth" 125',

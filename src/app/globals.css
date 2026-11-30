@@ -876,10 +876,53 @@
      también ENCOGE el ancho mínimo de la caja: con `break-word`, una tarjeta en rejilla o en flex seguía
      midiendo lo que la palabra entera, y donde el navegador no tiene el diccionario de guiones (Chrome en
      Windows lo descarga bajo demanda) no se partía nada. El castellano NO lleva esta regla: sus titulares
-     caben (rastreado a 320 y 390) y quedan exactamente como estaban. */
-  :is(:lang(en), :lang(de)) h1 {
+     caben (rastreado a 320 y 390) y quedan exactamente como estaban.
+     NO ALCANZA AL DISPLAY (PU2): ver `.df-titular-display`, justo debajo. */
+  :is(:lang(en), :lang(de)) h1:not(.df-titular-display) {
     overflow-wrap: anywhere;
     hyphens: auto;
+  }
+  /* EL TITULAR DE DISPLAY NUNCA PARTE UNA PALABRA (Fase 11 · PU2), en ningún idioma ni ancho: ni
+     guiones (tampoco los blandos: `none` los ignora), ni corte en cualquier punto. La regla de arriba
+     partía el titular de la portada a 1440 («Chal- / lenge», «Gewin- / ne»), y se veía muy mal. Si una
+     palabra no cabe, se reduce la LETRA (`.df-hero-titular`), no se corta. Lo fijan
+     `tests/titular-display` y el rastreo de titulares en el navegador. */
+  .df-titular-display {
+    hyphens: none;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  /* EL TITULAR DEL HERO DE LA PORTADA, FLUIDO (PU2): tan grande como siempre (`--df-titular-max`, el de
+     cada ancho de antes) salvo que su palabra más larga no quepa; entonces, lo justo para que quepa. El
+     ancho es el de su columna (`cqi`: la columna es un contenedor) menos el rayo y el hueco que lo
+     separa; `--df-palabra-em` lo pone la página: lo que mide su palabra más larga en `em` (ver
+     `lib/titular`). Nunca por debajo de 1.75rem: un titular, no una nota. */
+  .df-hero-fila {
+    --df-rayo: 5rem;
+    --df-titular-max: 2.6rem;
+  }
+  @media (width >= 40rem) {
+    .df-hero-fila {
+      --df-rayo: 7rem;
+      --df-titular-max: 3.75rem;
+    }
+  }
+  @media (width >= 64rem) {
+    .df-hero-fila {
+      --df-titular-max: 4rem;
+    }
+  }
+  @media (width >= 80rem) {
+    .df-hero-fila {
+      --df-rayo: 11rem;
+    }
+  }
+  .df-hero-titular {
+    font-size: clamp(
+      1.75rem,
+      calc((100cqi - var(--df-rayo) - 0.75rem) / var(--df-palabra-em, 7)),
+      var(--df-titular-max)
+    );
   }
   /* EL PUESTO 1/2/3 de una fila de ranking. En OSCURO va en oro, como siempre. En CLARO el oro
      metálico no llega a contraste como texto pequeño (3,25:1 sobre blanco), así que el número va
