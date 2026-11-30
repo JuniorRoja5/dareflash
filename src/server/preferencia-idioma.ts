@@ -32,6 +32,22 @@ export async function preferenciaDeLaPeticion(): Promise<Idioma | null> {
   return idiomaPreferido(user?.idioma ?? jarra.get(COOKIE_IDIOMA_PREF)?.value, servidos);
 }
 
+/**
+ * LA PREFERENCIA QUE TRAE EL NAVEGADOR (el valor de la cookie `df-idioma-pref`), validada contra lo
+ * servido. UNA sola regla para el login y para el registro (P7): al entrar se guarda en la cuenta si no
+ * tenía, y al registrarse, en la cuenta nueva. Recibe el VALOR, no lee la cookie: el login la lee con
+ * `cookies()` y la API del `Request` (`preferenciaDelNavegadorApi`), que es lo que tiene.
+ */
+export async function preferenciaDelNavegador(valor: string | undefined): Promise<Idioma | null> {
+  return idiomaPreferido(valor, await idiomasServidosAhora());
+}
+
+/** La preferencia del navegador desde una ruta de la API (un `Request` pelado). */
+export async function preferenciaDelNavegadorApi(req: Request): Promise<Idioma | null> {
+  const { cookieDe } = await import("@/server/http/textos-api");
+  return preferenciaDelNavegador(cookieDe(req, COOKIE_IDIOMA_PREF));
+}
+
 /** Deja la cookie de preferencia en `idioma` (solo desde una ruta o una acción: es una escritura). */
 export async function escribirCookiePreferencia(idioma: Idioma): Promise<void> {
   (await cookies()).set(COOKIE_IDIOMA_PREF, idioma, {
@@ -54,8 +70,8 @@ export async function preferenciaTrasEntrar(
   deLaCuenta: Idioma | null,
 ): Promise<void> {
   const { idiomaTrasEntrar } = await import("@/server/services/idioma-usuario");
-  const [jarra, servidos] = await Promise.all([cookies(), idiomasServidosAhora()]);
-  const delNavegador = idiomaPreferido(jarra.get(COOKIE_IDIOMA_PREF)?.value, servidos);
+  const jarra = await cookies();
+  const delNavegador = await preferenciaDelNavegador(jarra.get(COOKIE_IDIOMA_PREF)?.value);
   const queda = await idiomaTrasEntrar(db, userId, deLaCuenta, delNavegador);
   if (queda !== null && queda !== jarra.get(COOKIE_IDIOMA_PREF)?.value) {
     await escribirCookiePreferencia(queda);

@@ -21,15 +21,14 @@
  */
 import "server-only";
 
-import type { EmailMessage } from "@/server/email/adapter";
-import { renderCorreoHtml } from "@/server/email/plantilla";
+import { correoEn, idiomaDelDestinatario, type CorreoListo } from "@/server/email/correo";
+import { enlaceCorreo, renderCorreoHtml, textosCorreo } from "@/server/email/plantilla";
 
 import {
   type AlcancePublicidad,
   ETIQUETA_MOTIVO_RETIRADA_PUBLICIDAD,
   type EstadoPublicidad,
   type EstadoVisiblePublicidad,
-  MSG_MOTIVO_RETIRADA_PUBLICIDAD,
   type MotivoRetiradaPublicidad,
   PUBLICIDAD_PANEL_PAGINA,
   type ReportReason,
@@ -54,7 +53,7 @@ import {
 } from "./publicidad";
 import { bloquearEmpresa, conReintentos } from "./publicidad-cerrojos";
 import { devolverDiaEnTx } from "./publicidad-consumo";
-import { formatearDiaClave, IDIOMA_SIN_PETICION } from "@/lib/formato";
+import { formatearDiaClave, type Idioma } from "@/lib/formato";
 
 // ---------------------------------------------------------------------------------------------------
 // El listado y el contador
@@ -311,7 +310,8 @@ async function duenaDe(tx: Db, publicidadId: string) {
     where: { id: publicidadId },
     select: {
       nombre: true,
-      empresa: { select: { nombre: true, user: { select: { email: true } } } },
+      // El idioma GUARDADO de la dueña (P7), en la MISMA consulta que ya traía su correo.
+      empresa: { select: { nombre: true, user: { select: { email: true, idioma: true } } } },
     },
   });
 }
@@ -410,7 +410,7 @@ export async function retirarPublicidad(
       });
       await avisarEmpresaEnTx(tx, entrada.publicidadId, entrada.appUrl, ahora, {
         clave: `publicidad-retirada:${entrada.publicidadId}`,
-        ...correoDeRetirada(entrada.motivo, devuelto),
+        aviso: correoDeRetirada(entrada.motivo, devuelto),
       });
       return { estado: "hecho" };
     }),
@@ -479,7 +479,7 @@ export async function absolverPublicidad(
       if (reanudacion) {
         await avisarEmpresaEnTx(tx, entrada.publicidadId, entrada.appUrl, ahora, {
           clave: `publicidad-absuelta:${entrada.publicidadId}:${ahora.getTime()}`,
-          ...correoDeAbsolucion(reanudacion, diaDe(ahora)),
+          aviso: correoDeAbsolucion(reanudacion, diaDe(ahora)),
         });
       }
       return { estado: "hecho", reanudacion: reanudacion?.tipo ?? null };
@@ -491,81 +491,94 @@ export async function absolverPublicidad(
   return r;
 }
 
-/** EL CORREO DE LA RETIRADA (P7: fuera de la transacción, las mismas frases de antes). */
+/**
+ * LO QUE SE LE CUENTA A LA EMPRESA de su campaña, ya en SU idioma (P7). Es una función del idioma
+ * porque quien decide qué contar (retirar, absolver, el cobro) aún no sabe a quién escribe: el idioma
+ * sale de la fila de la dueña, que se carga al avisar (`avisarEmpresaEnTx`).
+ */
+export type AvisoCampana = (idioma: Idioma) => {
+  titulo: string;
+  cuerpo: (nombre: string) => string;
+  nota: string;
+};
+
+/** EL CORREO DE LA RETIRADA: el motivo de la lista cerrada, en el idioma del portal de la empresa. */
 export function correoDeRetirada(
   motivo: MotivoRetiradaPublicidad,
   devuelto: boolean,
-): { titulo: string; cuerpo: (nombre: string) => string; nota: string } {
-  return {
-    titulo: "Hemos retirado tu campaña",
-    cuerpo: (nombre) =>
-      `Hemos retirado «${nombre}» y ya no se muestra. ${MSG_MOTIVO_RETIRADA_PUBLICIDAD[motivo]}${
-        devuelto ? " Te hemos devuelto los créditos de publicidad de hoy." : ""
-      }`,
-    nota: "Si crees que es un error, contesta a este correo y lo volvemos a mirar.",
+): AvisoCampana {
+  return (idioma) => {
+    const t = textosCorreo(idioma, "correos");
+    const tp = textosCorreo(idioma, "publicidad");
+    return {
+      titulo: t("campana_tituloRetirada"),
+      cuerpo: (nombre) =>
+        `${t("campana_retirada", { nombre })} ${tp(`motivoRetirada_${motivo}`)}${
+          devuelto ? ` ${t("campana_devuelto")}` : ""
+        }`,
+      nota: t("campana_notaRetirada"),
+    };
   };
 }
-
-/** Un día de campaña es una CLAVE de día UTC: etiqueta de calendario, sin zona (Fase 11). */
-const diaEnCorreo = (d: Date) => formatearDiaClave(d, IDIOMA_SIN_PETICION, "diaMesLargo");
-const enDias = (n: number) => (n === 1 ? "el día que le queda" : `los ${n} días que le quedan`);
 
 /**
  * EL CORREO DE LA ABSOLUCIÓN dice cuál de los casos ha pasado: que vuelve a mostrarse, o por qué sigue
  * pausada y qué puede hacer. Lo que se revisó está en orden en todos; lo que cambia es el final.
  */
-export function correoDeAbsolucion(
-  r: ReanudacionTrasAbsolver,
-  hoy: Date,
-): {
-  titulo: string;
-  cuerpo: (nombre: string) => string;
-  nota: string;
-} {
-  const enOrden = (nombre: string) =>
-    `Hemos revisado «${nombre}» tras unas denuncias y está todo en orden.`;
-  const gratis = "El tiempo que ha estado en revisión no te ha costado nada.";
-  switch (r.tipo) {
-    case "REANUDADA":
-      return {
-        titulo: "Hemos revisado tu campaña: vuelve a mostrarse",
-        cuerpo: (nombre) =>
-          r.inicio.getTime() === hoy.getTime()
-            ? `${enOrden(nombre)} Ya vuelve a mostrarse con ${enDias(r.dias)}, hasta el ${diaEnCorreo(sumarDias(r.inicio, r.dias - 1))}.`
-            : `${enOrden(nombre)} Vuelve a mostrarse el ${diaEnCorreo(r.inicio)}, con ${enDias(r.dias)}, hasta el ${diaEnCorreo(sumarDias(r.inicio, r.dias - 1))}.`,
-        nota: gratis,
-      };
-    case "SIN_DIAS":
-      return {
-        titulo: "Hemos revisado tu campaña: está en orden",
-        cuerpo: (nombre) =>
-          `${enOrden(nombre)} Ya había tenido todos sus días, así que no le queda ninguno por mostrar.`,
-        nota: gratis,
-      };
-    case "ZONA_LLENA":
-      return {
-        titulo: "Hemos revisado tu campaña: está en orden",
-        cuerpo: (nombre) =>
-          r.primeraLibre
-            ? `${enOrden(nombre)} Mientras la revisábamos se llenó su zona, así que de momento sigue pausada. El primer día con sitio es el ${diaEnCorreo(r.primeraLibre)}: cuando la reanudes desde tu portal te ofreceremos esa fecha.`
-            : `${enOrden(nombre)} Mientras la revisábamos se llenó su zona y en las próximas semanas no queda sitio, así que de momento sigue pausada. Puedes reanudarla desde tu portal cuando se libere.`,
-        nota: gratis,
-      };
-    case "SIN_SALDO":
-      return {
-        titulo: "Hemos revisado tu campaña: está en orden",
-        cuerpo: (nombre) =>
-          `${enOrden(nombre)} Sigue pausada porque tus créditos de publicidad no llegan para los días que le quedan. Cuando vuelvas a tener créditos, puedes reanudarla desde tu portal.`,
-        nota: gratis,
-      };
-    case "EMPRESA_NO_OPERA":
-      return {
-        titulo: "Hemos revisado tu campaña: está en orden",
-        cuerpo: (nombre) =>
-          `${enOrden(nombre)} Sigue pausada porque ahora mismo tu cuenta de empresa no puede publicar campañas.`,
-        nota: "Si tienes dudas, contesta a este correo.",
-      };
-  }
+export function correoDeAbsolucion(r: ReanudacionTrasAbsolver, hoy: Date): AvisoCampana {
+  return (idioma) => {
+    const t = textosCorreo(idioma, "correos");
+    // Un día de campaña es una CLAVE de día UTC: etiqueta de calendario, sin zona (Fase 11).
+    const dia = (d: Date) => formatearDiaClave(d, idioma, "diaMesLargo");
+    const enOrden = (nombre: string) => t("campana_enOrden", { nombre });
+    const gratis = t("campana_gratis");
+    const enOrdenTitulo = t("campana_tituloEnOrden");
+    switch (r.tipo) {
+      case "REANUDADA": {
+        const dias = t("campana_diasQueQuedan", { n: r.dias });
+        const hasta = dia(sumarDias(r.inicio, r.dias - 1));
+        return {
+          titulo: t("campana_tituloVuelve"),
+          cuerpo: (nombre) =>
+            `${enOrden(nombre)} ${
+              r.inicio.getTime() === hoy.getTime()
+                ? t("campana_vuelveHoy", { dias, hasta })
+                : t("campana_vuelveEl", { inicio: dia(r.inicio), dias, hasta })
+            }`,
+          nota: gratis,
+        };
+      }
+      case "SIN_DIAS":
+        return {
+          titulo: enOrdenTitulo,
+          cuerpo: (nombre) => `${enOrden(nombre)} ${t("campana_sinDias")}`,
+          nota: gratis,
+        };
+      case "ZONA_LLENA":
+        return {
+          titulo: enOrdenTitulo,
+          cuerpo: (nombre) =>
+            `${enOrden(nombre)} ${
+              r.primeraLibre
+                ? t("campana_zonaLlenaFecha", { fecha: dia(r.primeraLibre) })
+                : t("campana_zonaLlena")
+            }`,
+          nota: gratis,
+        };
+      case "SIN_SALDO":
+        return {
+          titulo: enOrdenTitulo,
+          cuerpo: (nombre) => `${enOrden(nombre)} ${t("campana_sinSaldo")}`,
+          nota: gratis,
+        };
+      case "EMPRESA_NO_OPERA":
+        return {
+          titulo: enOrdenTitulo,
+          cuerpo: (nombre) => `${enOrden(nombre)} ${t("campana_noOpera")}`,
+          nota: t("campana_notaDudas"),
+        };
+    }
+  };
 }
 
 /** El correo a la empresa (un hecho, un correo, con su clave). Sin correo de la cuenta, no se encola. */
@@ -574,15 +587,16 @@ export async function avisarEmpresaEnTx(
   publicidadId: string,
   appUrl: string,
   ahora: Date,
-  m: { clave: string; titulo: string; cuerpo: (nombre: string) => string; nota: string },
+  m: { clave: string; aviso: AvisoCampana },
 ): Promise<void> {
   const d = await duenaDe(tx, publicidadId);
   const email = d?.empresa.user.email;
   if (!email) return;
+  const idioma = idiomaDelDestinatario(d.empresa.user.idioma);
   const { enqueueEmail } = await import("@/server/email/send");
   await enqueueEmail(
     tx,
-    correoPublicidadEmpresa({ email, nombre: d.nombre, publicidadId, appUrl }, m),
+    correoPublicidadEmpresa(idioma, { email, nombre: d.nombre, publicidadId, appUrl }, m.aviso),
     {
       idempotencyKey: m.clave,
       runAt: ahora,
@@ -590,25 +604,35 @@ export async function avisarEmpresaEnTx(
   );
 }
 
-/** EL CORREO A LA EMPRESA sobre su campaña, PURO (P7): las mismas frases de antes. */
+/** EL CORREO A LA EMPRESA sobre su campaña, en SU idioma. Puro. */
 export function correoPublicidadEmpresa(
+  idioma: Idioma,
   destino: { email: string; nombre: string; publicidadId: string; appUrl: string },
-  m: { titulo: string; cuerpo: (nombre: string) => string; nota: string },
-): EmailMessage {
-  const enlace = new URL(`/empresa/publicidad/${destino.publicidadId}`, destino.appUrl).toString();
+  aviso: AvisoCampana,
+): CorreoListo {
+  const t = textosCorreo(idioma, "correos");
+  const m = aviso(idioma);
+  const enlace = enlaceCorreo(
+    destino.appUrl,
+    idioma,
+    `/empresa/publicidad/${destino.publicidadId}`,
+  );
   const cuerpo = m.cuerpo(destino.nombre);
-  return {
+  return correoEn(idioma, {
     to: destino.email,
     subject: m.titulo,
-    text: [cuerpo, "", `Tu campaña: ${enlace}`, "", m.nota].join("\n"),
-    html: renderCorreoHtml({
-      preheader: cuerpo,
-      titulo: m.titulo,
-      intro: cuerpo,
-      cta: { texto: "Ver mi campaña", href: enlace },
-      notas: [m.nota],
-    }),
-  };
+    text: [cuerpo, "", t("campana_texto", { enlace }), "", m.nota].join("\n"),
+    html: renderCorreoHtml(
+      {
+        preheader: cuerpo,
+        titulo: m.titulo,
+        intro: cuerpo,
+        cta: { texto: t("campana_cta"), href: enlace },
+        notas: [m.nota],
+      },
+      idioma,
+    ),
+  });
 }
 
 /** Para el formulario del panel: los motivos, en el orden en que se ofrecen. */

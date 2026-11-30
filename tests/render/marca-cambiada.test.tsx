@@ -48,7 +48,7 @@ describe("lo que nombra el producto sigue a la marca", () => {
   });
 
   it("el asunto y el cuerpo de un correo, también su logotipo", () => {
-    const c = buildVerificationEmail("https://x.test", "a@b.test", "t");
+    const c = buildVerificationEmail("https://x.test", "a@b.test", "t", "es").mensaje;
     expect(c.subject).toBe("Verifica tu cuenta de Revol Flash");
     // EL HTML SE LEE SIN ETIQUETAS, como lo lee una persona: el logotipo del correo estuvo escrito a
     // mano partido en dos («DARE» + un `<span>` con «FLASH») y ningún buscador de texto lo veía, ni

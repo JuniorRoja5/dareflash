@@ -239,6 +239,10 @@ describe("3 · el censo de las variantes con nombre propio", () => {
       // cliente siempre en el idioma del equipo.
       "src/app/panel/layout.tsx",
       "src/app/reproduccion-test/[id]/page.tsx",
+      // P7: `correoAlEquipo` lo fija, y el aviso de una campaña pausada por denuncias pinta su HTML en
+      // él (los correos al equipo, siempre en castellano; los censa `correos-idioma`).
+      "src/server/email/correo.ts",
+      "src/server/services/denuncias.ts",
     ];
     expect(usan(/\bIDIOMA_DEL_EQUIPO\b/).filter((r) => !PERMITIDOS.includes(r))).toEqual([]);
   });
@@ -246,7 +250,7 @@ describe("3 · el censo de las variantes con nombre propio", () => {
   it("`IDIOMA_SIN_PETICION`: solo los correos que no nacen de una petición, y nombrados", () => {
     const PERMITIDOS = [
       "src/lib/formato.ts",
-      "src/server/services/publicidad-moderacion.ts",
+      // (P7: `publicidad-moderacion` ya no: la fecha del correo va en el idioma de la empresa.)
       // P5c1: el idioma de una cuenta SIN petición (para los correos de la P7): el que eligió o este.
       "src/server/services/idioma-usuario.ts",
     ];

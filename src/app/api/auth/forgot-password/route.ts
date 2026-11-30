@@ -29,6 +29,7 @@ export async function POST(req: Request) {
   const { prisma } = await import("@/server/db/client");
   const { rateLimit } = await import("@/server/security/rate-limit");
   const { requestPasswordReset } = await import("@/server/auth/password-reset");
+  const { idiomaDelDestinatario } = await import("@/server/email/correo");
   const { sanearError } = await import("@/server/observability/sanitize-error");
 
   const schema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email().max(254)) });
@@ -61,10 +62,16 @@ export async function POST(req: Request) {
   void (async () => {
     const user = await prisma.user.findUnique({
       where: { email },
-      select: { deletedAt: true, bannedAt: true },
+      // El idioma GUARDADO de la cuenta (P7), en la MISMA consulta: el correo es para su dueño, no
+      // para quien pide el reset desde una página en otro idioma.
+      select: { deletedAt: true, bannedAt: true, idioma: true },
     });
     if (user && user.deletedAt === null && user.bannedAt === null) {
-      await requestPasswordReset(prisma, { email, appUrl: env.APP_URL });
+      await requestPasswordReset(prisma, {
+        email,
+        appUrl: env.APP_URL,
+        idioma: idiomaDelDestinatario(user.idioma),
+      });
     }
   })().catch((e: unknown) => {
     // NO tragar: si el encolado falla, no se crea el Job -> no hay FAILED -> no salta el aviso al

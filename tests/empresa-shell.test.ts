@@ -257,8 +257,9 @@ describe("el portal", () => {
   it("el aviso de seguridad de un cambio de correo lleva a la contraseña, también a una empresa", () => {
     // El correo a la dirección ANTIGUA («si no has sido tú, cambia tu contraseña») enlaza a
     // /perfil/editar; para una empresa esa ruta redirige a SU cuenta, que es donde está.
+    // Desde la P7, con el prefijo del idioma de quien cambia su correo.
     expect(leer("src", "server", "services", "cambio-email.ts")).toContain(
-      'new URL("/perfil/editar", appUrl)',
+      'enlaceCorreo(appUrl, idioma, "/perfil/editar")',
     );
     expect(PARTICIPANTE["/perfil/editar"]).toBe("/empresa/cuenta");
   });

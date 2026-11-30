@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { apiError, apiOk, clientIpKey, depsRuta, rateLimitKey } from "@/server/http/api";
-import { frase, textosApi } from "@/server/http/textos-api";
+import { frase, idiomaDeFormatoDeLaApi, textosApi } from "@/server/http/textos-api";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,7 @@ export async function POST(req: Request) {
   const { registerUser } = await import("@/server/auth/registration");
   const { esArgon2Sobrecargado } = await import("@/server/auth/password");
   const { evaluarPassword } = await import("@/server/auth/password-policy");
+  const { preferenciaDelNavegadorApi } = await import("@/server/preferencia-idioma");
 
   const rl = await rateLimit(prisma, {
     key: `register:ip:${clientIpKey(req, env.AUTH_SECRET)}`,
@@ -100,6 +101,10 @@ export async function POST(req: Request) {
       // consiente no prueba nada. `ahora` es el mismo instante con el que se juzgó la edad.
       terminosAceptadosEn: ahora,
       appUrl: env.APP_URL,
+      // EL IDIOMA (P7): la preferencia del navegador se guarda en la cuenta, como al entrar; el
+      // correo de verificacion va en ella o, sin ella, en el de la pagina.
+      idiomaElegido: await preferenciaDelNavegadorApi(req),
+      idiomaDeLaPagina: await idiomaDeFormatoDeLaApi(req),
       refCode: parsed.data.ref ?? null,
     });
   } catch (e) {

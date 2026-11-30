@@ -2293,4 +2293,157 @@ export const es = conMarcasConocidas({
     cuentaEmpresaNoParticipa:
       "Esta es una cuenta de empresa: puede mirarlo todo, pero no participar. Si quieres subir vídeos y competir, crea una cuenta normal con otro correo.",
   },
+  /**
+   * LOS CORREOS A PERSONAS Y A EMPRESAS (Fase 11 · P7), en el idioma GUARDADO del destinatario. El
+   * castellano es el de antes de la P7, letra a letra (lo congela `tests/correos-congelados`), también
+   * donde le faltan tildes: corregirlas es una decisión aparte (`textos-ortografia` declara la
+   * excepción). Los correos al EQUIPO no están aquí: van siempre en castellano (`correoAlEquipo`).
+   * SOLO para el servidor: ningún cliente recibe este espacio.
+   */
+  correos: {
+    // El pie común de la plantilla.
+    pieEnlace: "Si el boton no funciona, copia y pega este enlace en tu navegador:",
+    pieLema: "Retos en video corto con premios reales.",
+    // Verificación de la cuenta.
+    verificacion_asunto: "Verifica tu cuenta de {marca}",
+    verificacion_bienvenida: "Bienvenido a {marca}.",
+    verificacion_instruccion:
+      "Para activar tu cuenta, abre este enlace y pulsa el boton de confirmacion:",
+    verificacion_noRegistrado: "Si no te has registrado, ignora este correo.",
+    verificacion_caduca: "El enlace caduca en 24 horas.",
+    verificacion_preheader: "Confirma tu correo para activar tu cuenta de {marca}.",
+    verificacion_titulo: "Verifica tu cuenta",
+    verificacion_confirma:
+      "Confirma tu direccion de correo para activar tu cuenta y empezar a competir.",
+    verificacion_cta: "Verificar mi cuenta",
+    // Restablecer la contraseña.
+    restablecer_asunto: "Restablece tu contrasena de {marca}",
+    restablecer_hasPedido: "Has pedido restablecer tu contrasena de {marca}.",
+    restablecer_instruccion:
+      "Para elegir una contrasena nueva, abre este enlace y sigue los pasos:",
+    restablecer_caduca: "El enlace caduca en 30 minutos y solo sirve una vez.",
+    restablecer_noHasPedido:
+      "Si no has pedido tu, ignora este correo: tu contrasena sigue igual y tu cuenta protegida.",
+    restablecer_preheaderCaduca: "El enlace caduca en 30 minutos.",
+    restablecer_titulo: "Restablece tu contrasena",
+    restablecer_pulsa: "Pulsa el boton para elegir una nueva.",
+    restablecer_cta: "Elegir contrasena nueva",
+    restablecer_noLoHasPedido:
+      "Si no lo has pedido tu, ignora este correo: tu contrasena sigue igual.",
+    // Desbloqueo de la cuenta.
+    desbloqueo_asunto: "Tu cuenta de {marca} se ha bloqueado temporalmente",
+    desbloqueo_intentos:
+      "Ha habido demasiados intentos de inicio de sesion en tu cuenta, asi que la hemos frenado temporalmente por seguridad.",
+    desbloqueo_instruccion: "Para reactivarla, abre este enlace y pulsa el boton:",
+    desbloqueo_caduca: "El enlace caduca en 2 horas.",
+    desbloqueo_noHasSido:
+      "Si no has sido tu, alguien podria estar intentando entrar: cambia tu contrasena por precaucion. Sin este enlace, tu cuenta sigue protegida; no necesitas hacer nada mas.",
+    desbloqueo_preheader:
+      "Demasiados intentos de inicio de sesion: tu cuenta se freno temporalmente.",
+    desbloqueo_titulo: "Tu cuenta se ha bloqueado temporalmente",
+    desbloqueo_cta: "Reactivar mi cuenta",
+    // Alguien intentó registrarse con un correo que ya tiene cuenta.
+    existente_asunto: "Ya tienes una cuenta en {marca}",
+    existente_asuntoEmpresa: "Ya tienes una cuenta de empresa en {marca}",
+    existente_titulo: "Ya tienes una cuenta",
+    existente_tituloEmpresa: "Ya tienes una cuenta de empresa",
+    existente_intentoCuenta: "Alguien ha intentado crear una cuenta en {marca} con tu correo.",
+    existente_intentoCuentaCorto: "Alguien ha intentado crear una cuenta con tu correo.",
+    existente_intentoEmpresa: "Alguien ha intentado registrar una empresa con tu correo.",
+    existente_entraConElla:
+      "Ya tienes una cuenta con esta dirección: entra con ella. Si no recuerdas la contraseña, puedes recuperarla.",
+    existente_usaOtro:
+      "Ya tienes una cuenta en {marca}. Para registrar una empresa, usa otro correo.",
+    existente_yaEsEmpresa:
+      "Este correo ya es de una cuenta de empresa en {marca}: entra con ella para ver cómo va tu empresa.",
+    existente_noHasSido: "Si no has sido tú, puedes ignorar este mensaje.",
+    existente_recuperarTexto: "Recuperar la contraseña: {enlace}",
+    existente_recuperarCta: "Recuperar la contraseña",
+    existente_otroCorreoTexto: "Registrar una empresa con otro correo: {enlace}",
+    existente_otroCorreoCta: "Registrar con otro correo",
+    existente_entrarTexto: "Entrar: {enlace}",
+    existente_entrarCta: "Entrar",
+    // Cambio de la dirección de correo.
+    cambio_asunto: "Confirma tu nueva direccion en {marca}",
+    cambio_hasPedido: "Has pedido usar esta direccion en tu cuenta de {marca}.",
+    cambio_instruccion: "Para confirmarla, abre este enlace y pulsa el boton:",
+    cambio_noHasSido: "Si no has sido tu, ignora este correo: tu cuenta no cambiara.",
+    cambio_caduca: "El enlace caduca en 24 horas.",
+    cambio_preheader: "Confirma tu nueva direccion de correo en {marca}.",
+    cambio_titulo: "Confirma tu nueva direccion",
+    cambio_confirmala: "Confirmala para que empiece a valer.",
+    cambio_cta: "Confirmar mi direccion",
+    cambioAviso_asunto: "Se ha pedido cambiar el correo de tu cuenta",
+    cambioAviso_seHaPedido: "Se ha pedido cambiar el correo de tu cuenta de {marca} a {nuevo}.",
+    cambioAviso_noSeAplica: "El cambio NO se aplica hasta que se confirme desde esa direccion.",
+    cambioAviso_cambiaYa:
+      "Si no has sido tu, cambia tu contrasena ahora mismo: alguien tiene acceso a tu cuenta.",
+    cambioAviso_cambiaYaCorto: "Si no has sido tu, cambia tu contrasena ahora mismo.",
+    cambioAviso_preheader: "Se ha pedido cambiar el correo de tu cuenta.",
+    cambioAviso_titulo: "Se ha pedido cambiar tu correo",
+    cambioAviso_cta: "Cambiar mi contrasena",
+    // La decisión sobre una empresa.
+    empresa_tituloVerificada: "Tu empresa está verificada",
+    empresa_tituloRechazada: "No hemos podido verificar tu empresa",
+    empresa_verificada: "Hemos revisado {nombre} y está verificada. Ya puedes usar tu portal.",
+    empresa_rechazada: "Hemos revisado {nombre} y no hemos podido verificarla.",
+    empresa_regalo: "Como Socio Fundador, te llevas {regalo}.",
+    empresa_regaloTipo: "{creditos} créditos de publicidad de regalo: hasta {dias} {alcance}",
+    empresa_regaloPublico:
+      "{creditos} créditos de publicidad de regalo: hasta {diasLocal} {alcanceLocal} si tienes un local, o {diasFuera} {alcanceFuera} si vendes online o eres una marca",
+    empresa_notaVerificada: "Lo que se puede hacer desde el portal irá creciendo.",
+    empresa_notaRechazada:
+      "Si crees que es un error, contesta a este correo y lo miramos otra vez.",
+    empresa_portalTexto: "Tu portal: {enlace}",
+    empresa_cta: "Ir a mi portal",
+    // La decisión sobre una propuesta de reto.
+    reto_tituloAprobado: "Hemos aprobado tu reto",
+    reto_tituloRechazado: "No hemos podido aprobar tu reto",
+    reto_aprobado:
+      "Hemos aprobado «{titulo}». Te escribiremos para organizar el pago, y lo publicaremos en cuanto lo recibamos.",
+    reto_rechazado: "Hemos revisado «{titulo}» y no lo hemos podido aprobar.",
+    reto_notaAprobado:
+      "Quien gane cobra el premio entero. En tu portal verás cuándo está publicado.",
+    reto_notaRechazado:
+      "Puedes proponer otro desde tu portal. Si crees que es un error, contesta a este correo.",
+    reto_portalTexto: "Tus retos: {enlace}",
+    reto_cta: "Ver mis retos",
+    caducada_titulo: "Tu propuesta de reto ha caducado",
+    caducada_cuerpo:
+      "La fecha de «{titulo}» ya pasó sin que llegáramos a decidir tu propuesta. Puedes proponerlo de nuevo con otras fechas.",
+    caducada_texto: "Proponer un reto: {enlace}",
+    caducada_cta: "Proponer un reto",
+    // Una campaña de publicidad.
+    campana_tituloRetirada: "Hemos retirado tu campaña",
+    campana_retirada: "Hemos retirado «{nombre}» y ya no se muestra.",
+    campana_devuelto: "Te hemos devuelto los créditos de publicidad de hoy.",
+    campana_notaRetirada: "Si crees que es un error, contesta a este correo y lo volvemos a mirar.",
+    campana_tituloVuelve: "Hemos revisado tu campaña: vuelve a mostrarse",
+    campana_tituloEnOrden: "Hemos revisado tu campaña: está en orden",
+    campana_enOrden: "Hemos revisado «{nombre}» tras unas denuncias y está todo en orden.",
+    campana_gratis: "El tiempo que ha estado en revisión no te ha costado nada.",
+    campana_vuelveHoy: "Ya vuelve a mostrarse con {dias}, hasta el {hasta}.",
+    campana_vuelveEl: "Vuelve a mostrarse el {inicio}, con {dias}, hasta el {hasta}.",
+    campana_diasQueQuedan: { one: "el día que le queda", other: "los {n} días que le quedan" },
+    campana_sinDias: "Ya había tenido todos sus días, así que no le queda ninguno por mostrar.",
+    campana_zonaLlenaFecha:
+      "Mientras la revisábamos se llenó su zona, así que de momento sigue pausada. El primer día con sitio es el {fecha}: cuando la reanudes desde tu portal te ofreceremos esa fecha.",
+    campana_zonaLlena:
+      "Mientras la revisábamos se llenó su zona y en las próximas semanas no queda sitio, así que de momento sigue pausada. Puedes reanudarla desde tu portal cuando se libere.",
+    campana_sinSaldo:
+      "Sigue pausada porque tus créditos de publicidad no llegan para los días que le quedan. Cuando vuelvas a tener créditos, puedes reanudarla desde tu portal.",
+    campana_noOpera:
+      "Sigue pausada porque ahora mismo tu cuenta de empresa no puede publicar campañas.",
+    campana_notaDudas: "Si tienes dudas, contesta a este correo.",
+    // La pausa por falta de créditos (`correoSinSaldo`).
+    campana_tituloSinSaldo: "Hemos pausado tu campaña: no te quedan créditos",
+    campana_pausadaSinSaldo:
+      "Hoy tocaba mostrar «{nombre}», que cuesta {tarifa} de publicidad al día, y {quedan}. La hemos pausado y hemos liberado sus días siguientes; no te hemos descontado nada.",
+    campana_tarifaDia: { one: "{n} crédito", other: "{n} créditos" },
+    campana_teQuedan: { one: "te queda {n}", other: "te quedan {n}" },
+    campana_notaSinSaldo:
+      "Cuando vuelvas a tener créditos, puedes reanudarla desde tu portal: recupera los días que le quedan, si hay sitio en su zona.",
+    campana_texto: "Tu campaña: {enlace}",
+    campana_cta: "Ver mi campaña",
+  },
 } as const);

@@ -24,14 +24,8 @@
 import type { MensajeApi } from "@/textos/mensaje-api";
 import "server-only";
 
-import type { EmailMessage } from "@/server/email/adapter";
-
 import {
   EMPRESAS_PAGINA,
-  fraseCreditoPublica,
-  fraseQueEsUnCredito,
-  fraseRegaloPublico,
-  fraseRegaloSocioFundador,
   EMPRESA_CIUDAD_MAX,
   EMPRESA_CONTACTO_MAX,
   EMPRESA_CONTACTO_MIN,
@@ -42,7 +36,9 @@ import {
   EMPRESA_NOTA_MAX,
   EMPRESA_REDES_MAX,
   EMPRESA_WEB_MAX,
-  MSG_MOTIVO_RECHAZO_EMPRESA,
+  type AlcancePublicidad,
+  alcanceMasBarato,
+  diasDeRegalo,
   SOCIO_FUNDADOR_CREDITOS,
   TITULO_AVISO_EMPRESA_NUEVA,
   msgAvisoEmpresaNueva,
@@ -59,6 +55,8 @@ import {
   decodificarCursorTiempo,
 } from "@/lib/cursor-tiempo";
 import { alcancesPermitidos, puedeDecidirEmpresa, tipoNegocioDe } from "@/lib/empresa";
+import { formatearNumero, type Idioma } from "@/lib/formato";
+import { creditoDia, motivoRechazo, queEsUnCredito } from "@/textos/empresa";
 import { esPaisIso } from "@/lib/paises";
 import { generarCodigoReferido } from "@/server/auth/codigo-referido";
 import { generarHandle, HANDLE_MAX_INTENTOS } from "@/server/auth/handle";
@@ -69,7 +67,13 @@ import {
   esViolacionUnicaDeUsername,
 } from "@/server/auth/registration";
 import type { Db } from "@/server/db/types";
-import { renderCorreoHtml } from "@/server/email/plantilla";
+import {
+  correoAlEquipo,
+  correoEn,
+  idiomaDelDestinatario,
+  type CorreoListo,
+} from "@/server/email/correo";
+import { enlaceCorreo, renderCorreoHtml, textosCorreo } from "@/server/email/plantilla";
 import { enqueueEmail } from "@/server/email/send";
 import { avisarCuentaExistente } from "@/server/services/aviso-cuenta-existente";
 import { requestEmailVerification } from "@/server/services/email-verification";
@@ -148,6 +152,13 @@ export interface AvisoRegistro {
   urlPanel: string;
   /** Base para el enlace del correo de verificación (el de la cuenta recién creada). */
   appUrl: string;
+  /**
+   * LA PREFERENCIA DEL NAVEGADOR (P7), validada (`preferenciaDelNavegador`): se guarda en la cuenta
+   * nueva EN EL MISMO INSERT, como en `registerUser`. `null`: sin elegir.
+   */
+  idiomaElegido: Idioma | null;
+  /** El idioma de la página del alta: el del correo de verificación si no hay `idiomaElegido`. */
+  idiomaDeLaPagina: Idioma;
   log?: (mensaje: string) => void;
 }
 
@@ -268,6 +279,7 @@ export async function altaEmpresaDesdeCero(
             // LA MARCA, en la MISMA transacción que la fila de `Empresa`: por eso el cache no
             // puede discrepar de la verdad — no hay forma de crear una sin la otra.
             esCuentaEmpresa: true,
+            idioma: aviso.idiomaElegido,
             createdAt: now,
           },
           select: { id: true },
@@ -281,7 +293,7 @@ export async function altaEmpresaDesdeCero(
         if (aviso.adminEmail) {
           await enqueueEmail(
             tx,
-            {
+            correoAlEquipo({
               to: aviso.adminEmail,
               subject: TITULO_AVISO_EMPRESA_NUEVA,
               text: msgAvisoEmpresaNueva({
@@ -289,7 +301,7 @@ export async function altaEmpresaDesdeCero(
                 tipoNegocio: entrada.tipoNegocio,
                 urlPanel: aviso.urlPanel,
               }),
-            },
+            }),
             { idempotencyKey: claveAvisoEmpresa(e.id), runAt: now },
           );
         } else {
@@ -322,7 +334,12 @@ export async function altaEmpresaDesdeCero(
   }
 
   // Fuera de la transacción, como en el alta de participante (ver el docblock).
-  await requestEmailVerification(db, { email, appUrl: aviso.appUrl, now });
+  await requestEmailVerification(db, {
+    email,
+    appUrl: aviso.appUrl,
+    idioma: aviso.idiomaElegido ?? aviso.idiomaDeLaPagina,
+    now,
+  });
   return { creado: true };
 }
 
@@ -713,7 +730,12 @@ async function avisarDecision(
 ): Promise<void> {
   const e = await tx.empresa.findUnique({
     where: { id: entrada.empresaId },
-    select: { nombre: true, tipoNegocio: true, user: { select: { email: true } } },
+    // El idioma GUARDADO de la dueña (P7), en la MISMA consulta que ya traía su correo.
+    select: {
+      nombre: true,
+      tipoNegocio: true,
+      user: { select: { email: true, idioma: true } },
+    },
   });
   // Una cuenta sin correo (anonimizada) no tiene a quién avisar. No es un error de la decisión.
   if (!e?.user.email) return;
@@ -721,6 +743,7 @@ async function avisarDecision(
   await enqueueEmail(
     tx,
     correoDecisionEmpresa({
+      idioma: idiomaDelDestinatario(e.user.idioma),
       email: e.user.email,
       nombre: e.nombre,
       tipoNegocio: e.tipoNegocio,
@@ -739,6 +762,7 @@ async function avisarDecision(
  * `avisarDecision`, con las mismas frases. Recibe lo que ya cargó quien avisa.
  */
 export function correoDecisionEmpresa(entrada: {
+  idioma: Idioma;
   email: string;
   nombre: string;
   tipoNegocio: string;
@@ -747,10 +771,13 @@ export function correoDecisionEmpresa(entrada: {
   motivo?: MotivoRechazoEmpresa;
   regaloCreditos?: number;
   appUrl: string;
-}): EmailMessage {
-  const portal = new URL("/empresa", entrada.appUrl).toString();
+}): CorreoListo {
+  const { idioma } = entrada;
+  const t = textosCorreo(idioma, "correos");
+  const tn = textosCorreo(idioma, "negocio");
+  const portal = enlaceCorreo(entrada.appUrl, idioma, "/empresa");
   const verificada = entrada.decision === "VERIFICADA";
-  const titulo = verificada ? "Tu empresa está verificada" : "No hemos podido verificar tu empresa";
+  const titulo = verificada ? t("empresa_tituloVerificada") : t("empresa_tituloRechazada");
   // EL REGALO SE CUENTA EN EL MISMO CORREO: se le prometió en el alta («las empresas que verifiquemos
   // antes de… se llevan N créditos de publicidad de regalo»), y este es el momento en que se cumple.
   // Con SU tipo de negocio: a quien vende online no se le promete «tu ciudad», que no puede comprar.
@@ -763,32 +790,52 @@ export function correoDecisionEmpresa(entrada: {
   // Un tipo válido SIN alcances en el catálogo no lanza, pero la frase saldría «hasta NaN días
   // anunciándote undefined»: se trata igual que uno desconocido.
   const tipo = leido && alcancesPermitidos(leido).length > 0 ? leido : null;
-  const regalo = entrada.regaloCreditos
-    ? tipo
-      ? ` Como Socio Fundador, te llevas ${fraseRegaloSocioFundador(tipo)}. ${fraseQueEsUnCredito(tipo)}`
-      : ` Como Socio Fundador, te llevas ${fraseRegaloPublico()}. ${fraseCreditoPublica()}`
-    : "";
+  const creditos = formatearNumero(SOCIO_FUNDADOR_CREDITOS, idioma);
+  const regaloDe = (a: AlcancePublicidad) => ({
+    dias: tn("dias", { n: diasDeRegalo(a) }),
+    alcance: tn(`regaloEn_${a}`),
+  });
+  const regalo = !entrada.regaloCreditos
+    ? ""
+    : tipo
+      ? ` ${t("empresa_regalo", {
+          regalo: t("empresa_regaloTipo", { creditos, ...regaloDe(alcanceMasBarato(tipo)) }),
+        })} ${queEsUnCredito(tn, tipo, idioma)}`
+      : ` ${t("empresa_regalo", {
+          regalo: (() => {
+            const local = regaloDe(alcanceMasBarato("FISICO"));
+            const fuera = regaloDe(alcanceMasBarato("ONLINE"));
+            return t("empresa_regaloPublico", {
+              creditos,
+              diasLocal: local.dias,
+              alcanceLocal: local.alcance,
+              diasFuera: fuera.dias,
+              alcanceFuera: fuera.alcance,
+            });
+          })(),
+        })} ${creditoDia(tn, idioma)}`;
   const cuerpo = verificada
-    ? `Hemos revisado ${entrada.nombre} y está verificada. Ya puedes usar tu portal.${regalo}`
-    : `Hemos revisado ${entrada.nombre} y no hemos podido verificarla. ${
-        entrada.motivo ? MSG_MOTIVO_RECHAZO_EMPRESA[entrada.motivo] : ""
+    ? `${t("empresa_verificada", { nombre: entrada.nombre })}${regalo}`
+    : `${t("empresa_rechazada", { nombre: entrada.nombre })} ${
+        entrada.motivo ? motivoRechazo(tn, entrada.motivo) : ""
       }`.trim();
-  const nota = verificada
-    ? "Lo que se puede hacer desde el portal irá creciendo."
-    : "Si crees que es un error, contesta a este correo y lo miramos otra vez.";
+  const nota = verificada ? t("empresa_notaVerificada") : t("empresa_notaRechazada");
 
-  return {
+  return correoEn(idioma, {
     to: entrada.email,
     subject: titulo,
-    text: [cuerpo, "", `Tu portal: ${portal}`, "", nota].join("\n"),
-    html: renderCorreoHtml({
-      preheader: cuerpo,
-      titulo,
-      intro: cuerpo,
-      cta: { texto: "Ir a mi portal", href: portal },
-      notas: [nota],
-    }),
-  };
+    text: [cuerpo, "", t("empresa_portalTexto", { enlace: portal }), "", nota].join("\n"),
+    html: renderCorreoHtml(
+      {
+        preheader: cuerpo,
+        titulo,
+        intro: cuerpo,
+        cta: { texto: t("empresa_cta"), href: portal },
+        notas: [nota],
+      },
+      idioma,
+    ),
+  });
 }
 
 async function estadoActual(

@@ -23,6 +23,7 @@
  * Lo que sigue sin pasar aquí: DES-ocultar. Eso es del moderador y de nadie más.
  */
 import type { ReportReason, ReportTargetDenunciable } from "@/config/constants";
+import { IDIOMA_DEL_EQUIPO } from "@/lib/formato";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { objetivoDeViolacionUnica } from "@/server/db/errores";
 
@@ -113,23 +114,28 @@ async function avisarAdminPublicidadEnTx(
   });
   const { enqueueEmail } = await import("@/server/email/send");
   const { renderCorreoHtml } = await import("@/server/email/plantilla");
+  // Para el EQUIPO: en castellano, como el panel (P7).
+  const { correoAlEquipo } = await import("@/server/email/correo");
   const titulo = "Una campaña se ha pausado por denuncias";
   // Solo el nombre comercial y el de la campaña: nada de correos, ni datos fiscales, ni quién denunció.
   const cuerpo = `«${p?.nombre ?? "Una campaña"}», de ${p?.empresa.nombre ?? "una empresa"}, ha llegado a las denuncias que la pausan sola. Está en revisión: decide si la retiras o la absuelves.`;
   await enqueueEmail(
     tx,
-    {
+    correoAlEquipo({
       to: aviso.adminEmail,
       subject: titulo,
       text: [cuerpo, "", `Revisarla: ${aviso.urlPanel}`].join("\n"),
-      html: renderCorreoHtml({
-        preheader: cuerpo,
-        titulo,
-        intro: cuerpo,
-        cta: { texto: "Revisar la campaña", href: aviso.urlPanel },
-        notas: ["La campaña ya no se muestra y sus días por venir quedaron libres."],
-      }),
-    },
+      html: renderCorreoHtml(
+        {
+          preheader: cuerpo,
+          titulo,
+          intro: cuerpo,
+          cta: { texto: "Revisar la campaña", href: aviso.urlPanel },
+          notas: ["La campaña ya no se muestra y sus días por venir quedaron libres."],
+        },
+        IDIOMA_DEL_EQUIPO,
+      ),
+    }),
     // UNA por ocultado: si la absuelven y, pasada la inmunidad, vuelve a cruzar, es otro hecho.
     { idempotencyKey: `publicidad-umbral:${publicidadId}:${ahora.getTime()}`, runAt: ahora },
   );

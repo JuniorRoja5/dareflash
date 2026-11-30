@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { apiError, apiOk, clientIpKey, depsRuta, rateLimitKey } from "@/server/http/api";
-import { frase, textosApi } from "@/server/http/textos-api";
+import { frase, idiomaDeFormatoDeLaApi, textosApi } from "@/server/http/textos-api";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +48,7 @@ export async function POST(req: Request) {
   const { rateLimit } = await import("@/server/security/rate-limit");
   const { esArgon2Sobrecargado } = await import("@/server/auth/password");
   const { evaluarPassword } = await import("@/server/auth/password-policy");
+  const { preferenciaDelNavegadorApi } = await import("@/server/preferencia-idioma");
   const { EmpresaError, altaEmpresaDesdeCero } = await import("@/server/services/empresas");
 
   // Mismos cubos que el registro de participante: es la misma clase de puerta y el mismo abuso.
@@ -134,6 +135,9 @@ export async function POST(req: Request) {
         adminEmail: env.ADMIN_EMAIL ?? null,
         urlPanel: `${env.APP_URL}/panel/empresas`,
         appUrl: env.APP_URL,
+        // EL IDIOMA (P7), como en el registro de participante.
+        idiomaElegido: await preferenciaDelNavegadorApi(req),
+        idiomaDeLaPagina: await idiomaDeFormatoDeLaApi(req),
         log: (m) => console.warn(m),
       },
       ahora,

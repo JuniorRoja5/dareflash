@@ -9,7 +9,7 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import type { Db } from "@/server/db/types";
 
-import type { EmailMessage } from "./adapter";
+import type { CorreoListo } from "./correo";
 
 const SEND_EMAIL = "SEND_EMAIL";
 
@@ -21,7 +21,9 @@ export interface EnqueueEmailOptions {
 }
 
 /**
- * Encola un correo. No envia. Un `idempotencyKey` repetido es un no-op silencioso (no duplica).
+ * Encola un correo. No envia. Un `idempotencyKey` repetido es un no-op silencioso (no duplica). Solo
+ * acepta un `CorreoListo` (P7): el de una persona lleva SU idioma (`correoEn`), el del equipo va en
+ * castellano (`correoAlEquipo`).
  *
  * ACEPTA UN CLIENTE DE TRANSACCION (`Db`), no solo el `PrismaClient`. Es lo que permite encolar el
  * aviso EN LA MISMA TRANSACCION que el hecho que lo provoca (p.ej. el registro de una empresa y el
@@ -30,9 +32,12 @@ export interface EnqueueEmailOptions {
  */
 export async function enqueueEmail(
   db: Db,
-  message: EmailMessage,
+  correo: CorreoListo,
   options: EnqueueEmailOptions = {},
 ): Promise<void> {
+  // El trabajo lleva SOLO el mensaje ya escrito (P7): el idioma se decidió al componerlo, y el envío no
+  // sabe nada de idiomas. Un `EmailMessage` suelto no compila: ver `email/correo`.
+  const message = correo.mensaje;
   try {
     await db.job.create({
       data: {

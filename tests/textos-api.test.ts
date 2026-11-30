@@ -299,8 +299,7 @@ const SERVICIOS_CON_TEXTO = [
  * PANEL (no se traduce; donde el usuario ve lo mismo, `frases-compartidas` exige igualdad).
  */
 const CORREOS_P7: Record<string, readonly string[] | undefined> = {
-  "src/server/services/empresas.ts": ["correoDecisionEmpresa"],
-  "src/server/services/retos-empresa.ts": ["correoDecisionReto", "correoPropuestaCaducada"],
+  // (Los correos de empresa y de reto salieron de aquí con la P7: ya leen el diccionario.)
   // El ajuste de créditos que hace el equipo desde el panel.
   "src/server/services/creditos.ts": ["aplicarCreditosEnTx", "ajustarCreditosEmpresa"],
   // El vocabulario del panel (la P5b2 lo ata al diccionario con un test de igualdad).
@@ -356,14 +355,13 @@ describe("los servicios que devolvían frases devuelven un dato", () => {
 
   it("el detector ve una (control): sin la excepción del correo, salen sus frases", () => {
     expect(SERVICIOS_CON_TEXTO.every((f) => existsSync(path.join(RAIZ, f)))).toBe(true);
-    const guardadas = CORREOS_P7["src/server/services/empresas.ts"];
-    CORREOS_P7["src/server/services/empresas.ts"] = [];
+    // Con `creditos.ts`, que sigue escribiendo sus frases (las del panel) bajo su excepción.
+    const guardadas = CORREOS_P7["src/server/services/creditos.ts"];
+    CORREOS_P7["src/server/services/creditos.ts"] = [];
     try {
-      expect(frasesEnServicio("src/server/services/empresas.ts").join(" | ")).toMatch(
-        /Hemos revisado/,
-      );
+      expect(frasesEnServicio("src/server/services/creditos.ts").length).toBeGreaterThan(0);
     } finally {
-      CORREOS_P7["src/server/services/empresas.ts"] = guardadas!;
+      CORREOS_P7["src/server/services/creditos.ts"] = guardadas!;
     }
   });
 });

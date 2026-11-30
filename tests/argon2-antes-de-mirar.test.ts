@@ -126,6 +126,8 @@ describe("registro de participante (registerUser)", () => {
       birthDate: new Date("2000-01-01T00:00:00.000Z"),
       terminosAceptadosEn: new Date(),
       appUrl: "https://x.test",
+      idiomaElegido: null,
+      idiomaDeLaPagina: "es" as const,
     });
 
   it("correo NUEVO: un hash, antes de tocar la cuenta", async () => {
@@ -148,6 +150,8 @@ describe("alta de empresa (altaEmpresaDesdeCero)", () => {
     adminEmail: "admin@x.test",
     urlPanel: "https://x.test/p",
     appUrl: "https://x.test",
+    idiomaElegido: null,
+    idiomaDeLaPagina: "es" as const,
   };
   const alta = (email: string) =>
     altaEmpresaDesdeCero(

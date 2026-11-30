@@ -62,6 +62,8 @@ const aviso = (adminEmail: string | null = ADMIN_EMAIL, log?: (m: string) => voi
   adminEmail,
   urlPanel: URL_PANEL,
   appUrl: APP_URL,
+  idiomaElegido: null,
+  idiomaDeLaPagina: "es" as const,
   ...(log ? { log } : {}),
 });
 

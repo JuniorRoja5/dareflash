@@ -64,6 +64,8 @@ async function registrar(email: string, refCode?: string | null) {
     birthDate: new Date("1995-05-05"),
     terminosAceptadosEn: ACEPTO,
     appUrl: APP,
+    idiomaElegido: null,
+    idiomaDeLaPagina: "es" as const,
     refCode,
   });
   return prisma.user.findUniqueOrThrow({

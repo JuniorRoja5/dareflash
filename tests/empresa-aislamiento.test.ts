@@ -57,6 +57,8 @@ const AVISO = {
   adminEmail: null,
   urlPanel: "https://plataforma.test/panel/empresas",
   appUrl: "https://plataforma.test",
+  idiomaElegido: null,
+  idiomaDeLaPagina: "es" as const,
 };
 const PASS = contrasenaFalsa("larga-y-buena");
 

@@ -11,11 +11,11 @@ import "server-only";
 import { LOGIN_UNLOCK_TTL_MS, RATE_LIMITS } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { createEmailToken, hashToken } from "@/server/auth/email-token";
-import type { EmailMessage } from "@/server/email/adapter";
-import { renderCorreoHtml } from "@/server/email/plantilla";
+import type { Idioma } from "@/lib/formato";
+import { correoEn, idiomaDelDestinatario, type CorreoListo } from "@/server/email/correo";
+import { enlaceCorreo, renderCorreoHtml, textosCorreo } from "@/server/email/plantilla";
 import { enqueueEmail } from "@/server/email/send";
 import { rateLimit } from "@/server/security/rate-limit";
-import { MARCA } from "@/config/marca";
 
 /*
  * LA VENTANA DE ~40 MIN, CERRADA (mantenimiento · Pieza C).
@@ -42,38 +42,40 @@ import { MARCA } from "@/config/marca";
  * informacion. Solo: demasiados intentos, cuenta frenada, enlace para reactivar, y "si no fuiste
  * tu, cambia la contrasena".
  */
-export function buildUnlockEmail(appUrl: string, email: string, rawToken: string): EmailMessage {
-  const url = new URL("/unlock", appUrl);
-  url.searchParams.set("token", rawToken);
-  const link = url.toString();
-  return {
+export function buildUnlockEmail(
+  appUrl: string,
+  email: string,
+  rawToken: string,
+  idioma: Idioma,
+): CorreoListo {
+  const t = textosCorreo(idioma, "correos");
+  const link = enlaceCorreo(appUrl, idioma, "/unlock", { token: rawToken });
+  return correoEn(idioma, {
     to: email,
-    subject: `Tu cuenta de ${MARCA} se ha bloqueado temporalmente`,
+    subject: t("desbloqueo_asunto"),
+    // Una frase por línea (P7): antes dos frases iban partidas a mano en dos líneas del texto plano;
+    // una frase es UNA clave, y al traducir el corte no caería en el mismo sitio.
     text: [
-      "Ha habido demasiados intentos de inicio de sesion en tu cuenta, asi que la hemos frenado",
-      "temporalmente por seguridad.",
+      t("desbloqueo_intentos"),
       "",
-      "Para reactivarla, abre este enlace y pulsa el boton:",
+      t("desbloqueo_instruccion"),
       link,
       "",
-      "El enlace caduca en 2 horas.",
+      t("desbloqueo_caduca"),
       "",
-      "Si no has sido tu, alguien podria estar intentando entrar: cambia tu contrasena por",
-      "precaucion. Sin este enlace, tu cuenta sigue protegida; no necesitas hacer nada mas.",
+      t("desbloqueo_noHasSido"),
     ].join("\n"),
-    html: renderCorreoHtml({
-      preheader: "Demasiados intentos de inicio de sesion: tu cuenta se freno temporalmente.",
-      titulo: "Tu cuenta se ha bloqueado temporalmente",
-      intro:
-        "Ha habido demasiados intentos de inicio de sesion en tu cuenta, asi que la hemos frenado temporalmente por seguridad.",
-      cta: { texto: "Reactivar mi cuenta", href: link },
-      notas: [
-        "El enlace caduca en 2 horas.",
-        "Si no has sido tu, alguien podria estar intentando entrar: cambia tu contrasena por " +
-          "precaucion. Sin este enlace, tu cuenta sigue protegida; no necesitas hacer nada mas.",
-      ],
-    }),
-  };
+    html: renderCorreoHtml(
+      {
+        preheader: t("desbloqueo_preheader"),
+        titulo: t("desbloqueo_titulo"),
+        intro: t("desbloqueo_intentos"),
+        cta: { texto: t("desbloqueo_cta"), href: link },
+        notas: [t("desbloqueo_caduca"), t("desbloqueo_noHasSido")],
+      },
+      idioma,
+    ),
+  });
 }
 
 /**
@@ -102,7 +104,11 @@ export async function requestAccountUnlockEmail(
   });
   if (!perIp.allowed || !perAcct.allowed) return; // ya se mando uno esta ventana / anti-spray
 
-  const user = await db.user.findUnique({ where: { email: input.email }, select: { id: true } });
+  // El idioma de la cuenta BLOQUEADA (P7), en la MISMA consulta que ya comprobaba que existe.
+  const user = await db.user.findUnique({
+    where: { email: input.email },
+    select: { id: true, idioma: true },
+  });
   if (!user) return; // no existe -> no se manda (sin enumeracion; la respuesta ya fue 429 uniforme)
 
   const { rawToken } = await createEmailToken(db, {
@@ -111,7 +117,8 @@ export async function requestAccountUnlockEmail(
     ttlMs: LOGIN_UNLOCK_TTL_MS,
     now: input.now,
   });
-  const message = buildUnlockEmail(input.appUrl, input.email, rawToken);
+  const idioma = idiomaDelDestinatario(user.idioma);
+  const message = buildUnlockEmail(input.appUrl, input.email, rawToken, idioma);
   const idempotencyKey = `email:unlock:${hashToken(rawToken)}`;
   await enqueueEmail(db, message, { runAt: input.now, idempotencyKey });
 }

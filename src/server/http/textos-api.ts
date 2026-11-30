@@ -31,7 +31,7 @@ import type { MensajeApi } from "@/textos/mensaje-api";
 import { crearT, type FuncionT } from "@/textos/plantilla";
 
 /** El valor de una cookie de la petición, sin dependencias (la API recibe un `Request` pelado). */
-function cookieDe(req: Request, nombre: string): string | undefined {
+export function cookieDe(req: Request, nombre: string): string | undefined {
   const crudo = req.headers.get("cookie");
   if (!crudo) return undefined;
   for (const trozo of crudo.split(";")) {

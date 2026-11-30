@@ -16,6 +16,37 @@
  */
 import "server-only";
 import { MARCA } from "@/config/marca";
+import type { Idioma } from "@/lib/formato";
+import { ruta } from "@/lib/idioma-ruta";
+import { diccionario, type NombreEspacio, type Textos } from "@/textos/diccionarios";
+import { crearT, type FuncionT } from "@/textos/plantilla";
+
+/**
+ * LOS TEXTOS DE UN CORREO, en el idioma del DESTINATARIO (P7). Desde `diccionarios`, que no lee la
+ * petición: un correo se compone también desde la API y desde el worker, donde no hay página (y el
+ * censo de la P5b3 prohíbe que la API llegue a las cabeceras de idioma).
+ */
+export function textosCorreo<N extends NombreEspacio>(
+  idioma: Idioma,
+  espacio: N,
+): FuncionT<Textos[N]> {
+  return crearT(diccionario(idioma)[espacio], idioma);
+}
+
+/**
+ * EL ENLACE DE UN CORREO, en el idioma del destinatario: `/en/verify?…`, `/de/restablecer?…` (P7). En
+ * castellano, sin prefijo, como siempre: los enlaces de los correos ya enviados siguen valiendo.
+ */
+export function enlaceCorreo(
+  appUrl: string,
+  idioma: Idioma,
+  rutaSinIdioma: string,
+  parametros: Record<string, string> = {},
+): string {
+  const url = new URL(ruta(idioma, rutaSinIdioma), appUrl);
+  for (const [k, v] of Object.entries(parametros)) url.searchParams.set(k, v);
+  return url.toString();
+}
 
 // Mismos valores que --df-* en globals.css, en HEX literal (los emails no leen custom properties).
 // Que sigan siendo los mismos NO se confia: lo comprueba `tests/marca-hex-duplicados.test.ts`, que
@@ -71,8 +102,13 @@ function logotipoCorreo(): string {
   return `${escapeHtml(inicio)}${resalte}`;
 }
 
-/** Compone el HTML de marca de un correo transaccional a partir de su contenido. */
-export function renderCorreoHtml(input: PlantillaCorreoInput): string {
+/**
+ * Compone el HTML de marca de un correo transaccional a partir de su contenido, en `idioma` (P7: el
+ * `lang`, y el pie común del diccionario). TODO lo que entra se ESCAPA: un título de reto o un nombre
+ * con `<script>` sale como texto.
+ */
+export function renderCorreoHtml(input: PlantillaCorreoInput, idioma: Idioma): string {
+  const t = textosCorreo(idioma, "correos");
   const href = escapeHtml(input.cta.href);
   const notas = input.notas
     .map(
@@ -82,7 +118,7 @@ export function renderCorreoHtml(input: PlantillaCorreoInput): string {
     .join("");
 
   return `<!doctype html>
-<html lang="es">
+<html lang="${idioma}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -120,7 +156,7 @@ export function renderCorreoHtml(input: PlantillaCorreoInput): string {
 </tr>
 <tr>
 <td style="padding:0 32px 24px;">
-<p style="margin:0 0 4px;font-family:${FUENTE};font-size:13px;line-height:1.6;color:${COLOR.textDim};">Si el boton no funciona, copia y pega este enlace en tu navegador:</p>
+<p style="margin:0 0 4px;font-family:${FUENTE};font-size:13px;line-height:1.6;color:${COLOR.textDim};">${escapeHtml(t("pieEnlace"))}</p>
 <p style="margin:0;font-family:${FUENTE};font-size:13px;line-height:1.6;word-break:break-all;"><a href="${href}" style="color:${COLOR.action};text-decoration:underline;">${href}</a></p>
 </td>
 </tr>
@@ -133,7 +169,7 @@ ${notas}
 </tr>
 <tr>
 <td style="padding:8px 32px 32px;">
-<p style="margin:0;font-family:${FUENTE};font-size:12px;line-height:1.6;color:${COLOR.textFaint};">${MARCA} &middot; Retos en video corto con premios reales.</p>
+<p style="margin:0;font-family:${FUENTE};font-size:12px;line-height:1.6;color:${COLOR.textFaint};">${MARCA} &middot; ${escapeHtml(t("pieLema"))}</p>
 </td>
 </tr>
 </table>

@@ -276,26 +276,31 @@ export async function hacerResumenDiario(
   const c = componerResumen(datos, o.appUrl, ayer);
   const { enqueueEmail } = await import("@/server/email/send");
   const { renderCorreoHtml } = await import("@/server/email/plantilla");
+  // Para el EQUIPO: en castellano, como el panel (P7).
+  const { correoAlEquipo } = await import("@/server/email/correo");
   const adminEmail = o.adminEmail;
   await db.$transaction(async (tx) => {
     await enqueueEmail(
       tx,
-      {
+      correoAlEquipo({
         to: adminEmail,
         subject: c.asunto,
         text: [c.intro, "", ...c.lineas.map((l) => `- ${l}`), "", `Panel: ${c.enlacePanel}`].join(
           "\n",
         ),
-        html: renderCorreoHtml({
-          preheader: c.intro,
-          titulo: c.asunto.startsWith(`${MARCA}: `)
-            ? c.asunto.slice(`${MARCA}: `.length)
-            : c.asunto,
-          intro: c.intro,
-          cta: { texto: "Abrir el panel", href: c.enlacePanel },
-          notas: c.lineas,
-        }),
-      },
+        html: renderCorreoHtml(
+          {
+            preheader: c.intro,
+            titulo: c.asunto.startsWith(`${MARCA}: `)
+              ? c.asunto.slice(`${MARCA}: `.length)
+              : c.asunto,
+            intro: c.intro,
+            cta: { texto: "Abrir el panel", href: c.enlacePanel },
+            notas: c.lineas,
+          },
+          IDIOMA_DEL_EQUIPO,
+        ),
+      }),
       { idempotencyKey: `resumen-admin:${dia}`, runAt: ahora },
     );
     await escribirEstado(tx, CLAVE_RESUMEN_ADMIN, dia);

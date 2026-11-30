@@ -20,6 +20,7 @@
  */
 import { Prisma } from "@/generated/prisma/client";
 import type { PrismaClient } from "@/generated/prisma/client";
+import type { Idioma } from "@/lib/formato";
 import { objetivoDeViolacionUnica } from "@/server/db/errores";
 import { avisarCuentaExistente } from "@/server/services/aviso-cuenta-existente";
 import { requestEmailVerification } from "@/server/services/email-verification";
@@ -79,6 +80,17 @@ export async function registerUser(
      */
     terminosAceptadosEn: Date;
     appUrl: string;
+    /**
+     * LA PREFERENCIA DEL NAVEGADOR (P7), ya validada (`preferenciaDelNavegador`, la misma lectura del
+     * login): se guarda en `User.idioma` EN EL MISMO INSERT —sin un UPDATE despues, que añadiria
+     * trabajo de BD solo al camino del correo nuevo (ver `argon2-antes-de-mirar`)—. `null`: sin elegir.
+     */
+    idiomaElegido: Idioma | null;
+    /**
+     * EL IDIOMA DE LA PAGINA desde la que se registra (la cookie `df-idioma` validada; sin ella,
+     * castellano). Solo para el correo de verificacion, y solo si no hay `idiomaElegido`.
+     */
+    idiomaDeLaPagina: Idioma;
     now?: Date;
     /**
      * Codigo de invitacion del enlace por el que llego (`?ref=`), si lo hay. Se RESUELVE aqui: un
@@ -123,6 +135,7 @@ export async function registerUser(
           birthDate: input.birthDate,
           terminosAceptadosEn: input.terminosAceptadosEn,
           emailVerified: null, // sin verificar: sin acciones con efectos
+          idioma: input.idiomaElegido,
         },
       });
       break; // creado
@@ -152,5 +165,11 @@ export async function registerUser(
   // Solo si la cuenta es NUEVA se encola el correo de verificacion (enlace desde appUrl).
   // El encolado es un INSERT ligero (~ms), despreciable frente al coste de argon2 que ya
   // pagan por igual ambos caminos, asi que no reintroduce un oraculo de tiempo medible.
-  await requestEmailVerification(db, { email, appUrl: input.appUrl, now: input.now });
+  // EN QUE IDIOMA (P7): el que se acaba de guardar; si no, el de la pagina; si no, castellano.
+  await requestEmailVerification(db, {
+    email,
+    appUrl: input.appUrl,
+    idioma: input.idiomaElegido ?? input.idiomaDeLaPagina,
+    now: input.now,
+  });
 }

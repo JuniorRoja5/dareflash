@@ -21,10 +21,10 @@ import { EMAIL_VERIFICATION_TTL_MS } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { consumeEmailToken, createEmailToken, hashToken } from "@/server/auth/email-token";
 import { revokeAllUserSessions } from "@/server/auth/session";
-import type { EmailMessage } from "@/server/email/adapter";
-import { renderCorreoHtml } from "@/server/email/plantilla";
+import type { Idioma } from "@/lib/formato";
+import { correoEn, idiomaDelDestinatario, type CorreoListo } from "@/server/email/correo";
+import { enlaceCorreo, renderCorreoHtml, textosCorreo } from "@/server/email/plantilla";
 import { enqueueEmail } from "@/server/email/send";
-import { MARCA } from "@/config/marca";
 
 export type SolicitudCambio =
   | { ok: true }
@@ -33,37 +33,37 @@ export type SolicitudCambio =
   /** La tiene otra cuenta. NO se dice de quién: sería enumerar usuarios. */
   | { ok: false; motivo: "OCUPADA" };
 
-/** Correo a la dirección NUEVA: el enlace que confirma que es suya. */
+/** Correo a la dirección NUEVA: el enlace que confirma que es suya, en el idioma de quien lo cambia. */
 export function correoConfirmacion(
   appUrl: string,
   nuevoEmail: string,
   rawToken: string,
-): EmailMessage {
-  const url = new URL("/cambiar-email", appUrl);
-  url.searchParams.set("token", rawToken);
-  const link = url.toString();
-  return {
+  idioma: Idioma,
+): CorreoListo {
+  const t = textosCorreo(idioma, "correos");
+  const link = enlaceCorreo(appUrl, idioma, "/cambiar-email", { token: rawToken });
+  return correoEn(idioma, {
     to: nuevoEmail,
-    subject: `Confirma tu nueva direccion en ${MARCA}`,
+    subject: t("cambio_asunto"),
     text: [
-      `Has pedido usar esta direccion en tu cuenta de ${MARCA}.`,
+      t("cambio_hasPedido"),
       "",
-      "Para confirmarla, abre este enlace y pulsa el boton:",
+      t("cambio_instruccion"),
       link,
       "",
-      "Si no has sido tu, ignora este correo: tu cuenta no cambiara. El enlace caduca en 24 horas.",
+      `${t("cambio_noHasSido")} ${t("cambio_caduca")}`,
     ].join("\n"),
-    html: renderCorreoHtml({
-      preheader: `Confirma tu nueva direccion de correo en ${MARCA}.`,
-      titulo: "Confirma tu nueva direccion",
-      intro: `Has pedido usar esta direccion en tu cuenta de ${MARCA}. Confirmala para que empiece a valer.`,
-      cta: { texto: "Confirmar mi direccion", href: link },
-      notas: [
-        "Si no has sido tu, ignora este correo: tu cuenta no cambiara.",
-        "El enlace caduca en 24 horas.",
-      ],
-    }),
-  };
+    html: renderCorreoHtml(
+      {
+        preheader: t("cambio_preheader"),
+        titulo: t("cambio_titulo"),
+        intro: `${t("cambio_hasPedido")} ${t("cambio_confirmala")}`,
+        cta: { texto: t("cambio_cta"), href: link },
+        notas: [t("cambio_noHasSido"), t("cambio_caduca")],
+      },
+      idioma,
+    ),
+  });
 }
 
 /**
@@ -72,29 +72,30 @@ export function correoConfirmacion(
  * que hace falta es que el dueño real pueda reaccionar —cambiar la contraseña— mientras todavía
  * controla la cuenta, y este es el único aviso que va a recibir.
  */
-export function correoAviso(appUrl: string, emailViejo: string, nuevoEmail: string): EmailMessage {
-  const cambiarPass = new URL("/perfil/editar", appUrl).toString();
-  const texto = `Se ha pedido cambiar el correo de tu cuenta de ${MARCA} a ${nuevoEmail}.`;
-  return {
+export function correoAviso(
+  appUrl: string,
+  emailViejo: string,
+  nuevoEmail: string,
+  idioma: Idioma,
+): CorreoListo {
+  const t = textosCorreo(idioma, "correos");
+  const cambiarPass = enlaceCorreo(appUrl, idioma, "/perfil/editar");
+  const texto = t("cambioAviso_seHaPedido", { nuevo: nuevoEmail });
+  return correoEn(idioma, {
     to: emailViejo,
-    subject: "Se ha pedido cambiar el correo de tu cuenta",
-    text: [
-      texto,
-      "",
-      "El cambio NO se aplica hasta que se confirme desde esa direccion.",
-      "Si no has sido tu, cambia tu contrasena ahora mismo: alguien tiene acceso a tu cuenta.",
-    ].join("\n"),
-    html: renderCorreoHtml({
-      preheader: "Se ha pedido cambiar el correo de tu cuenta.",
-      titulo: "Se ha pedido cambiar tu correo",
-      intro: texto,
-      cta: { texto: "Cambiar mi contrasena", href: cambiarPass },
-      notas: [
-        "El cambio NO se aplica hasta que se confirme desde esa direccion.",
-        "Si no has sido tu, cambia tu contrasena ahora mismo.",
-      ],
-    }),
-  };
+    subject: t("cambioAviso_asunto"),
+    text: [texto, "", t("cambioAviso_noSeAplica"), t("cambioAviso_cambiaYa")].join("\n"),
+    html: renderCorreoHtml(
+      {
+        preheader: t("cambioAviso_preheader"),
+        titulo: t("cambioAviso_titulo"),
+        intro: texto,
+        cta: { texto: t("cambioAviso_cta"), href: cambiarPass },
+        notas: [t("cambioAviso_noSeAplica"), t("cambioAviso_cambiaYaCorto")],
+      },
+      idioma,
+    ),
+  });
 }
 
 /**
@@ -109,10 +110,12 @@ export async function solicitarCambioEmail(
   input: { userId: string; nuevoEmail: string; appUrl: string; now?: Date },
 ): Promise<SolicitudCambio> {
   const nuevoEmail = input.nuevoEmail.trim();
+  // El idioma del usuario que CAMBIA su correo (P7): los dos correos, en el suyo. En la MISMA consulta.
   const usuario = await db.user.findUnique({
     where: { id: input.userId },
-    select: { email: true },
+    select: { email: true, idioma: true },
   });
+  const idioma = idiomaDelDestinatario(usuario?.idioma);
   // La collation de la BD es `ci`, así que esta comparación ya ignora mayúsculas, igual que el UNIQUE.
   if (usuario?.email && usuario.email.toLowerCase() === nuevoEmail.toLowerCase()) {
     return { ok: false, motivo: "MISMA" };
@@ -128,12 +131,12 @@ export async function solicitarCambioEmail(
     ttlMs: EMAIL_VERIFICATION_TTL_MS,
     now: input.now,
   });
-  await enqueueEmail(db, correoConfirmacion(input.appUrl, nuevoEmail, rawToken), {
+  await enqueueEmail(db, correoConfirmacion(input.appUrl, nuevoEmail, rawToken, idioma), {
     runAt: input.now,
     idempotencyKey: `email:cambio:${hashToken(rawToken)}`,
   });
   if (usuario?.email) {
-    await enqueueEmail(db, correoAviso(input.appUrl, usuario.email, nuevoEmail), {
+    await enqueueEmail(db, correoAviso(input.appUrl, usuario.email, nuevoEmail, idioma), {
       runAt: input.now,
       idempotencyKey: `email:cambio-aviso:${hashToken(rawToken)}`,
     });

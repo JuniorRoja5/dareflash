@@ -2021,4 +2021,152 @@ export const de = conMarcasConocidas({
     cuentaEmpresaNoParticipa:
       "Das ist ein Unternehmenskonto: Es kann alles ansehen, aber nicht mitmachen. Wenn du Videos hochladen und antreten willst, erstelle ein normales Konto mit einer anderen E-Mail.",
   },
+  correos: {
+    pieEnlace: "Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:",
+    pieLema: "Kurzvideo-Challenges mit echten Preisen.",
+    verificacion_asunto: "Bestätige dein {marca}-Konto",
+    verificacion_bienvenida: "Willkommen bei {marca}.",
+    verificacion_instruccion:
+      "Um dein Konto zu aktivieren, öffne diesen Link und tippe auf den Bestätigungsbutton:",
+    verificacion_noRegistrado: "Falls du dich nicht registriert hast, ignoriere diese E-Mail.",
+    verificacion_caduca: "Der Link läuft in 24 Stunden ab.",
+    verificacion_preheader: "Bestätige deine E-Mail, um dein {marca}-Konto zu aktivieren.",
+    verificacion_titulo: "Bestätige dein Konto",
+    verificacion_confirma:
+      "Bestätige deine E-Mail-Adresse, um dein Konto zu aktivieren und loszulegen.",
+    verificacion_cta: "Mein Konto bestätigen",
+    restablecer_asunto: "Setze dein {marca}-Passwort zurück",
+    restablecer_hasPedido: "Du möchtest dein {marca}-Passwort zurücksetzen.",
+    restablecer_instruccion:
+      "Um ein neues Passwort zu wählen, öffne diesen Link und folge den Schritten:",
+    restablecer_caduca: "Der Link läuft in 30 Minuten ab und funktioniert nur einmal.",
+    restablecer_noHasPedido:
+      "Falls du das nicht warst, ignoriere diese E-Mail: Dein Passwort bleibt gleich und dein Konto geschützt.",
+    restablecer_preheaderCaduca: "Der Link läuft in 30 Minuten ab.",
+    restablecer_titulo: "Setze dein Passwort zurück",
+    restablecer_pulsa: "Tippe auf den Button, um ein neues zu wählen.",
+    restablecer_cta: "Neues Passwort wählen",
+    restablecer_noLoHasPedido:
+      "Falls du das nicht angefordert hast, ignoriere diese E-Mail: Dein Passwort bleibt gleich.",
+    desbloqueo_asunto: "Dein {marca}-Konto wurde vorübergehend gesperrt",
+    desbloqueo_intentos:
+      "Es gab zu viele Anmeldeversuche bei deinem Konto, deshalb haben wir es zur Sicherheit vorübergehend gesperrt.",
+    desbloqueo_instruccion:
+      "Um es wieder zu aktivieren, öffne diesen Link und tippe auf den Button:",
+    desbloqueo_caduca: "Der Link läuft in 2 Stunden ab.",
+    desbloqueo_noHasSido:
+      "Falls du das nicht warst, versucht vielleicht jemand, in dein Konto zu kommen: Ändere zur Sicherheit dein Passwort. Ohne diesen Link bleibt dein Konto geschützt; du musst sonst nichts tun.",
+    desbloqueo_preheader: "Zu viele Anmeldeversuche: Dein Konto wurde vorübergehend gesperrt.",
+    desbloqueo_titulo: "Dein Konto wurde vorübergehend gesperrt",
+    desbloqueo_cta: "Mein Konto wieder aktivieren",
+    existente_asunto: "Du hast schon ein Konto bei {marca}",
+    existente_asuntoEmpresa: "Du hast schon ein Unternehmenskonto bei {marca}",
+    existente_titulo: "Du hast schon ein Konto",
+    existente_tituloEmpresa: "Du hast schon ein Unternehmenskonto",
+    existente_intentoCuenta:
+      "Jemand hat versucht, mit deiner E-Mail ein Konto bei {marca} zu erstellen.",
+    existente_intentoCuentaCorto: "Jemand hat versucht, mit deiner E-Mail ein Konto zu erstellen.",
+    existente_intentoEmpresa:
+      "Jemand hat versucht, mit deiner E-Mail ein Unternehmen zu registrieren.",
+    existente_entraConElla:
+      "Du hast schon ein Konto mit dieser Adresse: Melde dich damit an. Wenn du dein Passwort nicht mehr weißt, kannst du es wiederherstellen.",
+    existente_usaOtro:
+      "Du hast schon ein Konto bei {marca}. Um ein Unternehmen zu registrieren, nimm eine andere E-Mail.",
+    existente_yaEsEmpresa:
+      "Diese E-Mail gehört schon zu einem Unternehmenskonto bei {marca}: Melde dich damit an, um zu sehen, wie es bei deinem Unternehmen läuft.",
+    existente_noHasSido: "Falls du das nicht warst, kannst du diese Nachricht ignorieren.",
+    existente_recuperarTexto: "Passwort wiederherstellen: {enlace}",
+    existente_recuperarCta: "Passwort wiederherstellen",
+    existente_otroCorreoTexto: "Ein Unternehmen mit einer anderen E-Mail registrieren: {enlace}",
+    existente_otroCorreoCta: "Mit einer anderen E-Mail registrieren",
+    existente_entrarTexto: "Anmelden: {enlace}",
+    existente_entrarCta: "Anmelden",
+    cambio_asunto: "Bestätige deine neue E-Mail-Adresse bei {marca}",
+    cambio_hasPedido: "Du möchtest diese Adresse für dein {marca}-Konto verwenden.",
+    cambio_instruccion: "Um sie zu bestätigen, öffne diesen Link und tippe auf den Button:",
+    cambio_noHasSido:
+      "Falls du das nicht warst, ignoriere diese E-Mail: An deinem Konto ändert sich nichts.",
+    cambio_caduca: "Der Link läuft in 24 Stunden ab.",
+    cambio_preheader: "Bestätige deine neue E-Mail-Adresse bei {marca}.",
+    cambio_titulo: "Bestätige deine neue Adresse",
+    cambio_confirmala: "Bestätige sie, damit sie gilt.",
+    cambio_cta: "Meine Adresse bestätigen",
+    cambioAviso_asunto: "Jemand möchte die E-Mail deines Kontos ändern",
+    cambioAviso_seHaPedido:
+      "Jemand hat angefordert, die E-Mail deines {marca}-Kontos in {nuevo} zu ändern.",
+    cambioAviso_noSeAplica:
+      "Die Änderung gilt ERST, wenn sie von dieser Adresse aus bestätigt wurde.",
+    cambioAviso_cambiaYa:
+      "Falls du das nicht warst, ändere sofort dein Passwort: Jemand hat Zugriff auf dein Konto.",
+    cambioAviso_cambiaYaCorto: "Falls du das nicht warst, ändere sofort dein Passwort.",
+    cambioAviso_preheader: "Jemand möchte die E-Mail deines Kontos ändern.",
+    cambioAviso_titulo: "Jemand möchte deine E-Mail ändern",
+    cambioAviso_cta: "Mein Passwort ändern",
+    empresa_tituloVerificada: "Dein Unternehmen ist verifiziert",
+    empresa_tituloRechazada: "Wir konnten dein Unternehmen nicht verifizieren",
+    empresa_verificada:
+      "Wir haben {nombre} geprüft, und es ist verifiziert. Du kannst dein Portal jetzt nutzen.",
+    empresa_rechazada: "Wir haben {nombre} geprüft und konnten es nicht verifizieren.",
+    empresa_regalo: "Als Gründungspartner bekommst du {regalo}.",
+    empresa_regaloTipo:
+      "{creditos} Werbe-Credits geschenkt – das reicht für bis zu {dias} {alcance}",
+    empresa_regaloPublico:
+      "{creditos} Werbe-Credits geschenkt – das reicht für bis zu {diasLocal} {alcanceLocal}, wenn du ein Geschäft vor Ort hast, oder für {diasFuera} {alcanceFuera}, wenn du online verkaufst oder eine Marke bist",
+    empresa_notaVerificada: "Was du im Portal machen kannst, wird nach und nach mehr.",
+    empresa_notaRechazada:
+      "Wenn du glaubst, dass das ein Fehler ist, antworte auf diese E-Mail, und wir sehen es uns noch einmal an.",
+    empresa_portalTexto: "Dein Portal: {enlace}",
+    empresa_cta: "Zu meinem Portal",
+    reto_tituloAprobado: "Wir haben deine Challenge freigegeben",
+    reto_tituloRechazado: "Wir konnten deine Challenge nicht freigeben",
+    reto_aprobado:
+      "Wir haben „{titulo}“ freigegeben. Wir melden uns, um die Zahlung zu klären, und veröffentlichen sie, sobald sie bei uns eingegangen ist.",
+    reto_rechazado: "Wir haben „{titulo}“ geprüft und konnten sie nicht freigeben.",
+    reto_notaAprobado:
+      "Wer gewinnt, bekommt den ganzen Preis. In deinem Portal siehst du, wann sie veröffentlicht ist.",
+    reto_notaRechazado:
+      "Du kannst in deinem Portal eine andere vorschlagen. Wenn du glaubst, dass das ein Fehler ist, antworte auf diese E-Mail.",
+    reto_portalTexto: "Deine Challenges: {enlace}",
+    reto_cta: "Meine Challenges ansehen",
+    caducada_titulo: "Dein Challenge-Vorschlag ist abgelaufen",
+    caducada_cuerpo:
+      "Das Datum von „{titulo}“ ist verstrichen, bevor wir über deinen Vorschlag entschieden haben. Du kannst sie mit anderen Daten noch einmal vorschlagen.",
+    caducada_texto: "Eine Challenge vorschlagen: {enlace}",
+    caducada_cta: "Eine Challenge vorschlagen",
+    campana_tituloRetirada: "Wir haben deine Kampagne entfernt",
+    campana_retirada: "Wir haben „{nombre}“ entfernt; sie wird nicht mehr angezeigt.",
+    campana_devuelto: "Die Werbe-Credits von heute haben wir dir zurückerstattet.",
+    campana_notaRetirada:
+      "Wenn du glaubst, dass das ein Fehler ist, antworte auf diese E-Mail, und wir sehen es uns noch einmal an.",
+    campana_tituloVuelve: "Wir haben deine Kampagne geprüft: Sie wird wieder angezeigt",
+    campana_tituloEnOrden: "Wir haben deine Kampagne geprüft: Alles in Ordnung",
+    campana_enOrden:
+      "Wir haben „{nombre}“ nach einigen Meldungen geprüft, und alles ist in Ordnung.",
+    campana_gratis: "Die Zeit in Prüfung hat dich nichts gekostet.",
+    campana_vuelveHoy: "Sie wird ab sofort wieder angezeigt, für {dias}, bis zum {hasta}.",
+    campana_vuelveEl: "Sie wird ab dem {inicio} wieder angezeigt, für {dias}, bis zum {hasta}.",
+    campana_diasQueQuedan: {
+      one: "den einen Tag, der ihr noch bleibt",
+      other: "die {n} Tage, die ihr noch bleiben",
+    },
+    campana_sinDias: "Sie hatte schon alle ihre Tage, also bleibt ihr keiner mehr.",
+    campana_zonaLlenaFecha:
+      "Während wir sie geprüft haben, ist ihre Region voll geworden, deshalb bleibt sie vorerst pausiert. Der erste Tag mit freiem Platz ist der {fecha}: Wenn du sie in deinem Portal fortsetzt, bieten wir dir dieses Datum an.",
+    campana_zonaLlena:
+      "Während wir sie geprüft haben, ist ihre Region voll geworden, und in den nächsten Wochen ist kein Platz frei, deshalb bleibt sie vorerst pausiert. Du kannst sie in deinem Portal fortsetzen, sobald wieder Platz frei wird.",
+    campana_sinSaldo:
+      "Sie bleibt pausiert, weil deine Werbe-Credits nicht für die Tage reichen, die ihr noch bleiben. Sobald du wieder Credits hast, kannst du sie in deinem Portal fortsetzen.",
+    campana_noOpera:
+      "Sie bleibt pausiert, weil dein Unternehmenskonto gerade keine Kampagnen veröffentlichen kann.",
+    campana_notaDudas: "Wenn du Fragen hast, antworte auf diese E-Mail.",
+    campana_tituloSinSaldo: "Wir haben deine Kampagne pausiert: Du hast keine Credits mehr",
+    campana_pausadaSinSaldo:
+      "Heute sollte „{nombre}“ angezeigt werden. Sie kostet {tarifa} Werbung pro Tag, und {quedan}. Wir haben sie pausiert und ihre nächsten Tage freigegeben; abgebucht haben wir nichts.",
+    campana_tarifaDia: { one: "{n} Credit", other: "{n} Credits" },
+    campana_teQuedan: { one: "du hast noch {n}", other: "du hast noch {n}" },
+    campana_notaSinSaldo:
+      "Sobald du wieder Credits hast, kannst du sie in deinem Portal fortsetzen: Sie bekommt die Tage zurück, die ihr noch bleiben, wenn in ihrer Region Platz ist.",
+    campana_texto: "Deine Kampagne: {enlace}",
+    campana_cta: "Meine Kampagne ansehen",
+  },
 } as const satisfies Diccionario<typeof es>);

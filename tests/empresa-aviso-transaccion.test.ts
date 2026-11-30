@@ -63,6 +63,8 @@ const alta = (email: string, adminEmail: string | null) =>
       adminEmail,
       urlPanel: "https://plataforma.test/panel/empresas",
       appUrl: "https://plataforma.test",
+      idiomaElegido: null,
+      idiomaDeLaPagina: "es" as const,
     },
   );
 

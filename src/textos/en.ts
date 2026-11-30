@@ -1970,4 +1970,140 @@ export const en = conMarcasConocidas({
     cuentaEmpresaNoParticipa:
       "This is a business account: it can see everything, but it can't take part. If you want to upload videos and compete, create a regular account with a different email.",
   },
+  correos: {
+    pieEnlace: "If the button doesn't work, copy and paste this link into your browser:",
+    pieLema: "Short video challenges with real prizes.",
+    verificacion_asunto: "Verify your {marca} account",
+    verificacion_bienvenida: "Welcome to {marca}.",
+    verificacion_instruccion:
+      "To activate your account, open this link and press the confirmation button:",
+    verificacion_noRegistrado: "If you didn't sign up, ignore this email.",
+    verificacion_caduca: "The link expires in 24 hours.",
+    verificacion_preheader: "Confirm your email to activate your {marca} account.",
+    verificacion_titulo: "Verify your account",
+    verificacion_confirma:
+      "Confirm your email address to activate your account and start competing.",
+    verificacion_cta: "Verify my account",
+    restablecer_asunto: "Reset your {marca} password",
+    restablecer_hasPedido: "You asked to reset your {marca} password.",
+    restablecer_instruccion: "To choose a new password, open this link and follow the steps:",
+    restablecer_caduca: "The link expires in 30 minutes and only works once.",
+    restablecer_noHasPedido:
+      "If you didn't ask for this, ignore this email: your password stays the same and your account is safe.",
+    restablecer_preheaderCaduca: "The link expires in 30 minutes.",
+    restablecer_titulo: "Reset your password",
+    restablecer_pulsa: "Press the button to choose a new one.",
+    restablecer_cta: "Choose a new password",
+    restablecer_noLoHasPedido:
+      "If you didn't ask for this, ignore this email: your password stays the same.",
+    desbloqueo_asunto: "Your {marca} account has been temporarily locked",
+    desbloqueo_intentos:
+      "There have been too many login attempts on your account, so we've temporarily paused it for your security.",
+    desbloqueo_instruccion: "To reactivate it, open this link and press the button:",
+    desbloqueo_caduca: "The link expires in 2 hours.",
+    desbloqueo_noHasSido:
+      "If it wasn't you, someone may be trying to get in: change your password just in case. Without this link, your account stays protected; you don't need to do anything else.",
+    desbloqueo_preheader: "Too many login attempts: your account has been temporarily paused.",
+    desbloqueo_titulo: "Your account has been temporarily locked",
+    desbloqueo_cta: "Reactivate my account",
+    existente_asunto: "You already have a {marca} account",
+    existente_asuntoEmpresa: "You already have a {marca} business account",
+    existente_titulo: "You already have an account",
+    existente_tituloEmpresa: "You already have a business account",
+    existente_intentoCuenta: "Someone tried to create a {marca} account with your email.",
+    existente_intentoCuentaCorto: "Someone tried to create an account with your email.",
+    existente_intentoEmpresa: "Someone tried to register a business with your email.",
+    existente_entraConElla:
+      "You already have an account with this address: log in with it. If you don't remember the password, you can recover it.",
+    existente_usaOtro:
+      "You already have a {marca} account. To register a business, use a different email.",
+    existente_yaEsEmpresa:
+      "This email already belongs to a {marca} business account: log in with it to see how your business is doing.",
+    existente_noHasSido: "If it wasn't you, you can ignore this message.",
+    existente_recuperarTexto: "Recover your password: {enlace}",
+    existente_recuperarCta: "Recover your password",
+    existente_otroCorreoTexto: "Register a business with a different email: {enlace}",
+    existente_otroCorreoCta: "Register with a different email",
+    existente_entrarTexto: "Log in: {enlace}",
+    existente_entrarCta: "Log in",
+    cambio_asunto: "Confirm your new {marca} email address",
+    cambio_hasPedido: "You asked to use this address for your {marca} account.",
+    cambio_instruccion: "To confirm it, open this link and press the button:",
+    cambio_noHasSido: "If it wasn't you, ignore this email: your account won't change.",
+    cambio_caduca: "The link expires in 24 hours.",
+    cambio_preheader: "Confirm your new {marca} email address.",
+    cambio_titulo: "Confirm your new address",
+    cambio_confirmala: "Confirm it so it takes effect.",
+    cambio_cta: "Confirm my address",
+    cambioAviso_asunto: "Someone asked to change your account's email",
+    cambioAviso_seHaPedido: "Someone asked to change the email on your {marca} account to {nuevo}.",
+    cambioAviso_noSeAplica:
+      "The change does NOT take effect until it's confirmed from that address.",
+    cambioAviso_cambiaYa:
+      "If it wasn't you, change your password right now: someone has access to your account.",
+    cambioAviso_cambiaYaCorto: "If it wasn't you, change your password right now.",
+    cambioAviso_preheader: "Someone asked to change your account's email.",
+    cambioAviso_titulo: "Someone asked to change your email",
+    cambioAviso_cta: "Change my password",
+    empresa_tituloVerificada: "Your business is verified",
+    empresa_tituloRechazada: "We couldn't verify your business",
+    empresa_verificada: "We've reviewed {nombre} and it's verified. You can now use your portal.",
+    empresa_rechazada: "We've reviewed {nombre} and couldn't verify it.",
+    empresa_regalo: "As a Founding Partner, you get {regalo}.",
+    empresa_regaloTipo: "{creditos} free ad credits: up to {dias} {alcance}",
+    empresa_regaloPublico:
+      "{creditos} free ad credits: up to {diasLocal} {alcanceLocal} if you have a physical location, or {diasFuera} {alcanceFuera} if you sell online or are a brand",
+    empresa_notaVerificada: "What you can do from the portal will keep growing.",
+    empresa_notaRechazada:
+      "If you think this is a mistake, reply to this email and we'll take another look.",
+    empresa_portalTexto: "Your portal: {enlace}",
+    empresa_cta: "Go to my portal",
+    reto_tituloAprobado: "We've approved your challenge",
+    reto_tituloRechazado: "We couldn't approve your challenge",
+    reto_aprobado:
+      "We've approved “{titulo}”. We'll get in touch to arrange the payment, and we'll publish it as soon as we receive it.",
+    reto_rechazado: "We've reviewed “{titulo}” and couldn't approve it.",
+    reto_notaAprobado:
+      "Whoever wins gets the whole prize. You'll see in your portal when it's published.",
+    reto_notaRechazado:
+      "You can propose another one from your portal. If you think this is a mistake, reply to this email.",
+    reto_portalTexto: "Your challenges: {enlace}",
+    reto_cta: "See my challenges",
+    caducada_titulo: "Your challenge proposal has expired",
+    caducada_cuerpo:
+      "The date for “{titulo}” passed before we could decide on your proposal. You can propose it again with other dates.",
+    caducada_texto: "Propose a challenge: {enlace}",
+    caducada_cta: "Propose a challenge",
+    campana_tituloRetirada: "We've removed your campaign",
+    campana_retirada: "We've removed “{nombre}” and it's no longer shown.",
+    campana_devuelto: "We've refunded today's ad credits.",
+    campana_notaRetirada:
+      "If you think this is a mistake, reply to this email and we'll take another look.",
+    campana_tituloVuelve: "We've reviewed your campaign: it's showing again",
+    campana_tituloEnOrden: "We've reviewed your campaign: it's all in order",
+    campana_enOrden: "We've reviewed “{nombre}” after some reports and everything is in order.",
+    campana_gratis: "The time it spent under review hasn't cost you anything.",
+    campana_vuelveHoy: "It's showing again for {dias}, until {hasta}.",
+    campana_vuelveEl: "It will start showing again on {inicio}, for {dias}, until {hasta}.",
+    campana_diasQueQuedan: { one: "the one day it has left", other: "the {n} days it has left" },
+    campana_sinDias: "It had already had all its days, so it has none left to show.",
+    campana_zonaLlenaFecha:
+      "While we were reviewing it, its area filled up, so it stays paused for now. The first day with space is {fecha}: when you resume it from your portal, we'll offer you that date.",
+    campana_zonaLlena:
+      "While we were reviewing it, its area filled up and there's no space left in the coming weeks, so it stays paused for now. You can resume it from your portal when space opens up.",
+    campana_sinSaldo:
+      "It stays paused because your ad credits don't cover the days it has left. When you have credits again, you can resume it from your portal.",
+    campana_noOpera:
+      "It stays paused because your business account can't publish campaigns right now.",
+    campana_notaDudas: "If you have any questions, reply to this email.",
+    campana_tituloSinSaldo: "We've paused your campaign: you're out of credits",
+    campana_pausadaSinSaldo:
+      "“{nombre}” was due to show today. It costs {tarifa} of advertising per day, and {quedan}. We've paused it and released its upcoming days; we haven't deducted anything.",
+    campana_tarifaDia: { one: "{n} credit", other: "{n} credits" },
+    campana_teQuedan: { one: "you have {n} left", other: "you have {n} left" },
+    campana_notaSinSaldo:
+      "When you have credits again, you can resume it from your portal: it gets back the days it has left, if there's room in its area.",
+    campana_texto: "Your campaign: {enlace}",
+    campana_cta: "See my campaign",
+  },
 } as const satisfies Diccionario<typeof es>);

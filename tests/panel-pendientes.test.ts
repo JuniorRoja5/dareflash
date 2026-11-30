@@ -67,7 +67,13 @@ async function unaPendiente(email = "panaderia@test.test"): Promise<string> {
       personaContacto: "Lucía",
       webUrl: "https://laespiga.test",
     },
-    { adminEmail: null, urlPanel: `${APP_URL}/panel/empresas`, appUrl: APP_URL },
+    {
+      adminEmail: null,
+      urlPanel: `${APP_URL}/panel/empresas`,
+      appUrl: APP_URL,
+      idiomaElegido: null,
+      idiomaDeLaPagina: "es",
+    },
   );
   const u = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
   return (await prisma.empresa.findUniqueOrThrow({ where: { ownerUserId: u.id } })).id;

@@ -125,7 +125,11 @@ describe("forgot-password: respuesta UNIFORME (sin enumeracion)", () => {
 
 describe("requestPasswordReset (servicio)", () => {
   it("crea un token PASSWORD_RESET y encola UN correo con enlace a /restablecer", async () => {
-    await requestPasswordReset(prisma, { email: "a@test.com", appUrl: "https://x.test" });
+    await requestPasswordReset(prisma, {
+      email: "a@test.com",
+      appUrl: "https://x.test",
+      idioma: "es",
+    });
 
     const tok = await prisma.verificationToken.findFirstOrThrow({
       where: { identifier: "a@test.com" },

@@ -20,10 +20,10 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { createEmailToken, hashToken, type CreatedToken } from "@/server/auth/email-token";
 import { hashPassword } from "@/server/auth/password";
 import { revokeAllUserSessions } from "@/server/auth/session";
-import type { EmailMessage } from "@/server/email/adapter";
-import { renderCorreoHtml } from "@/server/email/plantilla";
+import type { Idioma } from "@/lib/formato";
+import { correoEn, type CorreoListo } from "@/server/email/correo";
+import { enlaceCorreo, renderCorreoHtml, textosCorreo } from "@/server/email/plantilla";
 import { enqueueEmail } from "@/server/email/send";
-import { MARCA } from "@/config/marca";
 
 export type CreatedPasswordReset = CreatedToken;
 
@@ -40,40 +40,43 @@ export function createPasswordReset(
   });
 }
 
-/** Construye el correo de reset. El enlace se arma desde `appUrl` (env.APP_URL), nunca fijo, y lleva
- *  a la pagina de confirmacion (que NO consume en el GET, ver /restablecer). */
+/**
+ * Construye el correo de reset, en el idioma del destinatario (P7). El enlace se arma desde `appUrl`
+ * (env.APP_URL), nunca fijo, con el prefijo de su idioma, y lleva a la pagina de confirmacion (que NO
+ * consume en el GET, ver /restablecer).
+ */
 export function buildPasswordResetEmail(
   appUrl: string,
   email: string,
   rawToken: string,
-): EmailMessage {
-  const url = new URL("/restablecer", appUrl);
-  url.searchParams.set("token", rawToken);
-  const link = url.toString();
-  return {
+  idioma: Idioma,
+): CorreoListo {
+  const t = textosCorreo(idioma, "correos");
+  const link = enlaceCorreo(appUrl, idioma, "/restablecer", { token: rawToken });
+  return correoEn(idioma, {
     to: email,
-    subject: `Restablece tu contrasena de ${MARCA}`,
+    subject: t("restablecer_asunto"),
     text: [
-      `Has pedido restablecer tu contrasena de ${MARCA}.`,
+      t("restablecer_hasPedido"),
       "",
-      "Para elegir una contrasena nueva, abre este enlace y sigue los pasos:",
+      t("restablecer_instruccion"),
       link,
       "",
-      "El enlace caduca en 30 minutos y solo sirve una vez.",
+      t("restablecer_caduca"),
       "",
-      "Si no has pedido tu, ignora este correo: tu contrasena sigue igual y tu cuenta protegida.",
+      t("restablecer_noHasPedido"),
     ].join("\n"),
-    html: renderCorreoHtml({
-      preheader: `Restablece tu contrasena de ${MARCA}. El enlace caduca en 30 minutos.`,
-      titulo: "Restablece tu contrasena",
-      intro: `Has pedido restablecer tu contrasena de ${MARCA}. Pulsa el boton para elegir una nueva.`,
-      cta: { texto: "Elegir contrasena nueva", href: link },
-      notas: [
-        "El enlace caduca en 30 minutos y solo sirve una vez.",
-        "Si no lo has pedido tu, ignora este correo: tu contrasena sigue igual.",
-      ],
-    }),
-  };
+    html: renderCorreoHtml(
+      {
+        preheader: `${t("restablecer_asunto")}. ${t("restablecer_preheaderCaduca")}`,
+        titulo: t("restablecer_titulo"),
+        intro: `${t("restablecer_hasPedido")} ${t("restablecer_pulsa")}`,
+        cta: { texto: t("restablecer_cta"), href: link },
+        notas: [t("restablecer_caduca"), t("restablecer_noLoHasPedido")],
+      },
+      idioma,
+    ),
+  });
 }
 
 /**
@@ -83,10 +86,16 @@ export function buildPasswordResetEmail(
  */
 export async function requestPasswordReset(
   db: PrismaClient,
-  input: { email: string; appUrl: string; now?: Date },
+  input: {
+    email: string;
+    appUrl: string;
+    /** El idioma GUARDADO de la cuenta (P7), o `IDIOMA_CORREO_SIN_ELEGIR`. */
+    idioma: Idioma;
+    now?: Date;
+  },
 ): Promise<void> {
   const { rawToken } = await createPasswordReset(db, { email: input.email, now: input.now });
-  const message = buildPasswordResetEmail(input.appUrl, input.email, rawToken);
+  const message = buildPasswordResetEmail(input.appUrl, input.email, rawToken, input.idioma);
   const idempotencyKey = `email:reset:${hashToken(rawToken)}`;
   await enqueueEmail(db, message, { runAt: input.now, idempotencyKey });
 }

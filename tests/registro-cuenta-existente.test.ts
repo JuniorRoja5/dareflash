@@ -204,7 +204,13 @@ describe("el tope es por DÍA, no para siempre", () => {
         tipoCuenta: "EMPRESA",
         tipoNegocio: "FISICO",
       },
-      { adminEmail: null, urlPanel: "https://x.test/panel/empresas", appUrl: "https://x.test" },
+      {
+        adminEmail: null,
+        urlPanel: "https://x.test/panel/empresas",
+        appUrl: "https://x.test",
+        idiomaElegido: null,
+        idiomaDeLaPagina: "es",
+      },
     );
     await prisma.job.deleteMany();
 
@@ -241,6 +247,8 @@ describe("mismo tiempo de respuesta en el alta de empresa", () => {
     adminEmail: "admin@x.test",
     urlPanel: "https://x.test/p",
     appUrl: "https://x.test",
+    idiomaElegido: null,
+    idiomaDeLaPagina: "es" as const,
   };
   const datos = (email: string) => ({
     ...cuerpoEmpresa(email),

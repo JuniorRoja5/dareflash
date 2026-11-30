@@ -28,7 +28,9 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { claveDia, diaDe } from "@/lib/publicidad";
 
 import { saldoCreditosEmpresa } from "./creditos";
-import { avisarEmpresaEnTx } from "./publicidad-moderacion";
+import { textosCorreo } from "@/server/email/plantilla";
+
+import { avisarEmpresaEnTx, type AvisoCampana } from "./publicidad-moderacion";
 import { bloquearEmpresa, conReintentos } from "./publicidad-cerrojos";
 import {
   type ResultadoCobroDia,
@@ -141,14 +143,26 @@ async function cobrarUna(
       const quedan = await saldoCreditosEmpresa(tx, empresaId);
       await avisarEmpresaEnTx(tx, publicidadId, o.appUrl, o.ahora, {
         clave: `publicidad-sin-saldo:${publicidadId}:${claveDia(hoy)}`,
-        titulo: "Hemos pausado tu campaña: no te quedan créditos",
-        cuerpo: (nombre) =>
-          `Hoy tocaba mostrar «${nombre}», que cuesta ${tarifa} ${
-            tarifa === 1 ? "crédito" : "créditos"
-          } de publicidad al día, y te ${quedan === 1 ? "queda" : "quedan"} ${quedan}. La hemos pausado y hemos liberado sus días siguientes; no te hemos descontado nada.`,
-        nota: "Cuando vuelvas a tener créditos, puedes reanudarla desde tu portal: recupera los días que le quedan, si hay sitio en su zona.",
+        aviso: correoSinSaldo(tarifa, quedan),
       });
       return "PAUSADA";
     }, TX_OPCIONES),
   );
+}
+
+/** EL CORREO DE LA PAUSA POR FALTA DE CRÉDITOS, en el idioma de la empresa (P7). */
+export function correoSinSaldo(tarifa: number, quedan: number): AvisoCampana {
+  return (idioma) => {
+    const t = textosCorreo(idioma, "correos");
+    return {
+      titulo: t("campana_tituloSinSaldo"),
+      cuerpo: (nombre) =>
+        t("campana_pausadaSinSaldo", {
+          nombre,
+          tarifa: t("campana_tarifaDia", { n: tarifa }),
+          quedan: t("campana_teQuedan", { n: quedan }),
+        }),
+      nota: t("campana_notaSinSaldo"),
+    };
+  };
 }

@@ -20,10 +20,10 @@ import {
   hashToken,
   type CreatedToken,
 } from "@/server/auth/email-token";
-import type { EmailMessage } from "@/server/email/adapter";
-import { renderCorreoHtml } from "@/server/email/plantilla";
+import type { Idioma } from "@/lib/formato";
+import { correoEn, type CorreoListo } from "@/server/email/correo";
+import { enlaceCorreo, renderCorreoHtml, textosCorreo } from "@/server/email/plantilla";
 import { enqueueEmail } from "@/server/email/send";
-import { MARCA } from "@/config/marca";
 
 export type CreatedVerification = CreatedToken;
 
@@ -77,44 +77,56 @@ export async function confirmEmailVerification(
   return { verified: true, email: r.identifier };
 }
 
-/** Construye el correo de verificacion. El enlace se arma desde `appUrl` (env.APP_URL), nunca
- *  fijo, y lleva a la pagina de confirmacion (no verifica en el GET). */
+/**
+ * Construye el correo de verificacion, en el idioma del destinatario (P7). El enlace se arma desde
+ * `appUrl` (env.APP_URL), nunca fijo, con el prefijo de su idioma (en castellano, sin prefijo), y lleva
+ * a la pagina de confirmacion (no verifica en el GET).
+ */
 export function buildVerificationEmail(
   appUrl: string,
   email: string,
   rawToken: string,
-): EmailMessage {
-  const url = new URL("/verify", appUrl);
-  url.searchParams.set("token", rawToken);
-  const link = url.toString();
-  return {
+  idioma: Idioma,
+): CorreoListo {
+  const t = textosCorreo(idioma, "correos");
+  const link = enlaceCorreo(appUrl, idioma, "/verify", { token: rawToken });
+  return correoEn(idioma, {
     to: email,
-    subject: `Verifica tu cuenta de ${MARCA}`,
+    subject: t("verificacion_asunto"),
     text: [
-      `Bienvenido a ${MARCA}.`,
+      t("verificacion_bienvenida"),
       "",
-      "Para activar tu cuenta, abre este enlace y pulsa el boton de confirmacion:",
+      t("verificacion_instruccion"),
       link,
       "",
-      "Si no te has registrado, ignora este correo. El enlace caduca en 24 horas.",
+      `${t("verificacion_noRegistrado")} ${t("verificacion_caduca")}`,
     ].join("\n"),
-    html: renderCorreoHtml({
-      preheader: `Confirma tu correo para activar tu cuenta de ${MARCA}.`,
-      titulo: "Verifica tu cuenta",
-      intro: `Bienvenido a ${MARCA}. Confirma tu direccion de correo para activar tu cuenta y empezar a competir.`,
-      cta: { texto: "Verificar mi cuenta", href: link },
-      notas: ["Si no te has registrado, ignora este correo.", "El enlace caduca en 24 horas."],
-    }),
-  };
+    html: renderCorreoHtml(
+      {
+        preheader: t("verificacion_preheader"),
+        titulo: t("verificacion_titulo"),
+        intro: `${t("verificacion_bienvenida")} ${t("verificacion_confirma")}`,
+        cta: { texto: t("verificacion_cta"), href: link },
+        notas: [t("verificacion_noRegistrado"), t("verificacion_caduca")],
+      },
+      idioma,
+    ),
+  });
 }
 
 /** Crea el token y ENCOLA el correo de verificacion. Lo usan registro y reenvio. */
 export async function requestEmailVerification(
   db: PrismaClient,
-  input: { email: string; appUrl: string; now?: Date },
+  input: {
+    email: string;
+    appUrl: string;
+    /** El idioma del correo (P7): el guardado de la cuenta, o el de la página, o el de siempre. */
+    idioma: Idioma;
+    now?: Date;
+  },
 ): Promise<void> {
   const { rawToken } = await createEmailVerification(db, { email: input.email, now: input.now });
-  const message = buildVerificationEmail(input.appUrl, input.email, rawToken);
+  const message = buildVerificationEmail(input.appUrl, input.email, rawToken, input.idioma);
   // Idempotencia determinista atada al token: un doble encolado del MISMO correo no crea dos jobs.
   // Un reenvio genera un token nuevo -> clave nueva -> job nuevo (correcto: SI reenvia).
   const idempotencyKey = `email:verify:${hashToken(rawToken)}`;

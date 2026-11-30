@@ -102,6 +102,8 @@ describe("registro: sin oraculo por tiempo ni carrera", () => {
         birthDate: BIRTH,
         terminosAceptadosEn: ACEPTO,
         appUrl: "https://x.test",
+        idiomaElegido: null,
+        idiomaDeLaPagina: "es" as const,
       });
     const { exceso } = await excesoDelHash({
       existente: () => registrar(existente),
@@ -165,6 +167,8 @@ describe("registro: sin oraculo por tiempo ni carrera", () => {
         birthDate: BIRTH,
         terminosAceptadosEn: ACEPTO,
         appUrl: "https://x.test",
+        idiomaElegido: null,
+        idiomaDeLaPagina: "es" as const,
       }),
       registerUser(prisma, {
         email,
@@ -172,6 +176,8 @@ describe("registro: sin oraculo por tiempo ni carrera", () => {
         birthDate: BIRTH,
         terminosAceptadosEn: ACEPTO,
         appUrl: "https://x.test",
+        idiomaElegido: null,
+        idiomaDeLaPagina: "es" as const,
       }),
     ]);
 
@@ -209,6 +215,8 @@ describe("registro: el no-op silencioso SOLO cubre la constraint de email", () =
       birthDate: BIRTH,
       terminosAceptadosEn: ACEPTO,
       appUrl: "https://x.test",
+      idiomaElegido: null,
+      idiomaDeLaPagina: "es" as const,
     };
 
     // Choque en email -> resuelve sin lanzar, UN solo intento de alta. (Ya no es "silencioso": se
@@ -251,6 +259,8 @@ describe("registro: el no-op silencioso SOLO cubre la constraint de email", () =
       birthDate: BIRTH,
       terminosAceptadosEn: ACEPTO,
       appUrl: "https://x.test",
+      idiomaElegido: null,
+      idiomaDeLaPagina: "es" as const,
     };
     let intentos = 0;
     const dbSiempreChoca = {
@@ -277,6 +287,8 @@ describe("registro: username auto-generado (nunca NULL)", () => {
       birthDate: BIRTH,
       terminosAceptadosEn: ACEPTO,
       appUrl: "https://x.test",
+      idiomaElegido: null,
+      idiomaDeLaPagina: "es" as const,
     });
     const u = await prisma.user.findUnique({
       where: { email: "nuevo@test.com" },
@@ -306,6 +318,8 @@ describe("registro: username auto-generado (nunca NULL)", () => {
         birthDate: BIRTH,
         terminosAceptadosEn: ACEPTO,
         appUrl: "https://x.test",
+        idiomaElegido: null,
+        idiomaDeLaPagina: "es" as const,
       },
       { generarHandle: () => secuencia[i++]! },
     );

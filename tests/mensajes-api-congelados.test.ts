@@ -195,6 +195,20 @@ const FRASES_REESCRITAS: Record<string, readonly string[]> = {
   // TEXTO MUERTO, quitado: el mensaje de zod de `q` en /api/buscar nunca se devolvía (la ruta responde
   // con `api.busquedaInvalidaEscribe`). Sin formas que comprobar.
   "Escribe al menos 2 caracteres.": [],
+  // P7: el regalo de Socio Fundador en el correo de la decisión es UNA frase con su hueco; lo que
+  // venía detrás («Un día de campaña cuesta…») es la frase de `negocio`, que ya estaba.
+  " Como Socio Fundador, te llevas {…}. {…}": ["Como Socio Fundador, te llevas {regalo}."],
+  // P7: la frase de la decisión, sin lo que se le pegaba detrás (el regalo, el motivo), que son SUS
+  // frases y se comprueban por su lado.
+  "Hemos revisado {…} y está verificada. Ya puedes usar tu portal.{…}": [
+    "Hemos revisado {nombre} y está verificada. Ya puedes usar tu portal.",
+  ],
+  "Hemos revisado {…} y no hemos podido verificarla. {…}": [
+    "Hemos revisado {nombre} y no hemos podido verificarla.",
+  ],
+  "Hemos revisado «{…}» y no lo hemos podido aprobar. {…}": [
+    "Hemos revisado «{titulo}» y no lo hemos podido aprobar.",
+  ],
   "Anúnciate aquí y te verá la gente de tu zona. Desde {…} {…} de publicidad al día.": [
     "Anúnciate aquí y te verá la gente de tu zona. Desde {n} crédito de publicidad al día.",
     "Anúnciate aquí y te verá la gente de tu zona. Desde {n} créditos de publicidad al día.",

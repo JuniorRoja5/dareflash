@@ -34,6 +34,8 @@ describe("registro", () => {
       birthDate: new Date("2000-01-01T00:00:00Z"),
       terminosAceptadosEn: ACEPTO,
       appUrl: APP_URL,
+      idiomaElegido: null,
+      idiomaDeLaPagina: "es" as const,
     });
 
     const user = await prisma.user.findUniqueOrThrow({
@@ -66,6 +68,8 @@ describe("registro", () => {
       birthDate: new Date("2000-01-01T00:00:00Z"),
       terminosAceptadosEn: ACEPTO,
       appUrl: APP_URL,
+      idiomaElegido: null,
+      idiomaDeLaPagina: "es" as const,
     });
     expect(await prisma.user.count({ where: { email: "ya@test.com" } })).toBe(1);
     const jobs = await prisma.job.findMany({ where: { type: "SEND_EMAIL" } });

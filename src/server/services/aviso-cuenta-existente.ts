@@ -31,10 +31,10 @@
 import "server-only";
 
 import type { Db } from "@/server/db/types";
-import type { EmailMessage } from "@/server/email/adapter";
-import { renderCorreoHtml } from "@/server/email/plantilla";
+import type { Idioma } from "@/lib/formato";
+import { correoEn, idiomaDelDestinatario, type CorreoListo } from "@/server/email/correo";
+import { enlaceCorreo, renderCorreoHtml, textosCorreo } from "@/server/email/plantilla";
 import { enqueueEmail } from "@/server/email/send";
-import { MARCA } from "@/config/marca";
 
 /** Desde qué alta llegó el intento: cambia la explicación y a dónde se le manda. */
 export type MotivoCuentaExistente = "REGISTRO" | "EMPRESA";
@@ -58,71 +58,82 @@ export function claveCuentaExistente(
  * dirección. Lo cierto, y lo útil, es mandarla a entrar con la que ya tiene.
  */
 export function correoCuentaExistente(
+  idioma: Idioma,
   motivo: MotivoCuentaExistente,
   email: string,
   appUrl: string,
   yaEsEmpresa = false,
-): EmailMessage {
+): CorreoListo {
+  const t = textosCorreo(idioma, "correos");
   if (motivo === "EMPRESA" && yaEsEmpresa) {
-    const entrar = new URL("/entrar", appUrl).toString();
+    const entrar = enlaceCorreo(appUrl, idioma, "/entrar");
     const lineas = [
-      "Alguien ha intentado registrar una empresa con tu correo.",
-      `Este correo ya es de una cuenta de empresa en ${MARCA}: entra con ella para ver cómo va tu empresa.`,
-      "Si no has sido tú, puedes ignorar este mensaje.",
+      t("existente_intentoEmpresa"),
+      t("existente_yaEsEmpresa"),
+      t("existente_noHasSido"),
     ];
-    return {
+    return correoEn(idioma, {
       to: email,
-      subject: `Ya tienes una cuenta de empresa en ${MARCA}`,
-      text: [...lineas, "", `Entrar: ${entrar}`].join("\n"),
-      html: renderCorreoHtml({
-        preheader: "Alguien ha intentado registrar una empresa con tu correo.",
-        titulo: "Ya tienes una cuenta de empresa",
-        intro: `${lineas[0]} ${lineas[1]}`,
-        cta: { texto: "Entrar", href: entrar },
-        notas: [lineas[2]!],
-      }),
-    };
+      subject: t("existente_asuntoEmpresa"),
+      text: [...lineas, "", t("existente_entrarTexto", { enlace: entrar })].join("\n"),
+      html: renderCorreoHtml(
+        {
+          preheader: t("existente_intentoEmpresa"),
+          titulo: t("existente_tituloEmpresa"),
+          intro: `${lineas[0]} ${lineas[1]}`,
+          cta: { texto: t("existente_entrarCta"), href: entrar },
+          notas: [lineas[2]!],
+        },
+        idioma,
+      ),
+    });
   }
 
   if (motivo === "EMPRESA") {
-    const otra = new URL("/empezar/empresa", appUrl).toString();
+    const otra = enlaceCorreo(appUrl, idioma, "/empezar/empresa");
     const lineas = [
-      "Alguien ha intentado registrar una empresa con tu correo.",
-      `Ya tienes una cuenta en ${MARCA}. Para registrar una empresa, usa otro correo.`,
-      "Si no has sido tú, puedes ignorar este mensaje.",
+      t("existente_intentoEmpresa"),
+      t("existente_usaOtro"),
+      t("existente_noHasSido"),
     ];
-    return {
+    return correoEn(idioma, {
       to: email,
-      subject: `Ya tienes una cuenta en ${MARCA}`,
-      text: [...lineas, "", `Registrar una empresa con otro correo: ${otra}`].join("\n"),
-      html: renderCorreoHtml({
-        preheader: "Alguien ha intentado registrar una empresa con tu correo.",
-        titulo: "Ya tienes una cuenta",
-        intro: `${lineas[0]} ${lineas[1]}`,
-        cta: { texto: "Registrar con otro correo", href: otra },
-        notas: [lineas[2]!],
-      }),
-    };
+      subject: t("existente_asunto"),
+      text: [...lineas, "", t("existente_otroCorreoTexto", { enlace: otra })].join("\n"),
+      html: renderCorreoHtml(
+        {
+          preheader: t("existente_intentoEmpresa"),
+          titulo: t("existente_titulo"),
+          intro: `${lineas[0]} ${lineas[1]}`,
+          cta: { texto: t("existente_otroCorreoCta"), href: otra },
+          notas: [lineas[2]!],
+        },
+        idioma,
+      ),
+    });
   }
 
-  const recuperar = new URL("/recuperar", appUrl).toString();
+  const recuperar = enlaceCorreo(appUrl, idioma, "/recuperar");
   const lineas = [
-    `Alguien ha intentado crear una cuenta en ${MARCA} con tu correo.`,
-    "Ya tienes una cuenta con esta dirección: entra con ella. Si no recuerdas la contraseña, puedes recuperarla.",
-    "Si no has sido tú, puedes ignorar este mensaje.",
+    t("existente_intentoCuenta"),
+    t("existente_entraConElla"),
+    t("existente_noHasSido"),
   ];
-  return {
+  return correoEn(idioma, {
     to: email,
-    subject: `Ya tienes una cuenta en ${MARCA}`,
-    text: [...lineas, "", `Recuperar la contraseña: ${recuperar}`].join("\n"),
-    html: renderCorreoHtml({
-      preheader: "Alguien ha intentado crear una cuenta con tu correo.",
-      titulo: "Ya tienes una cuenta",
-      intro: `${lineas[0]} ${lineas[1]}`,
-      cta: { texto: "Recuperar la contraseña", href: recuperar },
-      notas: [lineas[2]!],
-    }),
-  };
+    subject: t("existente_asunto"),
+    text: [...lineas, "", t("existente_recuperarTexto", { enlace: recuperar })].join("\n"),
+    html: renderCorreoHtml(
+      {
+        preheader: t("existente_intentoCuentaCorto"),
+        titulo: t("existente_titulo"),
+        intro: `${lineas[0]} ${lineas[1]}`,
+        cta: { texto: t("existente_recuperarCta"), href: recuperar },
+        notas: [lineas[2]!],
+      },
+      idioma,
+    ),
+  });
 }
 
 /**
@@ -139,13 +150,21 @@ export async function avisarCuentaExistente(
 ): Promise<void> {
   const cuenta = await db.user.findUnique({
     where: { email: entrada.email },
-    select: { id: true, esCuentaEmpresa: true },
+    // El idioma de la cuenta que YA EXISTE (P7), no el de quien intenta registrarse: el correo es para
+    // su dueño. En la MISMA consulta.
+    select: { id: true, esCuentaEmpresa: true, idioma: true },
   });
   if (!cuenta) return;
 
   await enqueueEmail(
     db,
-    correoCuentaExistente(entrada.motivo, entrada.email, entrada.appUrl, cuenta.esCuentaEmpresa),
+    correoCuentaExistente(
+      idiomaDelDestinatario(cuenta.idioma),
+      entrada.motivo,
+      entrada.email,
+      entrada.appUrl,
+      cuenta.esCuentaEmpresa,
+    ),
     {
       idempotencyKey: claveCuentaExistente(entrada.motivo, cuenta.id, entrada.ahora),
       runAt: entrada.ahora,

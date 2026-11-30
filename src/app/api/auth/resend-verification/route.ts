@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { apiError, apiOk, clientIpKey, rateLimitKey } from "@/server/http/api";
-import { textosApi } from "@/server/http/textos-api";
+import { idiomaDeFormatoDeLaApi, textosApi } from "@/server/http/textos-api";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,7 @@ export async function POST(req: Request) {
   const { prisma } = await import("@/server/db/client");
   const { rateLimit } = await import("@/server/security/rate-limit");
   const { requestEmailVerification } = await import("@/server/services/email-verification");
+  const { idiomaParaGuardar } = await import("@/lib/idioma-preferencia");
   const { sanearError } = await import("@/server/observability/sanitize-error");
 
   const schema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email().max(254)) });
@@ -46,13 +47,21 @@ export async function POST(req: Request) {
   // desbloqueo del login (no dos apaños distintos). Node standalone: el event loop sigue tras
   // responder, asi que el best-effort se completa. Los rate-limit (arriba) SI se esperan: acotan
   // el envio y deben aplicarse antes de responder.
+  // EL IDIOMA DEL CORREO (P7), como en el registro: el GUARDADO de la cuenta; si no tiene, el de la
+  // página desde la que se pide (la cookie `df-idioma`, validada; sin ella, castellano). Se lee ANTES
+  // y para todos, para que no dependa de si la cuenta existe.
+  const idiomaDeLaPagina = await idiomaDeFormatoDeLaApi(req);
   void (async () => {
     const user = await prisma.user.findUnique({
       where: { email },
-      select: { emailVerified: true },
+      select: { emailVerified: true, idioma: true },
     });
     if (user && user.emailVerified === null) {
-      await requestEmailVerification(prisma, { email, appUrl: env.APP_URL });
+      await requestEmailVerification(prisma, {
+        email,
+        appUrl: env.APP_URL,
+        idioma: idiomaParaGuardar(user.idioma) ?? idiomaDeLaPagina,
+      });
     }
   })().catch((e: unknown) => {
     // NO tragar: si el encolado falla, no se crea el Job -> no hay FAILED -> no salta el aviso al

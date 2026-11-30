@@ -26,8 +26,6 @@
  */
 import "server-only";
 
-import type { EmailMessage } from "@/server/email/adapter";
-
 import { z } from "zod";
 
 import {
@@ -35,7 +33,6 @@ import {
   DEFAULT_CURRENCY,
   type EstadoRetoSolicitud,
   type EstadoVisibleSolicitud,
-  MSG_MOTIVO_RECHAZO_RETO,
   type MotivoRechazoReto,
   RETO_SOLICITUDES_PAGINA,
   RETO_SOLICITUDES_PENDIENTES_MAX,
@@ -51,7 +48,14 @@ import { estaCaducada, estadoVisibleSolicitud } from "@/lib/reto-solicitud";
 import { slugDesdeTitulo } from "@/lib/reto-slug";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Db } from "@/server/db/types";
-import { renderCorreoHtml } from "@/server/email/plantilla";
+import type { Idioma } from "@/lib/formato";
+import {
+  correoAlEquipo,
+  correoEn,
+  idiomaDelDestinatario,
+  type CorreoListo,
+} from "@/server/email/correo";
+import { enlaceCorreo, renderCorreoHtml, textosCorreo } from "@/server/email/plantilla";
 import { enqueueEmail } from "@/server/email/send";
 
 import { crearRetoConPublicCode } from "./reto-codigo";
@@ -167,7 +171,7 @@ export async function crearSolicitudReto(
     if (entrada.aviso.adminEmail) {
       await enqueueEmail(
         tx,
-        {
+        correoAlEquipo({
           to: entrada.aviso.adminEmail,
           subject: TITULO_AVISO_RETO_PROPUESTO,
           text: msgAvisoRetoPropuesto({
@@ -175,7 +179,7 @@ export async function crearSolicitudReto(
             titulo: datos.title,
             urlPanel: entrada.aviso.urlPanel,
           }),
-        },
+        }),
         { idempotencyKey: claveAvisoRetoPropuesto(s.id), runAt: ahora },
       );
     } else {
@@ -656,7 +660,8 @@ async function avisarDecisionReto(
 ): Promise<void> {
   const e = await tx.empresa.findUnique({
     where: { id: entrada.empresaId },
-    select: { user: { select: { email: true } } },
+    // El idioma GUARDADO de la dueña (P7), en la MISMA consulta que ya traía su correo.
+    select: { user: { select: { email: true, idioma: true } } },
   });
   // Una cuenta sin correo (anonimizada) no tiene a quién avisar. No es un error de la decisión.
   if (!e?.user.email) return;
@@ -664,6 +669,7 @@ async function avisarDecisionReto(
   await enqueueEmail(
     tx,
     correoDecisionReto({
+      idioma: idiomaDelDestinatario(e.user.idioma),
       email: e.user.email,
       titulo: entrada.titulo,
       decision: entrada.decision,
@@ -676,39 +682,44 @@ async function avisarDecisionReto(
 
 /** EL CORREO DE LA DECISIÓN sobre una propuesta de reto, PURO (P7): las mismas frases de antes. */
 export function correoDecisionReto(entrada: {
+  idioma: Idioma;
   email: string;
   titulo: string;
   decision: "APROBADA" | "RECHAZADA";
   motivo?: MotivoRechazoReto;
   appUrl: string;
-}): EmailMessage {
-  const portal = new URL("/empresa/retos", entrada.appUrl).toString();
+}): CorreoListo {
+  const { idioma } = entrada;
+  const t = textosCorreo(idioma, "correos");
+  const tr = textosCorreo(idioma, "retosEmpresa");
+  const portal = enlaceCorreo(entrada.appUrl, idioma, "/empresa/retos");
   const aprobada = entrada.decision === "APROBADA";
-  const titulo = aprobada ? "Hemos aprobado tu reto" : "No hemos podido aprobar tu reto";
+  const titulo = aprobada ? t("reto_tituloAprobado") : t("reto_tituloRechazado");
   // SIN IMPORTES NI DESGLOSE: a la empresa se le dice que está aprobado, que le escribimos para
   // organizar el pago y que se publica al recibirlo (la regla de `publicarReto`). Cómo se reparte el
   // dinero dentro de RevolFlash no es cosa suya (`empresa-sin-comisiones` censa este correo).
   const cuerpo = aprobada
-    ? `Hemos aprobado «${entrada.titulo}». Te escribiremos para organizar el pago, y lo publicaremos en cuanto lo recibamos.`
-    : `Hemos revisado «${entrada.titulo}» y no lo hemos podido aprobar. ${
-        entrada.motivo ? MSG_MOTIVO_RECHAZO_RETO[entrada.motivo] : ""
+    ? t("reto_aprobado", { titulo: entrada.titulo })
+    : `${t("reto_rechazado", { titulo: entrada.titulo })} ${
+        entrada.motivo ? tr(`motivo_${entrada.motivo}`) : ""
       }`.trim();
-  const nota = aprobada
-    ? "Quien gane cobra el premio entero. En tu portal verás cuándo está publicado."
-    : "Puedes proponer otro desde tu portal. Si crees que es un error, contesta a este correo.";
+  const nota = aprobada ? t("reto_notaAprobado") : t("reto_notaRechazado");
 
-  return {
+  return correoEn(idioma, {
     to: entrada.email,
     subject: titulo,
-    text: [cuerpo, "", `Tus retos: ${portal}`, "", nota].join("\n"),
-    html: renderCorreoHtml({
-      preheader: cuerpo,
-      titulo,
-      intro: cuerpo,
-      cta: { texto: "Ver mis retos", href: portal },
-      notas: [nota],
-    }),
-  };
+    text: [cuerpo, "", t("reto_portalTexto", { enlace: portal }), "", nota].join("\n"),
+    html: renderCorreoHtml(
+      {
+        preheader: cuerpo,
+        titulo,
+        intro: cuerpo,
+        cta: { texto: t("reto_cta"), href: portal },
+        notas: [nota],
+      },
+      idioma,
+    ),
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -884,13 +895,22 @@ export async function caducarPropuestasVencidas(
       if (r.count === 0) return false; // la decidió alguien entre medias, o ya estaba
       const s = await tx.retoSolicitud.findUniqueOrThrow({
         where: { id: c.id },
-        select: { title: true, empresa: { select: { user: { select: { email: true } } } } },
+        // El idioma GUARDADO de la dueña (P7), en la MISMA consulta que ya traía su correo.
+        select: {
+          title: true,
+          empresa: { select: { user: { select: { email: true, idioma: true } } } },
+        },
       });
       const email = s.empresa.user.email;
       if (email) {
         await enqueueEmail(
           tx,
-          correoPropuestaCaducada({ email, titulo: s.title, appUrl: entrada.appUrl }),
+          correoPropuestaCaducada({
+            idioma: idiomaDelDestinatario(s.empresa.user.idioma),
+            email,
+            titulo: s.title,
+            appUrl: entrada.appUrl,
+          }),
           { idempotencyKey: claveAvisoCaducada(c.id), runAt: entrada.ahora },
         );
       }
@@ -920,24 +940,30 @@ export async function barrerPropuestas(
 
 /** EL CORREO DE UNA PROPUESTA CADUCADA, PURO (P7): las mismas frases de antes. */
 export function correoPropuestaCaducada(entrada: {
+  idioma: Idioma;
   email: string;
   titulo: string;
   appUrl: string;
-}): EmailMessage {
-  const nuevo = new URL("/empresa/retos/nuevo", entrada.appUrl).toString();
-  const titulo = "Tu propuesta de reto ha caducado";
+}): CorreoListo {
+  const { idioma } = entrada;
+  const t = textosCorreo(idioma, "correos");
+  const nuevo = enlaceCorreo(entrada.appUrl, idioma, "/empresa/retos/nuevo");
+  const titulo = t("caducada_titulo");
   // Sin dinero: a la empresa no se le cuenta cómo se reparte (`empresa-sin-comisiones`).
-  const cuerpo = `La fecha de «${entrada.titulo}» ya pasó sin que llegáramos a decidir tu propuesta. Puedes proponerlo de nuevo con otras fechas.`;
-  return {
+  const cuerpo = t("caducada_cuerpo", { titulo: entrada.titulo });
+  return correoEn(idioma, {
     to: entrada.email,
     subject: titulo,
-    text: [cuerpo, "", `Proponer un reto: ${nuevo}`].join("\n"),
-    html: renderCorreoHtml({
-      preheader: cuerpo,
-      titulo,
-      intro: cuerpo,
-      cta: { texto: "Proponer un reto", href: nuevo },
-      notas: [],
-    }),
-  };
+    text: [cuerpo, "", t("caducada_texto", { enlace: nuevo })].join("\n"),
+    html: renderCorreoHtml(
+      {
+        preheader: cuerpo,
+        titulo,
+        intro: cuerpo,
+        cta: { texto: t("caducada_cta"), href: nuevo },
+        notas: [],
+      },
+      idioma,
+    ),
+  });
 }

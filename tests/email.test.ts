@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { PrismaClient } from "../src/generated/prisma/client";
-import type { EmailMessage } from "../src/server/email/adapter";
+import { correoEn, type CorreoListo } from "../src/server/email/correo";
 import { enqueueEmail } from "../src/server/email/send";
 
 import { createTestPrisma, resetDb } from "./helpers/db";
@@ -18,11 +18,12 @@ beforeEach(async () => {
   await resetDb(prisma);
 });
 
-const msg = (to: string): EmailMessage => ({
-  to,
-  subject: "Hola",
-  text: "cuerpo con enlace/token",
-});
+const msg = (to: string): CorreoListo =>
+  correoEn("es", {
+    to,
+    subject: "Hola",
+    text: "cuerpo con enlace/token",
+  });
 
 describe("encolado de email", () => {
   it("enqueueEmail crea un job SEND_EMAIL PENDING; no envia todavia", async () => {

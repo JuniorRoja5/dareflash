@@ -93,7 +93,13 @@ async function unaEmpresaPendiente(email = "panaderia@test.test") {
       personaContacto: "Lucía",
       webUrl: "https://laespiga.test",
     },
-    { adminEmail: null, urlPanel: `${APP}/panel/empresas`, appUrl: APP },
+    {
+      adminEmail: null,
+      urlPanel: `${APP}/panel/empresas`,
+      appUrl: APP,
+      idiomaElegido: null,
+      idiomaDeLaPagina: "es",
+    },
   );
 }
 
