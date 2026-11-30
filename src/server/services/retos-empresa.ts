@@ -26,6 +26,8 @@
  */
 import "server-only";
 
+import type { EmailMessage } from "@/server/email/adapter";
+
 import { z } from "zod";
 
 import {
@@ -659,6 +661,27 @@ async function avisarDecisionReto(
   // Una cuenta sin correo (anonimizada) no tiene a quién avisar. No es un error de la decisión.
   if (!e?.user.email) return;
 
+  await enqueueEmail(
+    tx,
+    correoDecisionReto({
+      email: e.user.email,
+      titulo: entrada.titulo,
+      decision: entrada.decision,
+      motivo: entrada.motivo,
+      appUrl: entrada.appUrl,
+    }),
+    { idempotencyKey: `reto-decision:${entrada.claveCambio}`, runAt: entrada.ahora },
+  );
+}
+
+/** EL CORREO DE LA DECISIÓN sobre una propuesta de reto, PURO (P7): las mismas frases de antes. */
+export function correoDecisionReto(entrada: {
+  email: string;
+  titulo: string;
+  decision: "APROBADA" | "RECHAZADA";
+  motivo?: MotivoRechazoReto;
+  appUrl: string;
+}): EmailMessage {
   const portal = new URL("/empresa/retos", entrada.appUrl).toString();
   const aprobada = entrada.decision === "APROBADA";
   const titulo = aprobada ? "Hemos aprobado tu reto" : "No hemos podido aprobar tu reto";
@@ -674,22 +697,18 @@ async function avisarDecisionReto(
     ? "Quien gane cobra el premio entero. En tu portal verás cuándo está publicado."
     : "Puedes proponer otro desde tu portal. Si crees que es un error, contesta a este correo.";
 
-  await enqueueEmail(
-    tx,
-    {
-      to: e.user.email,
-      subject: titulo,
-      text: [cuerpo, "", `Tus retos: ${portal}`, "", nota].join("\n"),
-      html: renderCorreoHtml({
-        preheader: cuerpo,
-        titulo,
-        intro: cuerpo,
-        cta: { texto: "Ver mis retos", href: portal },
-        notas: [nota],
-      }),
-    },
-    { idempotencyKey: `reto-decision:${entrada.claveCambio}`, runAt: entrada.ahora },
-  );
+  return {
+    to: entrada.email,
+    subject: titulo,
+    text: [cuerpo, "", `Tus retos: ${portal}`, "", nota].join("\n"),
+    html: renderCorreoHtml({
+      preheader: cuerpo,
+      titulo,
+      intro: cuerpo,
+      cta: { texto: "Ver mis retos", href: portal },
+      notas: [nota],
+    }),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -869,24 +888,9 @@ export async function caducarPropuestasVencidas(
       });
       const email = s.empresa.user.email;
       if (email) {
-        const nuevo = new URL("/empresa/retos/nuevo", entrada.appUrl).toString();
-        const titulo = "Tu propuesta de reto ha caducado";
-        // Sin dinero: a la empresa no se le cuenta cómo se reparte (`empresa-sin-comisiones`).
-        const cuerpo = `La fecha de «${s.title}» ya pasó sin que llegáramos a decidir tu propuesta. Puedes proponerlo de nuevo con otras fechas.`;
         await enqueueEmail(
           tx,
-          {
-            to: email,
-            subject: titulo,
-            text: [cuerpo, "", `Proponer un reto: ${nuevo}`].join("\n"),
-            html: renderCorreoHtml({
-              preheader: cuerpo,
-              titulo,
-              intro: cuerpo,
-              cta: { texto: "Proponer un reto", href: nuevo },
-              notas: [],
-            }),
-          },
+          correoPropuestaCaducada({ email, titulo: s.title, appUrl: entrada.appUrl }),
           { idempotencyKey: claveAvisoCaducada(c.id), runAt: entrada.ahora },
         );
       }
@@ -912,4 +916,28 @@ export async function barrerPropuestas(
   const { caducadas } = await caducarPropuestasVencidas(db, entrada);
   const { borrados, sinVolumen } = await limpiarLogosDescartados(db, entrada);
   return { caducadas, borrados, sinVolumen };
+}
+
+/** EL CORREO DE UNA PROPUESTA CADUCADA, PURO (P7): las mismas frases de antes. */
+export function correoPropuestaCaducada(entrada: {
+  email: string;
+  titulo: string;
+  appUrl: string;
+}): EmailMessage {
+  const nuevo = new URL("/empresa/retos/nuevo", entrada.appUrl).toString();
+  const titulo = "Tu propuesta de reto ha caducado";
+  // Sin dinero: a la empresa no se le cuenta cómo se reparte (`empresa-sin-comisiones`).
+  const cuerpo = `La fecha de «${entrada.titulo}» ya pasó sin que llegáramos a decidir tu propuesta. Puedes proponerlo de nuevo con otras fechas.`;
+  return {
+    to: entrada.email,
+    subject: titulo,
+    text: [cuerpo, "", `Proponer un reto: ${nuevo}`].join("\n"),
+    html: renderCorreoHtml({
+      preheader: cuerpo,
+      titulo,
+      intro: cuerpo,
+      cta: { texto: "Proponer un reto", href: nuevo },
+      notas: [],
+    }),
+  };
 }

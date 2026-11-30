@@ -299,8 +299,8 @@ const SERVICIOS_CON_TEXTO = [
  * PANEL (no se traduce; donde el usuario ve lo mismo, `frases-compartidas` exige igualdad).
  */
 const CORREOS_P7: Record<string, readonly string[] | undefined> = {
-  "src/server/services/empresas.ts": ["avisarDecision"],
-  "src/server/services/retos-empresa.ts": ["avisarDecisionReto", "caducarPropuestasVencidas"],
+  "src/server/services/empresas.ts": ["correoDecisionEmpresa"],
+  "src/server/services/retos-empresa.ts": ["correoDecisionReto", "correoPropuestaCaducada"],
   // El ajuste de créditos que hace el equipo desde el panel.
   "src/server/services/creditos.ts": ["aplicarCreditosEnTx", "ajustarCreditosEmpresa"],
   // El vocabulario del panel (la P5b2 lo ata al diccionario con un test de igualdad).

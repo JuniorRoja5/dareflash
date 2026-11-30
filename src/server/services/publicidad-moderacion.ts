@@ -21,6 +21,9 @@
  */
 import "server-only";
 
+import type { EmailMessage } from "@/server/email/adapter";
+import { renderCorreoHtml } from "@/server/email/plantilla";
+
 import {
   type AlcancePublicidad,
   ETIQUETA_MOTIVO_RETIRADA_PUBLICIDAD,
@@ -407,12 +410,7 @@ export async function retirarPublicidad(
       });
       await avisarEmpresaEnTx(tx, entrada.publicidadId, entrada.appUrl, ahora, {
         clave: `publicidad-retirada:${entrada.publicidadId}`,
-        titulo: "Hemos retirado tu campaña",
-        cuerpo: (nombre) =>
-          `Hemos retirado «${nombre}» y ya no se muestra. ${MSG_MOTIVO_RETIRADA_PUBLICIDAD[entrada.motivo]}${
-            devuelto ? " Te hemos devuelto los créditos de publicidad de hoy." : ""
-          }`,
-        nota: "Si crees que es un error, contesta a este correo y lo volvemos a mirar.",
+        ...correoDeRetirada(entrada.motivo, devuelto),
       });
       return { estado: "hecho" };
     }),
@@ -493,6 +491,21 @@ export async function absolverPublicidad(
   return r;
 }
 
+/** EL CORREO DE LA RETIRADA (P7: fuera de la transacción, las mismas frases de antes). */
+export function correoDeRetirada(
+  motivo: MotivoRetiradaPublicidad,
+  devuelto: boolean,
+): { titulo: string; cuerpo: (nombre: string) => string; nota: string } {
+  return {
+    titulo: "Hemos retirado tu campaña",
+    cuerpo: (nombre) =>
+      `Hemos retirado «${nombre}» y ya no se muestra. ${MSG_MOTIVO_RETIRADA_PUBLICIDAD[motivo]}${
+        devuelto ? " Te hemos devuelto los créditos de publicidad de hoy." : ""
+      }`,
+    nota: "Si crees que es un error, contesta a este correo y lo volvemos a mirar.",
+  };
+}
+
 /** Un día de campaña es una CLAVE de día UTC: etiqueta de calendario, sin zona (Fase 11). */
 const diaEnCorreo = (d: Date) => formatearDiaClave(d, IDIOMA_SIN_PETICION, "diaMesLargo");
 const enDias = (n: number) => (n === 1 ? "el día que le queda" : `los ${n} días que le quedan`);
@@ -501,7 +514,7 @@ const enDias = (n: number) => (n === 1 ? "el día que le queda" : `los ${n} día
  * EL CORREO DE LA ABSOLUCIÓN dice cuál de los casos ha pasado: que vuelve a mostrarse, o por qué sigue
  * pausada y qué puede hacer. Lo que se revisó está en orden en todos; lo que cambia es el final.
  */
-function correoDeAbsolucion(
+export function correoDeAbsolucion(
   r: ReanudacionTrasAbsolver,
   hoy: Date,
 ): {
@@ -567,25 +580,35 @@ export async function avisarEmpresaEnTx(
   const email = d?.empresa.user.email;
   if (!email) return;
   const { enqueueEmail } = await import("@/server/email/send");
-  const { renderCorreoHtml } = await import("@/server/email/plantilla");
-  const enlace = new URL(`/empresa/publicidad/${publicidadId}`, appUrl).toString();
-  const cuerpo = m.cuerpo(d.nombre);
   await enqueueEmail(
     tx,
+    correoPublicidadEmpresa({ email, nombre: d.nombre, publicidadId, appUrl }, m),
     {
-      to: email,
-      subject: m.titulo,
-      text: [cuerpo, "", `Tu campaña: ${enlace}`, "", m.nota].join("\n"),
-      html: renderCorreoHtml({
-        preheader: cuerpo,
-        titulo: m.titulo,
-        intro: cuerpo,
-        cta: { texto: "Ver mi campaña", href: enlace },
-        notas: [m.nota],
-      }),
+      idempotencyKey: m.clave,
+      runAt: ahora,
     },
-    { idempotencyKey: m.clave, runAt: ahora },
   );
+}
+
+/** EL CORREO A LA EMPRESA sobre su campaña, PURO (P7): las mismas frases de antes. */
+export function correoPublicidadEmpresa(
+  destino: { email: string; nombre: string; publicidadId: string; appUrl: string },
+  m: { titulo: string; cuerpo: (nombre: string) => string; nota: string },
+): EmailMessage {
+  const enlace = new URL(`/empresa/publicidad/${destino.publicidadId}`, destino.appUrl).toString();
+  const cuerpo = m.cuerpo(destino.nombre);
+  return {
+    to: destino.email,
+    subject: m.titulo,
+    text: [cuerpo, "", `Tu campaña: ${enlace}`, "", m.nota].join("\n"),
+    html: renderCorreoHtml({
+      preheader: cuerpo,
+      titulo: m.titulo,
+      intro: cuerpo,
+      cta: { texto: "Ver mi campaña", href: enlace },
+      notas: [m.nota],
+    }),
+  };
 }
 
 /** Para el formulario del panel: los motivos, en el orden en que se ofrecen. */

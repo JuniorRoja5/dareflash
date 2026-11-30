@@ -219,8 +219,14 @@ function firmaDe(fuente: string, nombre: string): string {
  * aparecer sin que alguien escriba aquí de qué clase es, que es justo el paso que no se dio con el
  * auto-ocultado.
  */
-const CLASIFICADAS: Record<string, "clave" | "chokepoint" | "alta" | "ambito" | "panel"> = {
+const CLASIFICADAS: Record<
+  string,
+  "clave" | "chokepoint" | "alta" | "ambito" | "panel" | "correo"
+> = {
   claveAvisoEmpresa: "clave",
+  // El correo de la decisión (P7), PURO: compone el mensaje con lo que ya cargó quien avisa. Ni busca
+  // una empresa ni toca la BD.
+  correoDecisionEmpresa: "correo",
   // La ÚNICA que busca una empresa por su dueño. La llama solo el chokepoint.
   empresaDeUsuario: "chokepoint",
   // El alta crea la CUENTA y la empresa juntas: no recibe un `userId` porque todavía no existe.

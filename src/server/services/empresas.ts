@@ -24,6 +24,8 @@
 import type { MensajeApi } from "@/textos/mensaje-api";
 import "server-only";
 
+import type { EmailMessage } from "@/server/email/adapter";
+
 import {
   EMPRESAS_PAGINA,
   fraseCreditoPublica,
@@ -716,6 +718,36 @@ async function avisarDecision(
   // Una cuenta sin correo (anonimizada) no tiene a quién avisar. No es un error de la decisión.
   if (!e?.user.email) return;
 
+  await enqueueEmail(
+    tx,
+    correoDecisionEmpresa({
+      email: e.user.email,
+      nombre: e.nombre,
+      tipoNegocio: e.tipoNegocio,
+      empresaId: entrada.empresaId,
+      decision: entrada.decision,
+      motivo: entrada.motivo,
+      regaloCreditos: entrada.regaloCreditos,
+      appUrl: entrada.appUrl,
+    }),
+    { idempotencyKey: `empresa-decision:${entrada.claveCambio}`, runAt: entrada.ahora },
+  );
+}
+
+/**
+ * EL CORREO DE LA DECISIÓN sobre una empresa, PURO (P7): lo que antes se componía dentro de
+ * `avisarDecision`, con las mismas frases. Recibe lo que ya cargó quien avisa.
+ */
+export function correoDecisionEmpresa(entrada: {
+  email: string;
+  nombre: string;
+  tipoNegocio: string;
+  empresaId: string;
+  decision: "VERIFICADA" | "RECHAZADA";
+  motivo?: MotivoRechazoEmpresa;
+  regaloCreditos?: number;
+  appUrl: string;
+}): EmailMessage {
   const portal = new URL("/empresa", entrada.appUrl).toString();
   const verificada = entrada.decision === "VERIFICADA";
   const titulo = verificada ? "Tu empresa está verificada" : "No hemos podido verificar tu empresa";
@@ -725,7 +757,9 @@ async function avisarDecision(
   // Y el tipo se VALIDA, no se convierte con `as`: esto corre DENTRO de la transacción de la
   // verificación, y un valor fuera del catálogo hacía lanzar a la frase y deshacía la verificación
   // entera. Con un tipo raro van las frases públicas, que son verdad para cualquier negocio.
-  const leido = entrada.regaloCreditos ? tipoNegocioLeido(e.tipoNegocio, entrada.empresaId) : null;
+  const leido = entrada.regaloCreditos
+    ? tipoNegocioLeido(entrada.tipoNegocio, entrada.empresaId)
+    : null;
   // Un tipo válido SIN alcances en el catálogo no lanza, pero la frase saldría «hasta NaN días
   // anunciándote undefined»: se trata igual que uno desconocido.
   const tipo = leido && alcancesPermitidos(leido).length > 0 ? leido : null;
@@ -735,30 +769,26 @@ async function avisarDecision(
       : ` Como Socio Fundador, te llevas ${fraseRegaloPublico()}. ${fraseCreditoPublica()}`
     : "";
   const cuerpo = verificada
-    ? `Hemos revisado ${e.nombre} y está verificada. Ya puedes usar tu portal.${regalo}`
-    : `Hemos revisado ${e.nombre} y no hemos podido verificarla. ${
+    ? `Hemos revisado ${entrada.nombre} y está verificada. Ya puedes usar tu portal.${regalo}`
+    : `Hemos revisado ${entrada.nombre} y no hemos podido verificarla. ${
         entrada.motivo ? MSG_MOTIVO_RECHAZO_EMPRESA[entrada.motivo] : ""
       }`.trim();
   const nota = verificada
     ? "Lo que se puede hacer desde el portal irá creciendo."
     : "Si crees que es un error, contesta a este correo y lo miramos otra vez.";
 
-  await enqueueEmail(
-    tx,
-    {
-      to: e.user.email,
-      subject: titulo,
-      text: [cuerpo, "", `Tu portal: ${portal}`, "", nota].join("\n"),
-      html: renderCorreoHtml({
-        preheader: cuerpo,
-        titulo,
-        intro: cuerpo,
-        cta: { texto: "Ir a mi portal", href: portal },
-        notas: [nota],
-      }),
-    },
-    { idempotencyKey: `empresa-decision:${entrada.claveCambio}`, runAt: entrada.ahora },
-  );
+  return {
+    to: entrada.email,
+    subject: titulo,
+    text: [cuerpo, "", `Tu portal: ${portal}`, "", nota].join("\n"),
+    html: renderCorreoHtml({
+      preheader: cuerpo,
+      titulo,
+      intro: cuerpo,
+      cta: { texto: "Ir a mi portal", href: portal },
+      notas: [nota],
+    }),
+  };
 }
 
 async function estadoActual(

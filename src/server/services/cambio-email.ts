@@ -34,7 +34,11 @@ export type SolicitudCambio =
   | { ok: false; motivo: "OCUPADA" };
 
 /** Correo a la dirección NUEVA: el enlace que confirma que es suya. */
-function correoConfirmacion(appUrl: string, nuevoEmail: string, rawToken: string): EmailMessage {
+export function correoConfirmacion(
+  appUrl: string,
+  nuevoEmail: string,
+  rawToken: string,
+): EmailMessage {
   const url = new URL("/cambiar-email", appUrl);
   url.searchParams.set("token", rawToken);
   const link = url.toString();
@@ -68,7 +72,7 @@ function correoConfirmacion(appUrl: string, nuevoEmail: string, rawToken: string
  * que hace falta es que el dueño real pueda reaccionar —cambiar la contraseña— mientras todavía
  * controla la cuenta, y este es el único aviso que va a recibir.
  */
-function correoAviso(appUrl: string, emailViejo: string, nuevoEmail: string): EmailMessage {
+export function correoAviso(appUrl: string, emailViejo: string, nuevoEmail: string): EmailMessage {
   const cambiarPass = new URL("/perfil/editar", appUrl).toString();
   const texto = `Se ha pedido cambiar el correo de tu cuenta de ${MARCA} a ${nuevoEmail}.`;
   return {

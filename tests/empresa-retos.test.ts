@@ -554,7 +554,10 @@ describe("censo del servicio: lo que opera sobre UNA empresa recibe su `empresaI
   };
 
   /** ambito = de UNA empresa; panel = la cola entera (decide por id de propuesta, solo ADMIN). */
-  const CLASIFICADAS: Record<string, "esquema" | "clave" | "ambito" | "panel"> = {
+  const CLASIFICADAS: Record<string, "esquema" | "clave" | "ambito" | "panel" | "correo"> = {
+    // Los correos a la empresa (P7), PUROS: componen el mensaje con lo que ya cargó quien avisa.
+    correoDecisionReto: "correo",
+    correoPropuestaCaducada: "correo",
     solicitudRetoSchema: "esquema",
     claveAvisoRetoPropuesto: "clave",
     crearSolicitudReto: "ambito",
