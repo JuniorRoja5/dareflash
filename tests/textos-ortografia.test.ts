@@ -28,12 +28,6 @@ function textos(v: unknown, ruta: string): [string, string][] {
   return [];
 }
 const TODOS = textos(es, "");
-/**
- * LOS CORREOS (P7) SE QUEDAN COMO ESTABAN, sin tildes incluidas: se pasaron al diccionario letra a letra
- * (`correos-congelados` lo exige) y corregirlos es otra decisión, con su propio congelado. Fuera SOLO
- * del censo de tildes; la jerga y la edad los siguen mirando.
- */
-const SIN_LOS_CORREOS = TODOS.filter(([k]) => !k.startsWith("correos."));
 /** El texto sin sus huecos: `{categoria}` es un parámetro, no una palabra. */
 const sinHuecos = (t: string) => t.replace(/\{[^}]*\}/g, " ");
 
@@ -53,7 +47,31 @@ const SIN_TILDE = [
   "participacion",
   "peticion",
   "asi",
+  // Las de los correos (P7, aprobadas por Junior el 30 nov).
+  "boton",
+  "botones",
+  "confirmacion",
+  "precaucion",
+  "podria",
+  "confirmala",
 ];
+/**
+ * LAS QUE SOLO SON FALTA EN SU CONTEXTO (P7): «tu», «mas», «freno» y «cambiara» existen sin tilde, así
+ * que van con lo que las rodeaba cuando salieron mal en los correos. Lista cerrada, como la de arriba.
+ */
+// «has sido tu,» y no «sido tu»: «Ha sido tu reto» es correcto. La coma es lo que lo hace pronombre.
+const EN_SU_CONTEXTO = [
+  "has sido tu,",
+  "has pedido tu,",
+  "nada mas",
+  "se freno",
+  "no cambiara",
+  "en video",
+];
+const FALTA_EN_CONTEXTO = new RegExp(
+  `(?<![\\p{L}])(${EN_SU_CONTEXTO.join("|")})(?![\\p{L}])`,
+  "iu",
+);
 const PALABRA_SIN_TILDE = new RegExp(`(?<![\\p{L}])(${SIN_TILDE.join("|")})(?![\\p{L}])`, "iu");
 
 describe("las faltas corregidas no vuelven", () => {
@@ -61,12 +79,17 @@ describe("las faltas corregidas no vuelven", () => {
     expect(PALABRA_SIN_TILDE.test("La contrasena no es correcta.")).toBe(true);
     expect(PALABRA_SIN_TILDE.test("La contraseña no es correcta.")).toBe(false);
     expect(PALABRA_SIN_TILDE.test("Así que")).toBe(false);
+    expect(FALTA_EN_CONTEXTO.test("Si no has sido tu, ignora este correo.")).toBe(true);
+    expect(FALTA_EN_CONTEXTO.test("Si no has sido tú, ignora este correo.")).toBe(false);
+    expect(FALTA_EN_CONTEXTO.test("Ha sido tu reto.")).toBe(false);
   });
 
   it("ningún texto del diccionario lleva una de esas palabras sin tilde", () => {
-    const fuera = SIN_LOS_CORREOS.filter(([, t]) => PALABRA_SIN_TILDE.test(sinHuecos(t))).map(
-      ([k, t]) => `${k}: ${t}`,
-    );
+    // TAMBIÉN los correos (P7): sus faltas se corrigieron el 30 nov y el censo ya no los excluye.
+    const fuera = TODOS.filter(([, t]) => {
+      const limpio = sinHuecos(t);
+      return PALABRA_SIN_TILDE.test(limpio) || FALTA_EN_CONTEXTO.test(limpio);
+    }).map(([k, t]) => `${k}: ${t}`);
     expect(fuera, "una falta que ya se corrigió ha vuelto").toEqual([]);
   });
 });

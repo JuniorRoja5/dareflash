@@ -2027,7 +2027,7 @@ export const de = conMarcasConocidas({
     verificacion_asunto: "Bestätige dein {marca}-Konto",
     verificacion_bienvenida: "Willkommen bei {marca}.",
     verificacion_instruccion:
-      "Um dein Konto zu aktivieren, öffne diesen Link und tippe auf den Bestätigungsbutton:",
+      "Um dein Konto zu aktivieren, öffne diesen Link und bestätige dort über den Button:",
     verificacion_noRegistrado: "Falls du dich nicht registriert hast, ignoriere diese E-Mail.",
     verificacion_caduca: "Der Link läuft in 24 Stunden ab.",
     verificacion_preheader: "Bestätige deine E-Mail, um dein {marca}-Konto zu aktivieren.",
@@ -2044,7 +2044,7 @@ export const de = conMarcasConocidas({
       "Falls du das nicht warst, ignoriere diese E-Mail: Dein Passwort bleibt gleich und dein Konto geschützt.",
     restablecer_preheaderCaduca: "Der Link läuft in 30 Minuten ab.",
     restablecer_titulo: "Setze dein Passwort zurück",
-    restablecer_pulsa: "Tippe auf den Button, um ein neues zu wählen.",
+    restablecer_pulsa: "Wähle über den Button unten ein neues.",
     restablecer_cta: "Neues Passwort wählen",
     restablecer_noLoHasPedido:
       "Falls du das nicht angefordert hast, ignoriere diese E-Mail: Dein Passwort bleibt gleich.",
@@ -2052,7 +2052,7 @@ export const de = conMarcasConocidas({
     desbloqueo_intentos:
       "Es gab zu viele Anmeldeversuche bei deinem Konto, deshalb haben wir es zur Sicherheit vorübergehend gesperrt.",
     desbloqueo_instruccion:
-      "Um es wieder zu aktivieren, öffne diesen Link und tippe auf den Button:",
+      "Um es wieder zu aktivieren, öffne diesen Link und nutze dort den Button:",
     desbloqueo_caduca: "Der Link läuft in 2 Stunden ab.",
     desbloqueo_noHasSido:
       "Falls du das nicht warst, versucht vielleicht jemand, in dein Konto zu kommen: Ändere zur Sicherheit dein Passwort. Ohne diesen Link bleibt dein Konto geschützt; du musst sonst nichts tun.",
@@ -2083,7 +2083,7 @@ export const de = conMarcasConocidas({
     existente_entrarCta: "Anmelden",
     cambio_asunto: "Bestätige deine neue E-Mail-Adresse bei {marca}",
     cambio_hasPedido: "Du möchtest diese Adresse für dein {marca}-Konto verwenden.",
-    cambio_instruccion: "Um sie zu bestätigen, öffne diesen Link und tippe auf den Button:",
+    cambio_instruccion: "Um sie zu bestätigen, öffne diesen Link und nutze dort den Button:",
     cambio_noHasSido:
       "Falls du das nicht warst, ignoriere diese E-Mail: An deinem Konto ändert sich nichts.",
     cambio_caduca: "Der Link läuft in 24 Stunden ab.",
@@ -2151,9 +2151,9 @@ export const de = conMarcasConocidas({
     },
     campana_sinDias: "Sie hatte schon alle ihre Tage, also bleibt ihr keiner mehr.",
     campana_zonaLlenaFecha:
-      "Während wir sie geprüft haben, ist ihre Region voll geworden, deshalb bleibt sie vorerst pausiert. Der erste Tag mit freiem Platz ist der {fecha}: Wenn du sie in deinem Portal fortsetzt, bieten wir dir dieses Datum an.",
+      "Während wir sie geprüft haben, ist ihr Gebiet voll geworden, deshalb bleibt sie vorerst pausiert. Der erste Tag mit freiem Platz ist der {fecha}: Wenn du sie in deinem Portal fortsetzt, bieten wir dir dieses Datum an.",
     campana_zonaLlena:
-      "Während wir sie geprüft haben, ist ihre Region voll geworden, und in den nächsten Wochen ist kein Platz frei, deshalb bleibt sie vorerst pausiert. Du kannst sie in deinem Portal fortsetzen, sobald wieder Platz frei wird.",
+      "Während wir sie geprüft haben, ist ihr Gebiet voll geworden, und in den nächsten Wochen ist kein Platz frei, deshalb bleibt sie vorerst pausiert. Du kannst sie in deinem Portal fortsetzen, sobald wieder Platz frei wird.",
     campana_sinSaldo:
       "Sie bleibt pausiert, weil deine Werbe-Credits nicht für die Tage reichen, die ihr noch bleiben. Sobald du wieder Credits hast, kannst du sie in deinem Portal fortsetzen.",
     campana_noOpera:
@@ -2165,7 +2165,7 @@ export const de = conMarcasConocidas({
     campana_tarifaDia: { one: "{n} Credit", other: "{n} Credits" },
     campana_teQuedan: { one: "du hast noch {n}", other: "du hast noch {n}" },
     campana_notaSinSaldo:
-      "Sobald du wieder Credits hast, kannst du sie in deinem Portal fortsetzen: Sie bekommt die Tage zurück, die ihr noch bleiben, wenn in ihrer Region Platz ist.",
+      "Sobald du wieder Credits hast, kannst du sie in deinem Portal fortsetzen: Sie bekommt die Tage zurück, die ihr noch bleiben, wenn in ihrem Gebiet Platz ist.",
     campana_texto: "Deine Kampagne: {enlace}",
     campana_cta: "Meine Kampagne ansehen",
   },

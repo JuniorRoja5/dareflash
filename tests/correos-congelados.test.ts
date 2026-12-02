@@ -176,7 +176,7 @@ const CASOS: Record<string, () => CorreoListo> = {
 };
 
 /**
- * LOS ÚNICOS CAMBIOS DECLARADOS respecto al ANTES (P7): en el texto plano del desbloqueo, dos frases iban
+ * CAMBIOS DECLARADOS respecto al ANTES (P7), 1 de 2: en el texto plano del desbloqueo, dos frases iban
  * partidas a mano en dos líneas. Una frase es UNA clave y al traducirla el corte no caería en el mismo
  * sitio, así que ahora va cada frase en su línea. Se compara contra el ANTES con ESOS dos cortes (y
  * solo esos, letra a letra) unidos por un espacio; cualquier otra diferencia sigue siendo rojo.
@@ -195,6 +195,46 @@ for (const [caso, cortes] of Object.entries(CORTES_A_MANO)) {
     if (!c.text.includes(corte)) throw new Error(`el corte «${corte}» no está en ${caso}`);
     c.text = c.text.replace(corte, corte.replace("\n", " "));
   }
+}
+
+/**
+ * CAMBIOS DECLARADOS, 2 de 2 — LAS FALTAS CORREGIDAS (aprobadas por Junior el 30 nov): cada par es UNA
+ * corrección de ortografía, en
+ * el contexto mínimo que la identifica (las que existen sin tilde —«tu», «mas», «freno», «cambiara»—
+ * van con lo que las rodeaba). Se aplican al ANTES en asunto, texto y HTML; todo lo demás tiene que
+ * seguir idéntico. Un par que no aparece en ningún correo sobra y es rojo: la lista no puede crecer
+ * con permisos que no describen nada.
+ */
+const CORRECCIONES_APROBADAS: readonly (readonly [string, string])[] = [
+  ["boton", "botón"],
+  ["confirmacion", "confirmación"],
+  ["direccion", "dirección"],
+  ["contrasena", "contraseña"],
+  ["sesion", "sesión"],
+  ["asi que", "así que"],
+  ["podria", "podría"],
+  ["precaucion", "precaución"],
+  ["nada mas", "nada más"],
+  ["se freno", "se frenó"],
+  ["no cambiara", "no cambiará"],
+  ["Confirmala", "Confírmala"],
+  ["pedido tu", "pedido tú"],
+  ["sido tu", "sido tú"],
+  ["en video corto", "en vídeo corto"],
+];
+const CAMPOS = ["subject", "text", "html"] as const;
+for (const [de, a] of CORRECCIONES_APROBADAS) {
+  let vista = false;
+  for (const c of Object.values(antes)) {
+    for (const campo of CAMPOS) {
+      const v = c[campo];
+      if (v?.includes(de)) {
+        vista = true;
+        c[campo] = v.replaceAll(de, a);
+      }
+    }
+  }
+  if (!vista) throw new Error(`la corrección «${de}» no está en ningún correo de antes`);
 }
 
 describe("los correos en castellano dicen lo mismo que antes, letra a letra", () => {

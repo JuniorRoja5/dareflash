@@ -2302,44 +2302,44 @@ export const es = conMarcasConocidas({
    */
   correos: {
     // El pie común de la plantilla.
-    pieEnlace: "Si el boton no funciona, copia y pega este enlace en tu navegador:",
-    pieLema: "Retos en video corto con premios reales.",
+    pieEnlace: "Si el botón no funciona, copia y pega este enlace en tu navegador:",
+    pieLema: "Retos en vídeo corto con premios reales.",
     // Verificación de la cuenta.
     verificacion_asunto: "Verifica tu cuenta de {marca}",
     verificacion_bienvenida: "Bienvenido a {marca}.",
     verificacion_instruccion:
-      "Para activar tu cuenta, abre este enlace y pulsa el boton de confirmacion:",
+      "Para activar tu cuenta, abre este enlace y pulsa el botón de confirmación:",
     verificacion_noRegistrado: "Si no te has registrado, ignora este correo.",
     verificacion_caduca: "El enlace caduca en 24 horas.",
     verificacion_preheader: "Confirma tu correo para activar tu cuenta de {marca}.",
     verificacion_titulo: "Verifica tu cuenta",
     verificacion_confirma:
-      "Confirma tu direccion de correo para activar tu cuenta y empezar a competir.",
+      "Confirma tu dirección de correo para activar tu cuenta y empezar a competir.",
     verificacion_cta: "Verificar mi cuenta",
     // Restablecer la contraseña.
-    restablecer_asunto: "Restablece tu contrasena de {marca}",
-    restablecer_hasPedido: "Has pedido restablecer tu contrasena de {marca}.",
+    restablecer_asunto: "Restablece tu contraseña de {marca}",
+    restablecer_hasPedido: "Has pedido restablecer tu contraseña de {marca}.",
     restablecer_instruccion:
-      "Para elegir una contrasena nueva, abre este enlace y sigue los pasos:",
+      "Para elegir una contraseña nueva, abre este enlace y sigue los pasos:",
     restablecer_caduca: "El enlace caduca en 30 minutos y solo sirve una vez.",
     restablecer_noHasPedido:
-      "Si no has pedido tu, ignora este correo: tu contrasena sigue igual y tu cuenta protegida.",
+      "Si no has pedido tú, ignora este correo: tu contraseña sigue igual y tu cuenta protegida.",
     restablecer_preheaderCaduca: "El enlace caduca en 30 minutos.",
-    restablecer_titulo: "Restablece tu contrasena",
-    restablecer_pulsa: "Pulsa el boton para elegir una nueva.",
-    restablecer_cta: "Elegir contrasena nueva",
+    restablecer_titulo: "Restablece tu contraseña",
+    restablecer_pulsa: "Pulsa el botón para elegir una nueva.",
+    restablecer_cta: "Elegir contraseña nueva",
     restablecer_noLoHasPedido:
-      "Si no lo has pedido tu, ignora este correo: tu contrasena sigue igual.",
+      "Si no lo has pedido tú, ignora este correo: tu contraseña sigue igual.",
     // Desbloqueo de la cuenta.
     desbloqueo_asunto: "Tu cuenta de {marca} se ha bloqueado temporalmente",
     desbloqueo_intentos:
-      "Ha habido demasiados intentos de inicio de sesion en tu cuenta, asi que la hemos frenado temporalmente por seguridad.",
-    desbloqueo_instruccion: "Para reactivarla, abre este enlace y pulsa el boton:",
+      "Ha habido demasiados intentos de inicio de sesión en tu cuenta, así que la hemos frenado temporalmente por seguridad.",
+    desbloqueo_instruccion: "Para reactivarla, abre este enlace y pulsa el botón:",
     desbloqueo_caduca: "El enlace caduca en 2 horas.",
     desbloqueo_noHasSido:
-      "Si no has sido tu, alguien podria estar intentando entrar: cambia tu contrasena por precaucion. Sin este enlace, tu cuenta sigue protegida; no necesitas hacer nada mas.",
+      "Si no has sido tú, alguien podría estar intentando entrar: cambia tu contraseña por precaución. Sin este enlace, tu cuenta sigue protegida; no necesitas hacer nada más.",
     desbloqueo_preheader:
-      "Demasiados intentos de inicio de sesion: tu cuenta se freno temporalmente.",
+      "Demasiados intentos de inicio de sesión: tu cuenta se frenó temporalmente.",
     desbloqueo_titulo: "Tu cuenta se ha bloqueado temporalmente",
     desbloqueo_cta: "Reactivar mi cuenta",
     // Alguien intentó registrarse con un correo que ya tiene cuenta.
@@ -2364,24 +2364,24 @@ export const es = conMarcasConocidas({
     existente_entrarTexto: "Entrar: {enlace}",
     existente_entrarCta: "Entrar",
     // Cambio de la dirección de correo.
-    cambio_asunto: "Confirma tu nueva direccion en {marca}",
-    cambio_hasPedido: "Has pedido usar esta direccion en tu cuenta de {marca}.",
-    cambio_instruccion: "Para confirmarla, abre este enlace y pulsa el boton:",
-    cambio_noHasSido: "Si no has sido tu, ignora este correo: tu cuenta no cambiara.",
+    cambio_asunto: "Confirma tu nueva dirección en {marca}",
+    cambio_hasPedido: "Has pedido usar esta dirección en tu cuenta de {marca}.",
+    cambio_instruccion: "Para confirmarla, abre este enlace y pulsa el botón:",
+    cambio_noHasSido: "Si no has sido tú, ignora este correo: tu cuenta no cambiará.",
     cambio_caduca: "El enlace caduca en 24 horas.",
-    cambio_preheader: "Confirma tu nueva direccion de correo en {marca}.",
-    cambio_titulo: "Confirma tu nueva direccion",
-    cambio_confirmala: "Confirmala para que empiece a valer.",
-    cambio_cta: "Confirmar mi direccion",
+    cambio_preheader: "Confirma tu nueva dirección de correo en {marca}.",
+    cambio_titulo: "Confirma tu nueva dirección",
+    cambio_confirmala: "Confírmala para que empiece a valer.",
+    cambio_cta: "Confirmar mi dirección",
     cambioAviso_asunto: "Se ha pedido cambiar el correo de tu cuenta",
     cambioAviso_seHaPedido: "Se ha pedido cambiar el correo de tu cuenta de {marca} a {nuevo}.",
-    cambioAviso_noSeAplica: "El cambio NO se aplica hasta que se confirme desde esa direccion.",
+    cambioAviso_noSeAplica: "El cambio NO se aplica hasta que se confirme desde esa dirección.",
     cambioAviso_cambiaYa:
-      "Si no has sido tu, cambia tu contrasena ahora mismo: alguien tiene acceso a tu cuenta.",
-    cambioAviso_cambiaYaCorto: "Si no has sido tu, cambia tu contrasena ahora mismo.",
+      "Si no has sido tú, cambia tu contraseña ahora mismo: alguien tiene acceso a tu cuenta.",
+    cambioAviso_cambiaYaCorto: "Si no has sido tú, cambia tu contraseña ahora mismo.",
     cambioAviso_preheader: "Se ha pedido cambiar el correo de tu cuenta.",
     cambioAviso_titulo: "Se ha pedido cambiar tu correo",
-    cambioAviso_cta: "Cambiar mi contrasena",
+    cambioAviso_cta: "Cambiar mi contraseña",
     // La decisión sobre una empresa.
     empresa_tituloVerificada: "Tu empresa está verificada",
     empresa_tituloRechazada: "No hemos podido verificar tu empresa",

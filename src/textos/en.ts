@@ -1998,12 +1998,12 @@ export const en = conMarcasConocidas({
       "If you didn't ask for this, ignore this email: your password stays the same.",
     desbloqueo_asunto: "Your {marca} account has been temporarily locked",
     desbloqueo_intentos:
-      "There have been too many login attempts on your account, so we've temporarily paused it for your security.",
+      "There have been too many login attempts on your account, so we've temporarily locked it for your security.",
     desbloqueo_instruccion: "To reactivate it, open this link and press the button:",
     desbloqueo_caduca: "The link expires in 2 hours.",
     desbloqueo_noHasSido:
       "If it wasn't you, someone may be trying to get in: change your password just in case. Without this link, your account stays protected; you don't need to do anything else.",
-    desbloqueo_preheader: "Too many login attempts: your account has been temporarily paused.",
+    desbloqueo_preheader: "Too many login attempts: your account has been temporarily locked.",
     desbloqueo_titulo: "Your account has been temporarily locked",
     desbloqueo_cta: "Reactivate my account",
     existente_asunto: "You already have a {marca} account",
