@@ -10,9 +10,16 @@
  *  2. La función de primer nivel que contiene cada escritura llama a su puerta en su propio cuerpo.
  *  3. Las puertas son una: `motivoDeBloqueoDelReto` y `rechazoDeIdentidad` llaman a
  *     `puedeParticiparPorIdentidad` / `puedeCobrar`, y las dos a `habilitacionIdentidad`.
+ *  4. (Revisión del 4 dic) Las dos formas de escribir sin que se lea `.submission.create(`:
+ *     - con corchetes, `db["submission"].create(…)`: cuenta como escritura, igual que con punto;
+ *     - desestructurando, `const { submission } = db`: prohibido en todo `src`, aunque no llegue a
+ *       llamar a `create`. No lo usa nadie (el control lo comprueba), y sacar el delegado de su cliente
+ *       es justo lo que deja una escritura fuera del alcance de cualquier censo por nombre.
  *
  * Para romperlo: escribir `.submission.create(` en otro fichero (rojo 1); quitar `puedeCobrar` de
- * `solicitarRetirada` (rojo 2); que `puedeCobrar` decida por su cuenta (rojo 3).
+ * `solicitarRetirada` (rojo 2); que `puedeCobrar` decida por su cuenta (rojo 3); pegar
+ * `await db["submission"].create({ data: {} })` o `const { submission } = db` en cualquier fichero de
+ * `src` (rojo 4, con su nombre).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -63,21 +70,34 @@ interface Escritura {
   llamaALaPuerta: boolean;
 }
 
-function censar(): { escrituras: Escritura[]; sql: string[] } {
+/** El modelo vigilado al que apunta `x.modelo` o `x["modelo"]`, o `null`. */
+function modeloDe(n: ts.Expression): string | null {
+  if (ts.isPropertyAccessExpression(n) && n.name.text in VIGILADAS) return n.name.text;
+  if (
+    ts.isElementAccessExpression(n) &&
+    ts.isStringLiteralLike(n.argumentExpression) &&
+    n.argumentExpression.text in VIGILADAS
+  ) {
+    return n.argumentExpression.text;
+  }
+  return null;
+}
+
+function censar(): { escrituras: Escritura[]; sql: string[]; desestructurados: string[] } {
   const escrituras: Escritura[] = [];
   const sql: string[] = [];
+  const desestructurados: string[] = [];
   for (const abs of ficheros(RAIZ)) {
     const fichero = rel(abs);
     const sf = ts.createSourceFile(abs, readFileSync(abs, "utf8"), ts.ScriptTarget.Latest, true);
     const visitar = (n: ts.Node): void => {
-      if (
+      const modelo =
         ts.isCallExpression(n) &&
         ts.isPropertyAccessExpression(n.expression) &&
-        OPERACIONES.has(n.expression.name.text) &&
-        ts.isPropertyAccessExpression(n.expression.expression) &&
-        n.expression.expression.name.text in VIGILADAS
-      ) {
-        const modelo = n.expression.expression.name.text;
+        OPERACIONES.has(n.expression.name.text)
+          ? modeloDe(n.expression.expression)
+          : null;
+      if (modelo) {
         const { nombre, nodo } = primerNivel(n);
         const puerta = VIGILADAS[modelo]!.puerta;
         escrituras.push({
@@ -94,11 +114,16 @@ function censar(): { escrituras: Escritura[]; sql: string[] } {
       ) {
         if (TABLAS_SQL.test(n.getText(sf))) sql.push(fichero);
       }
+      // `{ submission }` o `{ submission: alias }` sacado de un objeto, en cualquier sitio.
+      if (ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent)) {
+        const clave = (n.propertyName ?? n.name).getText(sf).replace(/^["']|["']$/g, "");
+        if (clave in VIGILADAS) desestructurados.push(`${fichero}: ${clave}`);
+      }
       ts.forEachChild(n, visitar);
     };
     visitar(sf);
   }
-  return { escrituras, sql };
+  return { escrituras, sql, desestructurados };
 }
 
 /** El cuerpo, sin comentarios, de una función de primer nivel de un fichero. */
@@ -112,7 +137,7 @@ function cuerpo(fichero: string, funcion: string): string {
 }
 
 describe("la puerta de identidad no se puede saltar", () => {
-  const { escrituras, sql } = censar();
+  const { escrituras, sql, desestructurados } = censar();
 
   it("el detector ve las escrituras de siempre (control)", () => {
     expect(escrituras.map((e) => `${e.fichero}:${e.funcion}:${e.modelo}`).sort()).toEqual(
@@ -128,6 +153,10 @@ describe("la puerta de identidad no se puede saltar", () => {
   it("cada escritura vive en SU fichero, y en ningún otro (tampoco con SQL crudo)", () => {
     expect(escrituras.filter((e) => e.fichero !== VIGILADAS[e.modelo]!.fichero)).toEqual([]);
     expect(sql, "un INSERT a mano en una de esas tablas").toEqual([]);
+  });
+
+  it("nadie saca el delegado de esos modelos de su cliente (desestructurando)", () => {
+    expect(desestructurados, "un `{ submission }` sacado de un objeto").toEqual([]);
   });
 
   it("y la función que escribe llama a su puerta", () => {
