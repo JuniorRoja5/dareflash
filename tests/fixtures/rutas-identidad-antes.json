@@ -1,0 +1,225 @@
+{
+  "subida libre": {
+    "status": 200,
+    "cuerpo": {
+      "libraryId": "1",
+      "videoId": "v",
+      "signature": "s",
+      "expirationTime": 1,
+      "endpointTus": "https://tus.test",
+      "videoDbId": "<id>",
+      "esReemplazo": false
+    },
+    "bd": {
+      "videos": 1,
+      "participaciones": 0,
+      "metodos": 0,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "subida libre sin correo confirmado": {
+    "status": 403,
+    "cuerpo": {
+      "error": {
+        "code": "EMAIL_SIN_VERIFICAR",
+        "message": "Verifica tu correo para poder subir vídeos."
+      }
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 0,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "reto: primera participación": {
+    "status": 200,
+    "cuerpo": {
+      "libraryId": "1",
+      "videoId": "v",
+      "signature": "s",
+      "expirationTime": 1,
+      "endpointTus": "https://tus.test",
+      "videoDbId": "<id>",
+      "esReemplazo": false
+    },
+    "bd": {
+      "videos": 1,
+      "participaciones": 1,
+      "metodos": 0,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "reto: reemplazo": {
+    "status": 200,
+    "cuerpo": {
+      "libraryId": "1",
+      "videoId": "v",
+      "signature": "s",
+      "expirationTime": 1,
+      "endpointTus": "https://tus.test",
+      "videoDbId": "<id>",
+      "esReemplazo": true
+    },
+    "bd": {
+      "videos": 2,
+      "participaciones": 1,
+      "metodos": 0,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "reto: nivel insuficiente": {
+    "status": 409,
+    "cuerpo": {
+      "error": {
+        "code": "NIVEL_INSUFICIENTE",
+        "message": "Necesitas ser Legend para participar en este reto."
+      }
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 0,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "reto: cerrado": {
+    "status": 409,
+    "cuerpo": {
+      "error": {
+        "code": "RETO_NO_DISPONIBLE",
+        "message": "Este reto no admite participaciones."
+      }
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 0,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "método: válido": {
+    "status": 200,
+    "cuerpo": {
+      "id": "<id>"
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 1,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "método: IBAN que no vale": {
+    "status": 409,
+    "cuerpo": {
+      "error": {
+        "code": "IBAN_INVALIDO",
+        "message": "Revisa el IBAN: no parece completo."
+      }
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 0,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "método: sin correo confirmado": {
+    "status": 403,
+    "cuerpo": {
+      "error": {
+        "code": "EMAIL_SIN_VERIFICAR",
+        "message": "Verifica tu correo antes de configurar el cobro."
+      }
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 0,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "reemplazar método: válido": {
+    "status": 200,
+    "cuerpo": {
+      "id": "<id>"
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 1,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "reemplazar método: de otra persona": {
+    "status": 200,
+    "cuerpo": {
+      "id": "<id>"
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 2,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "retirada: válida": {
+    "status": 200,
+    "cuerpo": {
+      "retiradaId": "<id>",
+      "creada": true,
+      "saldoCents": 14000
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 1,
+      "retiradas": 1,
+      "saldoCents": 14000
+    }
+  },
+  "retirada: sin saldo": {
+    "status": 409,
+    "cuerpo": {
+      "error": {
+        "code": "SIN_SALDO",
+        "message": "No tienes saldo suficiente para pedir ese importe."
+      }
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 1,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  },
+  "retirada: método de otra persona": {
+    "status": 409,
+    "cuerpo": {
+      "error": {
+        "code": "METODO_NO_EXISTE",
+        "message": "Ese método de cobro ya no está. Elige otro o añade uno nuevo."
+      }
+    },
+    "bd": {
+      "videos": 0,
+      "participaciones": 0,
+      "metodos": 1,
+      "retiradas": 0,
+      "saldoCents": 20000
+    }
+  }
+}
