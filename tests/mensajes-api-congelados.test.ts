@@ -159,6 +159,17 @@ const BORRADOS: Record<string, readonly string[]> = {
 };
 
 /**
+ * Lo que se AÑADIÓ a propósito después de congelar, par a par y con su porqué. Un añadido que ya no
+ * aparece en la ruta es rojo, como cualquier otro par que falta.
+ */
+const ANADIDOS: Record<string, readonly string[]> = {
+  // PV1 (4 dic): subir exige el correo confirmado, como los métodos de pago y las retiradas.
+  "src/app/api/videos/upload-credential/route.ts": [
+    "EMAIL_SIN_VERIFICAR → Verifica tu correo para poder subir vídeos.",
+  ],
+};
+
+/**
  * Pares cuya FORMA cambió sin cambiar el texto, uno a uno y con su porqué. El texto de cada uno lo
  * fija el conjunto de frases (abajo) y su propio test.
  */
@@ -248,6 +259,7 @@ describe("los mensajes de la API dicen lo mismo que antes", () => {
         .filter((p) => !(BORRADOS[f] ?? []).includes(p))
         .map((p) => EQUIVALENCIAS[f]?.[p] ?? p)
         .map((p) => corregir(f, p))
+        .concat(ANADIDOS[f] ?? [])
         .sort();
       const actual = [...(hoy[f]?.pares ?? [])].sort();
       if (JSON.stringify(esperado) !== JSON.stringify(actual)) {

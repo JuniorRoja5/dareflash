@@ -1820,6 +1820,7 @@ export const en = conMarcasConocidas({
     retoNoDisponible: "Challenge unavailable.",
     noSePudieronCargarMas: "We couldn't load more entries.",
     verificaTuCorreoParaPoderDar: "Verify your email to be able to nudge.",
+    verificaTuCorreoParaSubir: "Verify your email to be able to upload videos.",
     darUnToque: "Nudging is a VIP Mythic feature. Go VIP to use it.",
     noPuedesDarte: "You can't nudge yourself.",
     esePerfilNo: "That profile isn't available.",

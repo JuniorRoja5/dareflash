@@ -2139,6 +2139,7 @@ export const es = conMarcasConocidas({
     retoNoDisponible: "Reto no disponible.",
     noSePudieronCargarMas: "No se pudieron cargar más participaciones.",
     verificaTuCorreoParaPoderDar: "Verifica tu correo para poder dar un toque.",
+    verificaTuCorreoParaSubir: "Verifica tu correo para poder subir vídeos.",
     darUnToque: "Dar un toque es de VIP Mythic. Hazte VIP para usarlo.",
     noPuedesDarte: "No puedes darte un toque a ti mismo.",
     esePerfilNo: "Ese perfil no está disponible.",

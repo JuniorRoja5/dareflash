@@ -1859,6 +1859,7 @@ export const de = conMarcasConocidas({
     retoNoDisponible: "Challenge nicht verfügbar.",
     noSePudieronCargarMas: "Weitere Beiträge konnten nicht geladen werden.",
     verificaTuCorreoParaPoderDar: "Bestätige deine E-Mail, um anstupsen zu können.",
+    verificaTuCorreoParaSubir: "Bestätige deine E-Mail, um Videos hochladen zu können.",
     darUnToque: "Anstupsen gibt es nur mit VIP Mythic. Werde VIP, um es zu nutzen.",
     noPuedesDarte: "Du kannst dich nicht selbst anstupsen.",
     esePerfilNo: "Dieses Profil ist nicht verfügbar.",

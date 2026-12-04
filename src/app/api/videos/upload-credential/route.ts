@@ -22,6 +22,15 @@ export const dynamic = "force-dynamic";
  */
 export const POST = mutatingRoute(async (req, { user, env, prisma }) => {
   const t = await textosApi(req);
+
+  // EMAIL VERIFICADO, como en los métodos de pago y las retiradas: subir crea un objeto en Bunny y,
+  // en un reto, una participación con premio. Es la regla de `requireVerifiedUser`, leída del usuario
+  // que `mutatingRoute` ya validó (no se vuelve a validar la sesión), con el mismo código. El texto es
+  // el suyo («para poder subir vídeos»), como cada ruta: el del cobro hablaría de configurar el cobro.
+  // Va ANTES de tocar nada: ni el reto, ni el rate-limit, ni Bunny.
+  if (user.emailVerified === null) {
+    return apiError("EMAIL_SIN_VERIFICAR", t("verificaTuCorreoParaSubir"), 403);
+  }
   const { RATE_LIMITS, BUNNY_TUS_CREDENTIAL_TTL_SEC, CONFIRM_WAKE_KEY, CATEGORIES } =
     await import("@/config/constants");
   const { rateLimit } = await import("@/server/security/rate-limit");
