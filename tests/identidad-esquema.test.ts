@@ -1,0 +1,119 @@
+/**
+ * NI UN DATO DEL DOCUMENTO EN NUESTRA BASE DE DATOS (PV1, 4 dic).
+ *
+ * La verificación de identidad la hace Didit con el documento, la prueba de vida y la cara. Nosotros
+ * guardamos SOLO si está verificado, cuándo, el resultado y el nombre (cifrado): nunca el documento, su
+ * número, la fecha de nacimiento del documento, fotos ni URLs de imágenes. Este censo lo vigila por
+ * NOMBRE de columna, en `User` entero y en `VerificacionIdentidad` entero:
+ *
+ *  1. Ninguna columna se llama como un dato del documento o una imagen. Excepciones CERRADAS, con su
+ *     porqué: `User.image` (el avatar que sube la persona) y `User.birthDate` (la edad DECLARADA en el
+ *     registro, que no autoriza nada: `edad-no-es-verificacion`).
+ *  2. Los catálogos de la base de datos (los CHECK de la migración) dicen lo mismo que las constantes:
+ *     `VALORES_ESTADO_VERIFICACION` y `VALORES_ENTORNO_DIDIT`. Una sola fuente.
+ *
+ * Para romperlo: añadir `numeroDocumento` (o `fotoUrl`, `fechaNacimientoDocumento`…) a cualquiera de los
+ * dos modelos (rojo 1); añadir un estado a la constante sin su CHECK, o al revés (rojo 2).
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { VALORES_ENTORNO_DIDIT, VALORES_ESTADO_VERIFICACION } from "../src/config/constants";
+
+const ESQUEMA = readFileSync(path.join(process.cwd(), "prisma/schema.prisma"), "utf8");
+const MIGRACIONES = path.join(process.cwd(), "prisma/migrations");
+
+const PROHIBIDO =
+  /document|dni|passport|pasaporte|numero|number|image|imagen|foto|photo|selfie|portrait|url|birth|nacimiento|dob|nationality|nacionalidad|gender|sexo|expir/i;
+
+/** Las excepciones, cerradas y con su porqué. Una nueva se discute, no se añade. */
+const EXCEPCIONES: Record<string, string> = {
+  "User.image": "el avatar que sube la persona, no una foto del documento",
+  "User.birthDate": "la edad DECLARADA en el registro; no autoriza nada (edad-no-es-verificacion)",
+};
+
+/** Los campos de un modelo (sin comentarios ni atributos de bloque). */
+function campos(modelo: string): string[] {
+  const m = new RegExp(`\\nmodel ${modelo} \\{([\\s\\S]*?)\\n\\}`).exec(ESQUEMA);
+  if (!m) throw new Error(`no existe el modelo ${modelo}`);
+  return m[1]!
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("//") && !l.startsWith("@@"))
+    .map((l) => l.split(/\s+/)[0]!);
+}
+
+describe("ni un dato del documento en el esquema", () => {
+  it.each(["User", "VerificacionIdentidad"])(
+    "%s no tiene columnas del documento ni de imágenes",
+    (modelo) => {
+      const fuera = campos(modelo)
+        .filter((c) => PROHIBIDO.test(c))
+        .map((c) => `${modelo}.${c}`)
+        .filter((c) => !(c in EXCEPCIONES));
+      expect(fuera, "una columna con forma de dato del documento").toEqual([]);
+    },
+  );
+
+  it("el detector ve las dos excepciones (control: no mira un modelo vacío)", () => {
+    const vistas = campos("User")
+      .filter((c) => PROHIBIDO.test(c))
+      .map((c) => `User.${c}`);
+    expect(vistas.sort()).toEqual(Object.keys(EXCEPCIONES).sort());
+    expect(campos("VerificacionIdentidad")).toContain("diditSessionId");
+  });
+
+  it("y las columnas que lee la puerta son exactamente las cuatro acordadas", () => {
+    expect(
+      campos("User")
+        .filter((c) => /identidad|verificad/i.test(c))
+        .sort(),
+    ).toEqual(
+      [
+        "identidadAprobada",
+        "identidadAprobadaEntorno",
+        "identidadAprobadaId",
+        "identidadMenorEn",
+        "nombreVerificadoCifrado",
+        "verificacionesIdentidad",
+      ].sort(),
+    );
+  });
+});
+
+/** Los valores de un CHECK `col IN (...)` de las migraciones, por su nombre. */
+function valoresDelCheck(nombre: string): string[] {
+  for (const dir of readdirSync(MIGRACIONES)) {
+    let sql: string;
+    try {
+      sql = readFileSync(path.join(MIGRACIONES, dir, "migration.sql"), "utf8");
+    } catch {
+      continue;
+    }
+    const m = new RegExp(`CONSTRAINT \`${nombre}\` CHECK \\(([^;]*)\\);`).exec(sql);
+    if (m) {
+      const lista = /IN \(([^)]*)\)/.exec(m[1]!);
+      return lista ? [...lista[1]!.matchAll(/'([^']*)'/g)].map((x) => x[1]!) : [];
+    }
+  }
+  throw new Error(`no hay ningún CHECK ${nombre} en las migraciones`);
+}
+
+describe("los catálogos de la base de datos dicen lo mismo que las constantes", () => {
+  it("el estado de una verificación", () => {
+    expect(valoresDelCheck("VerificacionIdentidad_estado_catalogo")).toEqual([
+      ...VALORES_ESTADO_VERIFICACION,
+    ]);
+  });
+
+  it("el entorno de Didit, en la sesión y en la aprobación de la cuenta", () => {
+    expect(valoresDelCheck("VerificacionIdentidad_entorno_catalogo")).toEqual([
+      ...VALORES_ENTORNO_DIDIT,
+    ]);
+    expect(valoresDelCheck("User_identidadAprobadaEntorno_catalogo")).toEqual([
+      ...VALORES_ENTORNO_DIDIT,
+    ]);
+  });
+});

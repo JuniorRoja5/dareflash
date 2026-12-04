@@ -248,26 +248,62 @@ model User {
   /// el navegador traía la cookie `df-idioma-pref`).
   idioma String? @db.VarChar(2)
 
+  /// ┌─ LA IDENTIDAD VERIFICADA (PV1) — SOLO LO QUE LEEN LAS PUERTAS ─────────────────────────────────┐
+  /// │ Participar en un reto con premio y cobrar exigen una identidad verificada con Didit (documento, │
+  /// │ prueba de vida y cara). La puerta es UNA función pura, `habilitacionIdentidad`                   │
+  /// │ (`lib/identidad-verificada`),                                                                     │
+  /// │ y estas cuatro columnas son todo lo que lee: van en los `select` de `User` que cada camino ya    │
+  /// │ hacía (cero consultas nuevas). Lo que la persona VE —rechazada, en revisión, fecha— sale de su   │
+  /// │ última fila de `VerificacionIdentidad`: aquí no hay un segundo «estado», porque dos fuentes del  │
+  /// │ mismo estado acaban diciendo cosas distintas.                                                     │
+  /// │                                                                                                   │
+  /// │ NUNCA un dato del documento: ni número, ni fecha de nacimiento del documento, ni fotos, ni URLs. │
+  /// │ Lo vigila `tests/identidad-esquema`. La edad DECLARADA (`birthDate`) no se toca ni se lee aquí.  │
+  /// │ Nadie escribe estas columnas hasta la PV2 (el worker que lee la decisión de Didit).              │
+  /// └───────────────────────────────────────────────────────────────────────────────────────────────────┘
+  ///
+  /// La fila APROBADA que habilita. NULL = no habilitado. `SetNull`: si esa fila desapareciera, la
+  /// cuenta deja de estar habilitada (falla cerrada), nunca se queda apuntando a nada.
+  identidadAprobadaId      String?                @unique
+  identidadAprobada        VerificacionIdentidad? @relation("IdentidadAprobada", fields: [identidadAprobadaId], references: [id], onDelete: SetNull)
+  /// El ENTORNO de Didit de esa aprobación (`live` | `sandbox`, CHECK en la migración). La puerta solo
+  /// habilita si coincide con `DIDIT_ENTORNO`: una aprobación de pruebas (sandbox) nunca vale en live,
+  /// y al pasar a live las de pruebas dejan de valer solas, sin script de limpieza. Va a la vez que
+  /// `identidadAprobadaId` (las dos nulas o las dos con valor). Eso no puede ser un CHECK (MariaDB no
+  /// deja usar una columna con acción referencial): la puerta trata una aprobación sin entorno como no
+  /// habilitada, y quien escriba las dos (PV2) las escribe juntas.
+  identidadAprobadaEntorno String?                @db.VarChar(8)
+  /// NO NULO = BLOQUEO DEFINITIVO: Didit aprobó, pero la fecha de nacimiento del documento dice que es
+  /// menor de `EDAD_MIN_USO`. Gana a cualquier aprobación. Quitarlo (o suspender la cuenta) lo decide
+  /// una persona. La fecha del documento NO se guarda: solo cuándo se supo.
+  identidadMenorEn         DateTime?
+  /// El nombre verificado (nombre y apellidos del documento), CIFRADO con la clave de `PAGOS_SECRET`
+  /// en el dominio `identidad.v1` (`server/security/cifrado-pagos`). Es PII: solo lo descifra la
+  /// comparación con el titular del IBAN (PV4) y el panel.
+  nombreVerificadoCifrado  String?                @db.Text
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relaciones con FK (datos propios del usuario). Los ledgers/votos/auditoria/boost
   // NO llevan FK a proposito (ver su comentario): deben sobrevivir "desvinculados"
   // a la anonimizacion o a un borrado duro del usuario.
-  accounts       Account[]
-  sessions       Session[]
-  videos         Video[]
-  challenges     Challenge[]    @relation("ChallengeCreatedBy")
-  submissions    Submission[]
+  accounts                Account[]
+  sessions                Session[]
+  videos                  Video[]
+  challenges              Challenge[]             @relation("ChallengeCreatedBy")
+  submissions             Submission[]
   // Avisos del usuario: CON FK y Cascade (dato personal, no material contable). Ver Notification.
-  notificaciones Notification[]
-  comentarios    Comment[]
-  likes          Like[]
+  notificaciones          Notification[]
+  comentarios             Comment[]
+  likes                   Like[]
   /// Como mucho UNA: la suscripcion VIP. `onDelete: Restrict` como el resto del material de pago.
-  suscripcion    Subscription?
+  suscripcion             Subscription?
   /// Como mucho UNA: su empresa en el portal (Fase 9 · P1). `onDelete: Restrict`, como la
   /// suscripcion: es material comercial, no un dato de perfil que se vaya con la cuenta.
-  empresa        Empresa?
+  empresa                 Empresa?
+  /// Sus sesiones de verificación de identidad en Didit (PV), una por sesión.
+  verificacionesIdentidad VerificacionIdentidad[] @relation("VerificacionesDeUsuario")
 
   @@index([role])
   @@index([deletedAt])
@@ -946,6 +982,42 @@ model PaymentMethod {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt, id])
+}
+
+/// UNA SESIÓN DE VERIFICACIÓN DE IDENTIDAD EN DIDIT (PV1). Una fila por sesión.
+///
+/// NADIE LA ESCRIBE HASTA LA PV2 (crear la sesión, el webhook y el worker que lee la decisión). En la
+/// PV1 existe para que la puerta tenga a qué apuntar (`User.identidadAprobadaId`).
+///
+/// LO QUE NO ESTÁ, A PROPÓSITO: ni el documento, ni su número, ni la fecha de nacimiento del documento,
+/// ni fotos, ni URLs de imágenes, ni el motivo del rechazo. De Didit se guarda el id de su sesión, su
+/// estado y cuándo pasó cada cosa. Lo vigila `tests/identidad-esquema` (por nombre de columna).
+///
+/// `estado` es un catálogo CERRADO (`VALORES_ESTADO_VERIFICACION`, en `config/constants`) y la BD lo
+/// repite con un CHECK; `identidad-esquema` exige que los dos digan lo mismo. `entorno`, igual
+/// (`live` | `sandbox`): una aprobación de pruebas no habilita nunca en live.
+model VerificacionIdentidad {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation("VerificacionesDeUsuario", fields: [userId], references: [id], onDelete: Restrict)
+  /// El id de la sesión en Didit. ÚNICO: un evento que llega dos veces encuentra la misma fila.
+  diditSessionId String    @unique @db.VarChar(64)
+  entorno        String    @db.VarChar(8)
+  estado         String    @db.VarChar(24)
+  creadaEn       DateTime  @default(now())
+  /// Cuándo cambió `estado` por última vez (el `created_at` de Didit del cambio aplicado).
+  estadoEn       DateTime  @default(now())
+  /// Cuándo hubo un resultado que Didit cobra (aprobada, rechazada o en revisión).
+  decididaEn     DateTime?
+  /// Cuándo se borró la sesión en Didit («procesar y purgar»).
+  purgadaEn      DateTime?
+  /// Adónde volver al terminar: SOLO una ruta local, validada al guardarla.
+  siguiente      String?   @db.VarChar(512)
+
+  aprobadaDe User? @relation("IdentidadAprobada")
+
+  /// La última de cada persona y sus intentos: `WHERE userId = ? ORDER BY creadaEn DESC`.
+  @@index([userId, creadaEn])
 }
 
 /// SOLICITUD DE RETIRADA. El usuario pide cobrar y el dinero SALE DEL MONEDERO EN

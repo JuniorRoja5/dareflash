@@ -33,8 +33,15 @@ import { env } from "@/config/env";
 /** Prefijo de versión. Cambia SOLO si cambia el algoritmo o la derivación de la clave. */
 const VERSION = "v1";
 
-/** El dominio de la subclave, para que este secreto no se reutilice tal cual. */
-const DOMINIO = "pagos.v1";
+/**
+ * EL DOMINIO DE LA SUBCLAVE: de un mismo `PAGOS_SECRET` salen claves DISTINTAS para cosas distintas,
+ * y un dato cifrado en un dominio no se descifra en otro (GCM lo rechaza). `pagos.v1` es el de siempre
+ * —sus bytes no pueden cambiar: hay datos guardados con él— e `identidad.v1` el del nombre verificado
+ * (PV1). Un dominio nuevo, para otra cosa, se añade aquí.
+ */
+type Dominio = "pagos.v1" | "identidad.v1";
+const DOMINIO_PAGOS: Dominio = "pagos.v1";
+const DOMINIO_IDENTIDAD: Dominio = "identidad.v1";
 
 class SinSecretoDePagos extends Error {
   constructor() {
@@ -45,11 +52,11 @@ class SinSecretoDePagos extends Error {
   }
 }
 
-/** La clave de 32 bytes. Se deriva del secreto para no usar el valor crudo del entorno. */
-function clave(): Buffer {
+/** La clave de 32 bytes de un dominio. Se deriva del secreto para no usar el valor crudo del entorno. */
+function clave(dominio: Dominio): Buffer {
   const secreto = env.PAGOS_SECRET;
   if (!secreto) throw new SinSecretoDePagos();
-  return createHmac("sha256", secreto).update(DOMINIO).digest();
+  return createHmac("sha256", secreto).update(dominio).digest();
 }
 
 /** ¿Está el sistema en condiciones de aceptar datos de pago? Para decirlo ANTES de pedirlos. */
@@ -64,8 +71,12 @@ export function cifradoDePagosDisponible(): boolean {
  * rompe el cifrado entero, no solo ese mensaje. Por eso se genera aquí y no se pasa desde fuera.
  */
 export function cifrarDatoDePago(texto: string): string {
+  return cifrar(texto, DOMINIO_PAGOS);
+}
+
+function cifrar(texto: string, dominio: Dominio): string {
   const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", clave(), iv);
+  const c = createCipheriv("aes-256-gcm", clave(dominio), iv);
   const dato = Buffer.concat([c.update(texto, "utf8"), c.final()]);
   return [
     VERSION,
@@ -83,14 +94,32 @@ export function cifrarDatoDePago(texto: string): string {
  * que salga otro IBAN válido al leerlo.
  */
 export function descifrarDatoDePago(guardado: string): string {
+  return descifrar(guardado, DOMINIO_PAGOS);
+}
+
+function descifrar(guardado: string, dominio: Dominio): string {
   const partes = guardado.split(":");
   if (partes.length !== 4 || partes[0] !== VERSION) {
     throw new Error(`Dato de pago con formato desconocido (${partes[0] ?? "vacío"}).`);
   }
   const [, iv, tag, dato] = partes as [string, string, string, string];
-  const d = createDecipheriv("aes-256-gcm", clave(), Buffer.from(iv, "base64url"));
+  const d = createDecipheriv("aes-256-gcm", clave(dominio), Buffer.from(iv, "base64url"));
   d.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([d.update(Buffer.from(dato, "base64url")), d.final()]).toString("utf8");
+}
+
+/**
+ * EL NOMBRE VERIFICADO (PV1), cifrado en SU dominio (`identidad.v1`): con el mismo secreto, pero otra
+ * clave. Un nombre verificado no se descifra como dato de pago, ni al revés. Sin `PAGOS_SECRET`, lanza
+ * igual que los datos de pago, y la puerta de identidad se cierra (`verificacionDisponible`).
+ */
+export function cifrarNombreVerificado(nombre: string): string {
+  return cifrar(nombre, DOMINIO_IDENTIDAD);
+}
+
+/** Descifra el nombre verificado. Solo para la comparación con el titular del IBAN y el panel. */
+export function descifrarNombreVerificado(guardado: string): string {
+  return descifrar(guardado, DOMINIO_IDENTIDAD);
 }
 
 /**

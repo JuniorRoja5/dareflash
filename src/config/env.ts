@@ -40,7 +40,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { DB_CONNECTION_LIMIT_DEFECTO } from "./constants";
+import { DB_CONNECTION_LIMIT_DEFECTO, VALORES_ENTORNO_DIDIT } from "./constants";
 
 /**
  * Variables de SERVIDOR (privadas). Nunca llegan al navegador.
@@ -161,6 +161,25 @@ const serverSchema = z.object({
    * datos de pago ilegibles para siempre. Van en secretos distintos a propósito.
    */
   PAGOS_SECRET: z.string().min(32).optional(),
+  /**
+   * DIDIT, la verificación de identidad (PV). TODAS OPCIONALES: el build corre sin variables, y una
+   * que falte no puede tumbar el arranque. Lo que NO es opcional es el comportamiento sin ellas: la
+   * puerta de identidad, encendida, se CIERRA (nadie participa en retos con premio ni cobra, con un
+   * mensaje honesto); nunca se abre. Lo decide `verificacionDisponible()`
+   * (`server/identidad-verificada`), que exige las cinco primeras y `PAGOS_SECRET` (el nombre
+   * verificado se guarda cifrado).
+   *
+   * `DIDIT_ENTORNO` dice en qué entorno están las claves (`live` | `sandbox`): una aprobación hecha en
+   * el otro no habilita. `DIDIT_APP_ID` es el id de la aplicación: el webhook (PV2) rechaza lo que
+   * venga de otra. `DIDIT_WEBHOOK_SECRET_ANTERIOR` solo existe durante una rotación del secreto (Didit
+   * firma también con el anterior 24 h).
+   */
+  DIDIT_API_KEY: z.string().min(1).optional(),
+  DIDIT_WORKFLOW_ID: z.string().min(1).optional(),
+  DIDIT_WEBHOOK_SECRET: z.string().min(1).optional(),
+  DIDIT_WEBHOOK_SECRET_ANTERIOR: z.string().min(1).optional(),
+  DIDIT_ENTORNO: z.enum(VALORES_ENTORNO_DIDIT).optional(),
+  DIDIT_APP_ID: z.string().min(1).optional(),
   /**
    * Email por SMTP autenticado (Paso 6). El envio pasa por
    * la cola. Se promueven a obligatorias cuando se conecte el envio real.

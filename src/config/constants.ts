@@ -972,6 +972,47 @@ export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000; // 30 min
 export const EDAD_MIN_USO = 18;
 
 /**
+ * ┌─ LA PUERTA DE IDENTIDAD (PV), APAGADA HASTA LA PV3 ─────────────────────────────────────────────┐
+ * │ Participar en un reto con premio y cobrar exigen una identidad verificada con Didit. La decide    │
+ * │ UNA función pura, `habilitacionIdentidad` (`lib/identidad-verificada`), y esta constante la      │
+ * │ enciende.                                                                                         │
+ * │                                                                                                   │
+ * │ Sale en `false` a propósito: hasta la PV3 no hay forma de verificarse (pantallas, sesión,         │
+ * │ webhook), así que encenderla antes cerraría la participación con premio y el cobro a TODOS.       │
+ * │ Y encenderla sin la configuración de Didit en el `.env` (`verificacionDisponible`) también: la    │
+ * │ puerta FALLA CERRADA, nunca abierta. Es una constante de CÓDIGO, no de entorno, para que           │
+ * │ encenderla sea un cambio revisado y no una variable que alguien pone en un servidor.               │
+ * └───────────────────────────────────────────────────────────────────────────────────────────────────┘
+ */
+export const VERIFICACION_IDENTIDAD_EXIGIDA: boolean = false;
+
+/**
+ * El ESTADO de una sesión de verificación (`VerificacionIdentidad.estado`). Catálogo CERRADO: la BD lo
+ * repite con un CHECK y `tests/identidad-esquema` exige que digan lo mismo. Uno por estado de Didit
+ * (PV2 hace la traducción): Not Started, In Progress, In Review, Resubmitted, Approved, Declined,
+ * Expired, Abandoned y Kyc Expired, en ese orden.
+ */
+export const VALORES_ESTADO_VERIFICACION = [
+  "CREADA",
+  "EN_CURSO",
+  "EN_REVISION",
+  "REENVIADA",
+  "APROBADA",
+  "RECHAZADA",
+  "CADUCADA",
+  "ABANDONADA",
+  "DOCUMENTO_CADUCADO",
+] as const;
+export type EstadoVerificacion = (typeof VALORES_ESTADO_VERIFICACION)[number];
+
+/**
+ * El ENTORNO de Didit: `live` (de verdad, cobra) o `sandbox` (pruebas, gratis). Una aprobación solo
+ * habilita en el entorno en que se hizo (`User.identidadAprobadaEntorno` contra `DIDIT_ENTORNO`).
+ */
+export const VALORES_ENTORNO_DIDIT = ["live", "sandbox"] as const;
+export type EntornoDidit = (typeof VALORES_ENTORNO_DIDIT)[number];
+
+/**
  * GRACIA antes de que un reto borrado por el admin desaparezca del todo. Durante este plazo el reto ya
  * NO se ve en publico, pero sigue en el panel con su cuenta atras y se puede RESTAURAR: es la red
  * contra el borrado por error y contra las consecuencias de destruir algo que habia que conservar. El

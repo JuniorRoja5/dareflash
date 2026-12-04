@@ -138,6 +138,9 @@ export const DELETE_ORDER = [
   "Job",
   "SystemState",
   "VerificationToken",
+  // Antes que `User` (su FK es Restrict). Y `User` apunta a su fila aprobada con `SET NULL`, así que
+  // borrarla primero deja esa columna a NULL en vez de chocar (PV1).
+  "VerificacionIdentidad",
   "User",
 ];
 
