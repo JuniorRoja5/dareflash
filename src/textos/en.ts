@@ -1830,6 +1830,12 @@ export const en = conMarcasConocidas({
       "Identity verification isn't available right now. Please try again later.",
     identidadNoHabilitada:
       "We can't let you take part in prize challenges or get paid. If you think this is a mistake, contact us.",
+    // La verificación con Didit (PV2): `api/verificacion/sesion`.
+    limiteVerificaciones:
+      "You've used up your verification attempts. Contact us and we'll look into it.",
+    verificacionNoAbre: "We couldn't start the verification. Please try again in a few minutes.",
+    yaVerificado: "Your identity is already verified.",
+    verificaTuCorreoParaVerificarte: "Verify your email before verifying your identity.",
     darUnToque: "Nudging is a VIP Mythic feature. Go VIP to use it.",
     noPuedesDarte: "You can't nudge yourself.",
     esePerfilNo: "That profile isn't available.",

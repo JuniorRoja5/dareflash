@@ -2149,6 +2149,11 @@ export const es = conMarcasConocidas({
       "La verificación de identidad no está disponible ahora mismo. Vuelve a intentarlo más tarde.",
     identidadNoHabilitada:
       "No podemos dejarte participar en retos con premio ni cobrar. Si crees que es un error, escríbenos.",
+    // La verificación con Didit (PV2): `api/verificacion/sesion`.
+    limiteVerificaciones: "Has agotado los intentos de verificación. Escríbenos y lo revisamos.",
+    verificacionNoAbre: "No hemos podido abrir la verificación. Inténtalo en unos minutos.",
+    yaVerificado: "Ya tienes la identidad verificada.",
+    verificaTuCorreoParaVerificarte: "Verifica tu correo antes de verificar tu identidad.",
     darUnToque: "Dar un toque es de VIP Mythic. Hazte VIP para usarlo.",
     noPuedesDarte: "No puedes darte un toque a ti mismo.",
     esePerfilNo: "Ese perfil no está disponible.",

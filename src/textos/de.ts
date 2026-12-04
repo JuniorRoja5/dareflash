@@ -1869,6 +1869,14 @@ export const de = conMarcasConocidas({
       "Die Identitätsprüfung ist gerade nicht verfügbar. Versuch es später noch einmal.",
     identidadNoHabilitada:
       "Wir können dich nicht an Challenges mit Preisen teilnehmen oder Auszahlungen erhalten lassen. Wenn du glaubst, dass das ein Fehler ist, schreib uns.",
+    // La verificación con Didit (PV2): `api/verificacion/sesion`.
+    limiteVerificaciones:
+      "Du hast alle Verifizierungsversuche aufgebraucht. Schreib uns, dann schauen wir es uns an.",
+    verificacionNoAbre:
+      "Wir konnten die Verifizierung nicht starten. Versuch es in ein paar Minuten noch einmal.",
+    yaVerificado: "Deine Identität ist bereits bestätigt.",
+    verificaTuCorreoParaVerificarte:
+      "Bestätige zuerst deine E-Mail, dann kannst du deine Identität bestätigen.",
     darUnToque: "Anstupsen gibt es nur mit VIP Mythic. Werde VIP, um es zu nutzen.",
     noPuedesDarte: "Du kannst dich nicht selbst anstupsen.",
     esePerfilNo: "Dieses Profil ist nicht verfügbar.",
