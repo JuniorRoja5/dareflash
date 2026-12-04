@@ -1860,6 +1860,15 @@ export const de = conMarcasConocidas({
     noSePudieronCargarMas: "Weitere Beiträge konnten nicht geladen werden.",
     verificaTuCorreoParaPoderDar: "Bestätige deine E-Mail, um anstupsen zu können.",
     verificaTuCorreoParaSubir: "Bestätige deine E-Mail, um Videos hochladen zu können.",
+    // La puerta de identidad (PV1): `server/http/identidad-api`.
+    verificacionRequerida:
+      "Um bei Challenges mit Preisen mitzumachen, musst du deine Identität bestätigen. Das machst du nur einmal.",
+    cobroRequiereVerificacion:
+      "Um eine Auszahlung zu erhalten, musst du deine Identität bestätigen. Das machst du nur einmal.",
+    verificacionNoDisponible:
+      "Die Identitätsprüfung ist gerade nicht verfügbar. Versuch es später noch einmal.",
+    identidadNoHabilitada:
+      "Wir können dich nicht an Challenges mit Preisen teilnehmen oder Auszahlungen erhalten lassen. Wenn du glaubst, dass das ein Fehler ist, schreib uns.",
     darUnToque: "Anstupsen gibt es nur mit VIP Mythic. Werde VIP, um es zu nutzen.",
     noPuedesDarte: "Du kannst dich nicht selbst anstupsen.",
     esePerfilNo: "Dieses Profil ist nicht verfügbar.",

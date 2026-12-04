@@ -2140,6 +2140,15 @@ export const es = conMarcasConocidas({
     noSePudieronCargarMas: "No se pudieron cargar más participaciones.",
     verificaTuCorreoParaPoderDar: "Verifica tu correo para poder dar un toque.",
     verificaTuCorreoParaSubir: "Verifica tu correo para poder subir vídeos.",
+    // La puerta de identidad (PV1): `server/http/identidad-api`.
+    verificacionRequerida:
+      "Para participar en retos con premio tienes que verificar tu identidad. Solo se hace una vez.",
+    cobroRequiereVerificacion:
+      "Para cobrar tienes que verificar tu identidad. Solo se hace una vez.",
+    verificacionNoDisponible:
+      "La verificación de identidad no está disponible ahora mismo. Vuelve a intentarlo más tarde.",
+    identidadNoHabilitada:
+      "No podemos dejarte participar en retos con premio ni cobrar. Si crees que es un error, escríbenos.",
     darUnToque: "Dar un toque es de VIP Mythic. Hazte VIP para usarlo.",
     noPuedesDarte: "No puedes darte un toque a ti mismo.",
     esePerfilNo: "Ese perfil no está disponible.",

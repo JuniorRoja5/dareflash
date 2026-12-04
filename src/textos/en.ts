@@ -1821,6 +1821,15 @@ export const en = conMarcasConocidas({
     noSePudieronCargarMas: "We couldn't load more entries.",
     verificaTuCorreoParaPoderDar: "Verify your email to be able to nudge.",
     verificaTuCorreoParaSubir: "Verify your email to be able to upload videos.",
+    // La puerta de identidad (PV1): `server/http/identidad-api`.
+    verificacionRequerida:
+      "To take part in prize challenges you need to verify your identity. You only do this once.",
+    cobroRequiereVerificacion:
+      "To get paid you need to verify your identity. You only do this once.",
+    verificacionNoDisponible:
+      "Identity verification isn't available right now. Please try again later.",
+    identidadNoHabilitada:
+      "We can't let you take part in prize challenges or get paid. If you think this is a mistake, contact us.",
     darUnToque: "Nudging is a VIP Mythic feature. Go VIP to use it.",
     noPuedesDarte: "You can't nudge yourself.",
     esePerfilNo: "That profile isn't available.",
