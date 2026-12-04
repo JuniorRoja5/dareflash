@@ -4,9 +4,10 @@
  * ┌─ LO QUE ESTO **NO** ES ─────────────────────────────────────────────────────────────────────┐
  * │ No es verificación de edad y no autoriza a cobrar nada. Es una fecha que ESCRIBE EL USUARIO  │
  * │ para poder usar el producto, igual que un "confirmo que soy mayor de edad": nadie ha visto   │
- * │ un documento. La verificación de verdad —con documento, contra una identidad— la hace        │
- * │ Stripe Connect cuando alguien va a RECLAMAR un premio, y es otra puerta, en otro momento y   │
- * │ con otras consecuencias. Que esta esté pasada no significa nada sobre aquella.               │
+ * │ un documento. La verificación de verdad —con documento, contra una identidad— la hace Didit │
+ * │ antes de participar en un reto con premio o de cobrar (`lib/identidad-verificada`), y es     │
+ * │ otra puerta, en otro momento y con otras consecuencias. Que esta esté pasada no significa    │
+ * │ nada sobre aquella.                                                                          │
  * │                                                                                              │
  * │ Por eso aquí no hay ninguna función que se llame `verificado` ni nada que devuelva "puede    │
  * │ cobrar": lo que no existe no se puede llamar por error desde el sitio equivocado.            │

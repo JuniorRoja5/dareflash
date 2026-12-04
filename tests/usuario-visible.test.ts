@@ -158,6 +158,8 @@ const PRIVADAS: Record<string, string> = {
   // P5c1: el idioma ELEGIDO de la propia cuenta, para hablarle sin petición (sus correos, P7).
   "src/server/services/idioma-usuario.ts#idiomaDeUsuario": "la propia cuenta",
   "src/server/services/ledger.ts#applyLedgerCore": "interno (cerrojo del saldo)",
+  // PV1: la puerta de identidad de la propia cuenta, al guardar o cambiar su método de pago.
+  "src/server/services/metodos-pago.ts#rechazoDeIdentidad": "la propia sesión",
   "src/server/services/monedero-admin.ts#listarAjustesMonedero": "panel",
   "src/server/services/monedero-admin.ts#fichaMonedero": "panel",
   "src/server/services/monedero-export.ts#exportarRetiradas": "panel",

@@ -2,6 +2,12 @@ import "server-only";
 
 import type { PrismaClient } from "@/generated/prisma/client";
 import {
+  FILA_SIN_IDENTIDAD,
+  type MotivoIdentidad,
+  SELECT_IDENTIDAD,
+} from "@/lib/identidad-verificada";
+import { puedeCobrar } from "@/server/identidad-verificada";
+import {
   colaDelDestino,
   serializarDestino,
   validarDestino,
@@ -34,6 +40,26 @@ import {
 
 export type RechazoMetodo = RechazoDestino | "SIN_CIFRADO" | "DEMASIADOS";
 
+/** El resultado de guardar o reemplazar un método: o el id, o el rechazo (la identidad, con su motivo). */
+export type ResultadoMetodo =
+  | { ok: true; id: string }
+  | { ok: false; rechazo: RechazoMetodo }
+  | { ok: false; rechazo: "IDENTIDAD"; identidad: MotivoIdentidad };
+
+/**
+ * LA PUERTA DEL DINERO (PV1): ¿puede esta cuenta configurar dónde cobrar? La decide `puedeCobrar`, la
+ * misma función pura que la del reto. Aquí hay que LEER la fila (estos caminos no leían `User`): es
+ * la única consulta que añade la puerta, en un camino raro. Sin fila, se decide como sin verificar.
+ */
+async function rechazoDeIdentidad(
+  db: PrismaClient,
+  userId: string,
+): Promise<{ ok: false; rechazo: "IDENTIDAD"; identidad: MotivoIdentidad } | null> {
+  const fila = await db.user.findUnique({ where: { id: userId }, select: SELECT_IDENTIDAD });
+  const h = puedeCobrar(fila ?? FILA_SIN_IDENTIDAD);
+  return h.cobra ? null : { ok: false, rechazo: "IDENTIDAD", identidad: h.motivo };
+}
+
 /** Un tope sano. No es una regla de producto: es que una lista de cuentas no es un cajón. */
 export const MAX_METODOS_PAGO = 5;
 
@@ -52,8 +78,12 @@ export interface MetodoPagoPropio {
 export async function guardarMetodoPago(
   db: PrismaClient,
   input: { userId: string; destino: DestinoRetirada },
-): Promise<{ ok: true; id: string } | { ok: false; rechazo: RechazoMetodo }> {
-  // LA FORMA ANTES QUE NADA, y aquí es donde de verdad importa: esta es la única pantalla en la que
+): Promise<ResultadoMetodo> {
+  // LA IDENTIDAD, la primera: quien no puede cobrar no tiene por qué teclear un IBAN.
+  const identidad = await rechazoDeIdentidad(db, input.userId);
+  if (identidad) return identidad;
+
+  // LA FORMA ANTES QUE NADA MÁS, y aquí es donde de verdad importa: esta es la única pantalla en la que
   // alguien escribe su IBAN. Si pasa de aquí mal escrito, el error se congela en todas las
   // solicitudes futuras. Misma función que valida en el navegador: no pueden discrepar.
   const forma = validarDestino(input.destino);
@@ -113,7 +143,11 @@ export async function misMetodosPago(
 export async function reemplazarMetodoPago(
   db: PrismaClient,
   input: { userId: string; metodoId: string; destino: DestinoRetirada },
-): Promise<{ ok: true; id: string } | { ok: false; rechazo: RechazoMetodo }> {
+): Promise<ResultadoMetodo> {
+  // LA IDENTIDAD, la primera (ver `guardarMetodoPago`).
+  const identidad = await rechazoDeIdentidad(db, input.userId);
+  if (identidad) return identidad;
+
   const forma = validarDestino(input.destino);
   if (!forma.ok) return { ok: false, rechazo: forma.motivo };
   if (!cifradoDePagosDisponible()) return { ok: false, rechazo: "SIN_CIFRADO" };

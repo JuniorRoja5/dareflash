@@ -108,9 +108,9 @@ model User {
 
   /// FECHA DE NACIMIENTO **DECLARADA** POR LA PERSONA. No esta verificada y no lo estara aqui:
   /// nadie ha visto un documento. Es la puerta de USAR el producto (ver `EDAD_MIN_USO`), y NO
-  /// autoriza a cobrar nada — la verificacion de identidad y edad la hace Stripe Connect al
-  /// reclamar un premio, que es otra puerta, en otro momento. Ningun codigo puede leer esta
-  /// columna como permiso para mover dinero.
+  /// autoriza a cobrar nada — la verificacion de identidad y edad la hace Didit (PV), con su propia
+  /// puerta (`habilitacionIdentidad`, columnas `identidad*`), que es otra, en otro momento. Ningun
+  /// codigo puede leer esta columna como permiso para mover dinero.
   ///
   /// NULLABLE porque hay cuentas ANTERIORES a que el alta la pidiera, y no se les inventa una
   /// fecha: un NULL dice "no lo sabemos", que es la verdad. El registro de hoy la exige siempre

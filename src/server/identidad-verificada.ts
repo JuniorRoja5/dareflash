@@ -32,8 +32,12 @@ export function verificacionDisponible(): boolean {
   );
 }
 
-/** La configuración con la que decide la puerta, en este momento. */
+/**
+ * La configuración con la que decide la puerta, en este momento. APAGADA no lee el entorno: no
+ * depende de él (no decide nada), y así un servicio que la cruza no exige un `.env` completo.
+ */
 export function configIdentidad(): ConfigIdentidad {
+  if (!VERIFICACION_IDENTIDAD_EXIGIDA) return { exigida: false, disponible: false, entorno: null };
   return {
     exigida: VERIFICACION_IDENTIDAD_EXIGIDA,
     disponible: verificacionDisponible(),

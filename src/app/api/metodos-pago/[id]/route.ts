@@ -46,6 +46,11 @@ export const PUT = mutatingRoute<{ params: Promise<{ id: string }> }>(
       metodoId: parsed.data.id,
       destino: cuerpo.destino,
     });
+    // LA IDENTIDAD (PV1): su código y su texto salen de UN sitio, el mismo que el de la subida.
+    if (!r.ok && r.rechazo === "IDENTIDAD") {
+      const { rechazoIdentidad } = await import("@/server/http/identidad-api");
+      return rechazoIdentidad(t, r.identidad, "cobrar");
+    }
     if (!r.ok) {
       return apiError(
         r.rechazo,

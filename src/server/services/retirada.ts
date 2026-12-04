@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { DEFAULT_CURRENCY } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { codificarCursorTiempo, decodificarCursorTiempo, dondeDesde } from "@/lib/cursor-tiempo";
+import { type MotivoIdentidad, SELECT_IDENTIDAD } from "@/lib/identidad-verificada";
+import { puedeCobrar } from "@/server/identidad-verificada";
 import {
   claveRetirada,
   evaluarImporte,
@@ -43,12 +45,19 @@ import { applyWallet, LedgerError } from "./ledger";
  * donde el dato entra en claro. Ver `metodos-pago`.
  */
 
-export type RechazoRetirada = RechazoImporte | "METODO_NO_EXISTE" | "USUARIO_NO_EXISTE";
+export type RechazoRetirada =
+  | RechazoImporte
+  | "METODO_NO_EXISTE"
+  | "USUARIO_NO_EXISTE"
+  /** La puerta de identidad (PV1): el motivo va en `identidad`. */
+  | "IDENTIDAD";
 
 export interface ResultadoSolicitud {
   ok: boolean;
   /** `null` si salió bien. */
   rechazo: RechazoRetirada | null;
+  /** Solo con `rechazo: "IDENTIDAD"`: por qué la puerta no deja cobrar. */
+  identidad?: MotivoIdentidad;
   /** La retirada creada, o la que ya existía si el envío estaba repetido. */
   retiradaId: string | null;
   /** false cuando la clave ya se había usado: el doble envío no cobra dos veces. */
@@ -86,9 +95,10 @@ export async function solicitarRetirada(
     };
   }
 
+  // LA IDENTIDAD (PV1) viaja en el MISMO `select` que el saldo: cero consultas nuevas.
   const usuario = await db.user.findUnique({
     where: { id: input.userId },
-    select: { walletBalanceCents: true },
+    select: { walletBalanceCents: true, ...SELECT_IDENTIDAD },
   });
   if (!usuario) {
     return {
@@ -97,6 +107,20 @@ export async function solicitarRetirada(
       retiradaId: null,
       creada: false,
       saldoCents: 0,
+    };
+  }
+
+  // LA PUERTA DEL DINERO: la decide `puedeCobrar`, la misma función pura que la del reto. Antes del
+  // importe y del débito: quien no puede cobrar no llega a tocar su saldo.
+  const identidad = puedeCobrar(usuario);
+  if (!identidad.cobra) {
+    return {
+      ok: false,
+      rechazo: "IDENTIDAD",
+      identidad: identidad.motivo,
+      retiradaId: null,
+      creada: false,
+      saldoCents: usuario.walletBalanceCents,
     };
   }
 

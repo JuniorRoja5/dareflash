@@ -9,6 +9,7 @@
  */
 import "server-only";
 
+import { type MotivoIdentidad, SELECT_IDENTIDAD } from "@/lib/identidad-verificada";
 import { puedeParticiparPorNivel } from "@/lib/nivel-reto";
 import type { Db } from "@/server/db/types";
 import type { PrismaClient } from "@/generated/prisma/client";
@@ -22,12 +23,19 @@ export type ModoParticipacion = "primera" | "reemplazo" | "bloqueada";
  *  - `MODERACION`: un admin retiró la participación. Es definitivo.
  *  - `NIVEL`: el reto pide un nivel que el usuario todavía no alcanza. Se arregla jugando.
  *  - `SOLO_VIP`: el reto es exclusivo de VIP Mythic. Se arregla suscribiéndose.
+ *  - `IDENTIDAD`: la puerta de identidad (PV1) no lo habilita. Lleva SU motivo (`identidad`): sin
+ *    verificar, menor o verificación no disponible, que se dicen distinto.
  */
-export type MotivoBloqueo = "MODERACION" | "NIVEL" | "SOLO_VIP";
+export type MotivoBloqueo = "MODERACION" | "NIVEL" | "SOLO_VIP" | "IDENTIDAD";
+
+/** Un bloqueo, con el detalle de la identidad cuando es ella la que bloquea. */
+export type Bloqueo =
+  | { motivo: Exclude<MotivoBloqueo, "IDENTIDAD"> }
+  | { motivo: "IDENTIDAD"; identidad: MotivoIdentidad };
 
 export type ResultadoIniciar =
   | { modo: "primera" | "reemplazo"; videoId: string; submissionId: string }
-  | { modo: "bloqueada"; motivo: MotivoBloqueo };
+  | ({ modo: "bloqueada" } & Bloqueo);
 
 /**
  * LAS PUERTAS DEL RETO, en UN solo sitio y leyendo ellas mismas lo que necesitan.
@@ -51,30 +59,44 @@ export type ResultadoIniciar =
  * SER VIP LO DECIDE EL CHOKEPOINT (`esVipActivoDe` -> `esVipActivo`), nunca una columna: lo que hay
  * guardado es hasta cuándo está pagado, y quien compara esa fecha con el reloj es una sola función.
  * Un `esVip` booleano en `User` se quedaría pegado y regalaría retos exclusivos para siempre.
+ *
+ * ┌─ LA IDENTIDAD VA LA ÚLTIMA (PV1) ───────────────────────────────────────────────────────────────┐
+ * │ La decide `puedeParticiparPorIdentidad` (la misma función pura que la del dinero), con las       │
+ * │ columnas de `User` en el MISMO `select` de siempre: cero consultas nuevas. Va DESPUÉS de nivel y │
+ * │ VIP a propósito: a quien le falta nivel no se le pide verificarse primero —cada verificación nos │
+ * │ cuesta, y se la haríamos hacer para encontrarse luego con la pared del nivel—.                    │
+ * └───────────────────────────────────────────────────────────────────────────────────────────────────┘
  */
 async function motivoDeBloqueoDelReto(
   db: Db,
   entrada: { challengeId: string; userId: string },
-): Promise<MotivoBloqueo | null> {
+): Promise<Bloqueo | null> {
   const [reto, usuario] = await Promise.all([
     db.challenge.findUnique({
       where: { id: entrada.challengeId },
       select: { nivelMinimo: true, soloVip: true },
     }),
-    db.user.findUnique({ where: { id: entrada.userId }, select: { pointsBalance: true } }),
+    db.user.findUnique({
+      where: { id: entrada.userId },
+      select: { pointsBalance: true, ...SELECT_IDENTIDAD },
+    }),
   ]);
   // Si falta cualquiera de los dos, NO se bloquea: el reto inexistente ya lo rechaza quien llama, y
   // vetar por un dato que no se pudo leer sería inventarse un motivo.
   if (!reto || !usuario) return null;
 
-  if (!puedeParticiparPorNivel(usuario.pointsBalance, reto.nivelMinimo)) return "NIVEL";
+  if (!puedeParticiparPorNivel(usuario.pointsBalance, reto.nivelMinimo)) return { motivo: "NIVEL" };
 
   if (reto.soloVip) {
     // Import dinámico y SOLO si el reto es exclusivo: la inmensa mayoría no lo son, y así esto no
     // añade una consulta a la suscripción en cada subida del producto entero.
     const { esVipActivoDe } = await import("./vip");
-    if (!(await esVipActivoDe(db, entrada.userId))) return "SOLO_VIP";
+    if (!(await esVipActivoDe(db, entrada.userId))) return { motivo: "SOLO_VIP" };
   }
+
+  const { puedeParticiparPorIdentidad } = await import("@/server/identidad-verificada");
+  const identidad = puedeParticiparPorIdentidad(usuario);
+  if (!identidad.participa) return { motivo: "IDENTIDAD", identidad: identidad.motivo };
 
   return null;
 }
@@ -129,8 +151,8 @@ export async function iniciarParticipacion(
   // NIVEL y SOLO VIP: la autoridad está AQUÍ, dentro de la transacción, no en la guarda barata de
   // fuera. El cliente puede no pintar el candado, o pintarlo y que alguien llame al endpoint igual
   // —y en un reto exclusivo eso es exactamente lo que alguien intentará—.
-  const motivoReto = await motivoDeBloqueoDelReto(tx, { challengeId, userId });
-  if (motivoReto) return { modo: "bloqueada", motivo: motivoReto };
+  const bloqueo = await motivoDeBloqueoDelReto(tx, { challengeId, userId });
+  if (bloqueo) return { modo: "bloqueada", ...bloqueo };
 
   if (!existente) return crearPrimera();
 
@@ -178,7 +200,7 @@ export async function iniciarParticipacion(
 export async function puedeParticipar(
   db: Db,
   entrada: { challengeId: string; userId: string },
-): Promise<{ puede: true } | { puede: false; motivo: MotivoBloqueo }> {
+): Promise<{ puede: true } | ({ puede: false } & Bloqueo)> {
   const existente = await db.submission.findUnique({
     where: { challengeId_userId: entrada },
     select: { retiradaMotivo: true },
@@ -189,8 +211,8 @@ export async function puedeParticipar(
   // Por eso ya no mira el estado del vídeo, y por eso la puerta de nivel la resuelven las dos con la
   // misma función en vez de cada una por su cuenta.
   if (existente?.retiradaMotivo === "MODERACION") return { puede: false, motivo: "MODERACION" };
-  const motivoReto = await motivoDeBloqueoDelReto(db, entrada);
-  if (motivoReto) return { puede: false, motivo: motivoReto };
+  const bloqueo = await motivoDeBloqueoDelReto(db, entrada);
+  if (bloqueo) return { puede: false, ...bloqueo };
   return { puede: true };
 }
 

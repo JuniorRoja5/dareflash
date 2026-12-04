@@ -4,7 +4,7 @@ import { mutatingRoute } from "@/server/auth/mutating-route";
 import { apiError, apiOk, rateLimitKey } from "@/server/http/api";
 // SOLO EL TIPO: se borra al compilar, asi que no arrastra el modulo server-only al ambito de modulo
 // (la regla del despliegue sigue intacta; los VALORES se siguen importando dentro del handler).
-import type { MotivoBloqueo } from "@/server/services/participacion";
+import type { Bloqueo } from "@/server/services/participacion";
 import { MARCA } from "@/config/marca";
 import { frase, textosApi } from "@/server/http/textos-api";
 
@@ -40,13 +40,17 @@ export const POST = mutatingRoute(async (req, { user, env, prisma }) => {
   const { iniciarParticipacion, puedeParticipar } = await import("@/server/services/participacion");
   const { mensajeNivelInsuficiente, NIVEL_MINIMO_ABIERTO } = await import("@/lib/nivel-reto");
   const { sanearError } = await import("@/server/observability/sanitize-error");
+  const { rechazoIdentidad } = await import("@/server/http/identidad-api");
 
   /**
    * El rechazo, en copy HUMANO y en UN solo sitio: lo usan la guarda barata de antes de tocar Bunny y
    * la transaccion, que es la autoridad. Dos textos distintos para el mismo motivo serian dos
    * explicaciones distintas del mismo no.
    */
-  const rechazo = (motivo: MotivoBloqueo, nivelMinimo: string) => {
+  const rechazo = (bloqueo: Bloqueo, nivelMinimo: string) => {
+    const { motivo } = bloqueo;
+    // LA IDENTIDAD (PV1): su código y su texto salen de UN sitio, el mismo que el del dinero.
+    if (bloqueo.motivo === "IDENTIDAD") return rechazoIdentidad(t, bloqueo.identidad, "participar");
     if (motivo === "NIVEL") {
       return apiError("NIVEL_INSUFICIENTE", frase(t, mensajeNivelInsuficiente(nivelMinimo)), 409);
     }
@@ -110,7 +114,7 @@ export const POST = mutatingRoute(async (req, { user, env, prisma }) => {
     // encima bloqueaba el reintento. La de abajo se queda como AUTORIDAD: entre las dos puede cambiar
     // el estado, y la unica comprobacion que no tiene carrera es la que esta dentro de la transaccion.
     const elegible = await puedeParticipar(prisma, { challengeId, userId: user.userId });
-    if (!elegible.puede) return rechazo(elegible.motivo, nivelMinimoReto);
+    if (!elegible.puede) return rechazo(elegible, nivelMinimoReto);
   }
 
   // Rate-limit por usuario, consumido ANTES de tocar Bunny (no se crean objetos en masa).
@@ -144,7 +148,7 @@ export const POST = mutatingRoute(async (req, { user, env, prisma }) => {
           bunnyGuid: guid,
           title: tituloUsuario,
         });
-        if (r.modo === "bloqueada") return { tipo: "bloqueada" as const, motivo: r.motivo };
+        if (r.modo === "bloqueada") return { tipo: "bloqueada" as const, bloqueo: r };
         await escribirEstado(tx, CONFIRM_WAKE_KEY, String(Date.now()));
         return { tipo: "ok" as const, videoDbId: r.videoId, esReemplazo: r.modo === "reemplazo" };
       }
@@ -168,7 +172,7 @@ export const POST = mutatingRoute(async (req, { user, env, prisma }) => {
       // entonces si queda un huerfano que barre la limpieza; el caso normal ya se rechazo arriba SIN
       // crear nada en Bunny. El MOTIVO viaja desde la transaccion: el mensaje es el mismo que habria
       // dado la guarda de fuera, no uno generico.
-      return rechazo(resultado.motivo, nivelMinimoReto);
+      return rechazo(resultado.bloqueo, nivelMinimoReto);
     }
 
     // 3. La credencial de corta duracion (sin la clave de API) + el id de la fila Video (ADITIVO) + si

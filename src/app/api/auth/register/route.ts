@@ -65,7 +65,8 @@ export async function POST(req: Request) {
   // LA PUERTA DE EDAD, EN UN SOLO SITIO Y EN EL SERVIDOR. El `<input type="date">` del formulario
   // no es una barrera: cualquiera puede mandar el JSON a mano. Y es DECLARADA — se cree lo que
   // escribe la persona, no se verifica—, asi que ni esto ni la casilla autorizan a cobrar nada:
-  // eso lo decidira Stripe Connect al reclamar, con documento. Ver `EDAD_MIN_USO`.
+  // eso lo decide la verificacion de identidad (Didit, con documento: `habilitacionIdentidad`).
+  // Ver `EDAD_MIN_USO`.
   const ahora = new Date();
   const nacimiento = leerFechaNacimiento(parsed.data.birthDate, ahora);
   if (!nacimiento) return apiError("VALIDATION", t("revisaTuFecha"), 400);

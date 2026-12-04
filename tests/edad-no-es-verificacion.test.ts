@@ -1,20 +1,24 @@
 /**
  * LA EDAD DECLARADA NO ES VERIFICACIÓN, Y NO AUTORIZA A COBRAR.
  *
- * Es el invariante que el encargo pedía que no se rompiera, y es de los que se rompen SOLOS: dentro
- * de unos meses, construyendo la Fase 7, alguien va a necesitar "comprobar que el usuario es mayor
- * antes de pagarle" y va a tener `birthDate` a mano. Funcionará. Y será falso: nadie ha visto un
- * documento, así que esa columna no prueba la edad de nadie — la prueba la hace Stripe Connect al
- * reclamar, con identidad real.
+ * Es el invariante que el encargo pedía que no se rompiera, y es de los que se rompen SOLOS: alguien
+ * va a necesitar "comprobar que el usuario es mayor antes de pagarle" y va a tener `birthDate` a mano.
+ * Funcionará. Y será falso: nadie ha visto un documento, así que esa columna no prueba la edad de
+ * nadie. La prueba la hace DIDIT, con documento, prueba de vida y cara (PV): su resultado es la
+ * puerta de identidad (`habilitacionIdentidad`, columnas `identidad*` de `User`).
  *
- * TRES COSAS SE VIGILAN, y las tres se pueden deshacer en silencio:
+ * CUATRO COSAS SE VIGILAN, y las cuatro se pueden deshacer en silencio:
  *   1. UNA SOLA CONSTANTE de edad. Dos umbrales para la misma puerta = mover uno y olvidar el otro.
  *   2. EL NÚMERO NO SE ESCRIBE A MANO en la ruta, el formulario ni el copy.
  *   3. NI LA COLUMNA NI LA CONSTANTE aparecen en el camino del DINERO, y ningún copy de la zona
  *      dice "verificada".
+ *   4. (PV1) EL CAMINO DEL DINERO LEE LA IDENTIDAD VERIFICADA, Y SOLO ELLA: pedir una retirada y
+ *      guardar o cambiar un método de pago pasan por `puedeCobrar`, y ni ellos ni la puerta leen la
+ *      edad declarada.
  *
  * Para romperlo: resucitar `MIN_AGE_YEARS` (rojo); escribir `>= 18` en la ruta (rojo); leer
- * `birthDate` desde `ledger.ts` (rojo); escribir "edad verificada" en el registro (rojo).
+ * `birthDate` desde `ledger.ts` (rojo); escribir "edad verificada" en el registro (rojo); quitar
+ * `puedeCobrar` de `retirada.ts` o leer `birthDate` en la puerta de identidad (rojo 4).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -171,6 +175,39 @@ describe("no toca el camino del dinero", () => {
   it("y el ledger SÍ existe y mueve dinero: el detector no está mirando un fichero vacío", () => {
     // Sin este control, renombrar `ledger.ts` dejaría la comprobación de arriba en verde eterno.
     expect(LEDGER).toContain("applyWallet");
+  });
+});
+
+describe("el camino del dinero lee la identidad verificada, y solo ella (PV1)", () => {
+  const DINERO = [
+    ["src", "server", "services", "retirada.ts"],
+    ["src", "server", "services", "metodos-pago.ts"],
+  ];
+  /** La puerta de identidad, entera: la función pura y su lado del servidor. */
+  const PUERTA = [
+    ["src", "lib", "identidad-verificada.ts"],
+    ["src", "server", "identidad-verificada.ts"],
+  ];
+  const EDAD_DECLARADA = ["birthDate", "EDAD_MIN_USO", "declaraEdadMinima", "terminosAceptadosEn"];
+
+  it.each(DINERO.map((p) => p.join("/")))("%s pasa por `puedeCobrar`", (rel) => {
+    expect(codigo(...rel.split("/")), "el dinero no pregunta a la puerta").toMatch(
+      /\bpuedeCobrar\s*\(/,
+    );
+  });
+
+  it.each([...DINERO, ...PUERTA].map((p) => p.join("/")))("%s no lee la edad declarada", (rel) => {
+    const src = codigo(...rel.split("/"));
+    for (const prohibido of EDAD_DECLARADA) {
+      expect(src, `${rel} lee ${prohibido}`).not.toContain(prohibido);
+    }
+  });
+
+  it("y la puerta decide con las columnas de la identidad verificada", () => {
+    const puerta = codigo("src", "lib", "identidad-verificada.ts");
+    for (const columna of ["identidadAprobadaId", "identidadAprobadaEntorno", "identidadMenorEn"]) {
+      expect(puerta, `la puerta no mira ${columna}`).toContain(columna);
+    }
   });
 });
 

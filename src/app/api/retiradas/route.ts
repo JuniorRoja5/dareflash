@@ -72,6 +72,11 @@ export const POST = mutatingRoute(async (req, { prisma }) => {
     clave: cuerpo.data.clave,
   });
 
+  // LA IDENTIDAD (PV1): su código y su texto salen de UN sitio, el mismo que el de la subida.
+  if (!r.ok && r.rechazo === "IDENTIDAD" && r.identidad) {
+    const { rechazoIdentidad } = await import("@/server/http/identidad-api");
+    return rechazoIdentidad(t, r.identidad, "cobrar");
+  }
   if (!r.ok) {
     const mensaje = t(MENSAJE[r.rechazo ?? ""] ?? "retiradaNoRegistrada");
     // 409 y no 400: el cuerpo era válido; lo que no cuadra es el estado (saldo, mínimo, método).

@@ -32,6 +32,11 @@ export const POST = mutatingRoute(async (req, { prisma }) => {
   if (!cuerpo.ok) return apiError(cuerpo.codigo, frase(t, cuerpo.mensaje), 400);
 
   const r = await guardarMetodoPago(prisma, { userId, destino: cuerpo.destino });
+  // LA IDENTIDAD (PV1): su código y su texto salen de UN sitio, el mismo que el de la subida.
+  if (!r.ok && r.rechazo === "IDENTIDAD") {
+    const { rechazoIdentidad } = await import("@/server/http/identidad-api");
+    return rechazoIdentidad(t, r.identidad, "cobrar");
+  }
   if (!r.ok) {
     return apiError(
       r.rechazo,

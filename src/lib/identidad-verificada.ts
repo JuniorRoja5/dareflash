@@ -36,6 +36,13 @@ export const SELECT_IDENTIDAD = {
   identidadMenorEn: true,
 } as const;
 
+/** Una cuenta sin nada verificado: lo que se decide cuando no hay fila que leer. */
+export const FILA_SIN_IDENTIDAD: FilaIdentidad = {
+  identidadAprobadaId: null,
+  identidadAprobadaEntorno: null,
+  identidadMenorEn: null,
+};
+
 export interface ConfigIdentidad {
   /** `VERIFICACION_IDENTIDAD_EXIGIDA`: la puerta encendida. */
   exigida: boolean;

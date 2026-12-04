@@ -18,8 +18,8 @@ import { fraseDeError, motivoDeError } from "@/lib/mensajes-error";
  * casilla y el `type="date"` no paran a nadie que mande el JSON a mano.
  *
  * LA EDAD ES DECLARADA, NO VERIFICADA, y el copy lo dice así ("confirmo que soy mayor de edad"):
- * aquí nadie enseña un documento. Quien verifica de verdad es Stripe Connect al reclamar un premio,
- * que es otra puerta y otro momento. La respuesta del endpoint es UNIFORME (sin enumeración): tanto si el correo es nuevo
+ * aquí nadie enseña un documento. Quien verifica de verdad es Didit, con documento, antes de
+ * participar en un reto con premio o de cobrar (`habilitacionIdentidad`): otra puerta y otro momento. La respuesta del endpoint es UNIFORME (sin enumeración): tanto si el correo es nuevo
  * como si ya existía, contesta "te hemos enviado un mensaje" —y es verdad en los dos casos: la
  * verificación o el aviso «ya tienes cuenta»—. Aquí NO se redirige ni se inicia sesión: se pide al
  * usuario que mire su correo. Cada error se MAPEA a copy humano.

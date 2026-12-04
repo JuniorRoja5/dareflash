@@ -957,8 +957,9 @@ export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000; // 30 min
  * │ La persona escribe su fecha y marca una casilla. Nadie ha visto un documento, asi que esto no │
  * │ es verificacion de edad y no autoriza a COBRAR nada.                                          │
  * │                                                                                               │
- * │ La verificacion de verdad —documento, identidad, contra listas— la hace STRIPE CONNECT cuando │
- * │ alguien va a reclamar un premio, en otro momento y con otras consecuencias. Son dos puertas   │
+ * │ La verificacion de verdad —documento, prueba de vida y cara— la hace DIDIT antes de participar│
+ * │ en un reto con premio o de cobrar (`VERIFICACION_IDENTIDAD_EXIGIDA`, `habilitacionIdentidad`), │
+ * │ en otro momento y con otras consecuencias. Son dos puertas                                    │
  * │ distintas: que esta este pasada no dice NADA sobre aquella, y ningun codigo puede tratar      │
  * │ `fechaNacimiento` como permiso para mover dinero.                                             │
  * │                                                                                               │
