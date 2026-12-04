@@ -56,7 +56,11 @@ export function decidirTransicion(status: number, length: number, maxSeg: number
  *    desde PENDING, y un video solo sale de PENDING una vez;
  *  - el HITO de videos publicados, DESPUES de la transaccion (sus puntos abren la suya y Prisma no
  *    anida). Antes vivia solo en el sondeo, y un video rescatado no sumaba su hito hasta la siguiente
- *    publicacion del usuario.
+ *    publicacion del usuario;
+ *  - la PARTICIPACION ligada al video (`publicarParticipacionSiProcede`: publica la primera o completa
+ *    el reemplazo), tambien DESPUES de la transaccion. Vivia en el bucle del sondeo, asi que un video
+ *    que RESCATABA la reconciliacion de abandonados quedaba PUBLISHED con su participacion en PENDING:
+ *    invisible en el reto para siempre. Lo vigila `tests/barrido-publica-participacion`.
  */
 export async function aplicarTransicion(
   db: PrismaClient,
@@ -107,6 +111,17 @@ export async function aplicarTransicion(
       await marcarDiaActivo(db, hecho.userId);
     } catch (e) {
       console.error(`[transicion] hito de vídeos de ${hecho.userId}: ${sanearError(e)}`);
+    }
+  }
+  // LA PARTICIPACION, en su propio `try`: que falle el hito no puede dejarla sin publicar, ni al
+  // reves. Idempotente (un segundo intento no hace nada). Si falla, se anota: un reemplazo lo completa
+  // tambien el cliente (`confirmar-reemplazo`); una primera participacion se queda en PENDING.
+  if (hecho.count > 0 && t.destino === "PUBLISHED") {
+    try {
+      const { publicarParticipacionSiProcede } = await import("./participacion");
+      await publicarParticipacionSiProcede(db, videoId);
+    } catch (e) {
+      console.error(`[transicion] participación del vídeo ${videoId}: ${sanearError(e)}`);
     }
   }
   return hecho.count;
@@ -179,21 +194,12 @@ export async function confirmarVideosPendientes(
       continue;
     }
 
-    // El aviso al dueño y el hito de vídeos van DENTRO de `aplicarTransicion` (ver su comentario):
-    // así salen también cuando es la reconciliación la que publica, no solo este sondeo.
+    // El aviso al dueño, el hito de vídeos y la participación van DENTRO de `aplicarTransicion` (ver
+    // su comentario): así salen también cuando es la reconciliación la que publica, no solo este sondeo.
     const count = await aplicarTransicion(db, v.id, t, info.thumbnailFileName);
     if (count > 0) {
-      if (t.destino === "PUBLISHED") {
-        publicados += 1;
-        // Recién publicado: publica su participación (primera) o completa el reemplazo (red de
-        // seguridad si el cliente se fue). Independiente por vídeo: un fallo aquí no corta el barrido.
-        try {
-          const { publicarParticipacionSiProcede } = await import("./participacion");
-          await publicarParticipacionSiProcede(db, v.id);
-        } catch (e) {
-          opts.log?.(`[confirm] participación de ${v.id} no pudo publicarse: ${sanearError(e)}`);
-        }
-      } else fallidos += 1;
+      if (t.destino === "PUBLISHED") publicados += 1;
+      else fallidos += 1;
     }
   }
 
