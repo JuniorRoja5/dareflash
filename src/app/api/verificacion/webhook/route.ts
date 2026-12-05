@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * └──────────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  * Todo lo que decide está en `procesarWebhookDidit` (`services/verificacion-webhook`). Aquí solo se lee
- * el cuerpo crudo (con su tope, antes de nada) y se traduce el resultado a una respuesta. 200 para todo
+ * el cuerpo crudo (con un tope que corta la lectura, antes de nada) y se traduce el resultado a una respuesta. 200 para todo
  * lo que no hay que reintentar —también lo ajeno y lo desconocido—, 401 si no es de Didit, 503 si falta
  * nuestra configuración.
  */
@@ -25,15 +25,15 @@ export async function POST(req: Request) {
   const { configWebhookDidit } = await import("@/server/didit-config");
   const { procesarWebhookDidit } = await import("@/server/services/verificacion-webhook");
   const { sanearError } = await import("@/server/observability/sanitize-error");
+  const { leerCuerpoConTope } = await import("@/server/http/leer-cuerpo-con-tope");
 
-  // EL TOPE, ANTES DE LEER: un `Content-Length` que ya lo pasa no se lee. (Sin cabecera, o mintiendo,
-  // lo vuelve a mirar el servicio sobre lo leído.)
-  const declarado = Number(req.headers.get("content-length") ?? "0");
-  if (declarado > VERIFICACION_WEBHOOK_MAX_BYTES) {
+  // CRUDO (la firma es sobre estos bytes exactos) y CON UN TOPE QUE CORTA LA LECTURA: un cuerpo de más
+  // —declarado, `chunked` o mintiendo— se deja de leer en cuanto pasa el tope (`leerCuerpoConTope`).
+  // Leerlo entero antes de mirarlo dejaba a esta ruta sin autenticar agotar la memoria del servidor.
+  const cuerpo = await leerCuerpoConTope(req, VERIFICACION_WEBHOOK_MAX_BYTES);
+  if (cuerpo === "DEMASIADO_GRANDE") {
     return apiError("DEMASIADO_GRANDE", t("cuerpoDeLaPeticionInvalido"), 413);
   }
-  // CRUDO: la firma es sobre estos bytes exactos.
-  const cuerpo = new Uint8Array(await req.arrayBuffer());
 
   try {
     const r = await procesarWebhookDidit(
