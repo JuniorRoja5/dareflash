@@ -231,10 +231,19 @@ async function pedir(
     throw new DiditTransitorio(operacion, tiempo ? "tiempo agotado" : "fallo de red");
   }
   if (res.ok) return res;
-  if (res.status === 401 || res.status === 403)
+  // Un error cuyo cuerpo NO se va a leer se cancela antes de lanzar: si no, la conexión se queda
+  // retenida hasta que el recolector la suelte.
+  const descartar = () => res.body?.cancel().catch(() => {});
+  if (res.status === 401 || res.status === 403) {
+    await descartar();
     throw new DiditClaveRechazada(operacion, res.status);
-  if (res.status === 404) throw new DiditNoExiste(operacion);
+  }
+  if (res.status === 404) {
+    await descartar();
+    throw new DiditNoExiste(operacion);
+  }
   if (res.status === 429 || res.status >= 500) {
+    await descartar();
     throw new DiditTransitorio(operacion, `HTTP ${res.status}`);
   }
   if (res.status === 409) {
@@ -245,7 +254,9 @@ async function pedir(
       .then((j: unknown) => (j as { code?: unknown } | null)?.code)
       .catch(() => undefined);
     if (codigo === "in_filed_report") throw new DiditEnInforme(operacion);
+    throw new DiditError(operacion, `HTTP ${res.status}`);
   }
+  await descartar();
   throw new DiditError(operacion, `HTTP ${res.status}`);
 }
 

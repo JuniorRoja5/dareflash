@@ -9,6 +9,12 @@
  *    así que son abandonos CONFIRMADOS, y Didit no los cobra;
  *  - la sesión SIN TERMINAR que Didit va a reutilizar (una CREADA o EN_CURSO): con el mismo workflow y
  *    el mismo usuario, Didit devuelve esa misma sesión en vez de abrir otra. Es una como mucho.
+ *
+ * LO QUE SE ACEPTA (revisión del 5 dic), además de la carrera entre contar y apuntar que describe
+ * `services/verificacion`: si se perdió el webhook de una sesión que en realidad YA tenía resultado,
+ * aquí sigue figurando como CREADA o EN_CURSO, se descuenta como «la que Didit reutilizará», y Didit
+ * abre otra. Se cuela UN intento de más, como mucho uno, y lo corrige el barrido de reconciliación en
+ * cuanto sincroniza esa fila.
  */
 import {
   type EstadoVerificacion,
