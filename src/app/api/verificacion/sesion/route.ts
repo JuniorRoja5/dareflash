@@ -20,7 +20,8 @@ export const dynamic = "force-dynamic";
  *  2. Rate-limit por usuario y por IP, consumido ANTES de llamar a Didit.
  *  3. `prepararSesion`, con `User` bloqueado: ya verificado (409), menor (403), sin intentos (409).
  *  4. Didit, FUERA de la transacción. Si falla, 502 y no se apunta nada: no consume intento.
- *  5. Se apunta la sesión (o se reutiliza la fila si Didit devolvió una sin terminar).
+ *  5. Se apunta la sesión (o se reutiliza la fila si Didit devolvió una sin terminar). Si la sesión
+ *     resulta ser de OTRA cuenta, 502 y su URL no se entrega.
  *  6. Solo `{ url }`.
  */
 const CuerpoSchema = z.object({ siguiente: z.string().max(512).optional() }).strict();
@@ -101,12 +102,16 @@ export const POST = mutatingRoute(async (req, { env, prisma }) => {
     return apiError("VERIFICACION_NO_ABRE", t("verificacionNoAbre"), 502);
   }
 
-  await registrarSesion(prisma, {
+  const apuntada = await registrarSesion(prisma, {
     userId,
     diditSessionId: sesion.sessionId,
     entorno: config.entorno,
     estado: sesion.estado,
     siguiente: cuerpo.data.siguiente,
   });
+  // La sesión es de OTRA cuenta: su URL no se entrega nunca (la anomalía ya quedó en el log).
+  if (apuntada === "OTRA_CUENTA") {
+    return apiError("VERIFICACION_NO_ABRE", t("verificacionNoAbre"), 502);
+  }
   return apiOk({ url: sesion.url });
 });

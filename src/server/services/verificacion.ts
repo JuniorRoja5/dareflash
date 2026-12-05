@@ -61,8 +61,11 @@ export async function prepararSesion(
 
 /**
  * Apunta la sesión que devolvió Didit. Por `diditSessionId`: si Didit reutilizó una sesión sin
- * terminar, la fila ya existe y solo se actualiza adónde volver. Una fila de OTRA persona con ese id
- * (no puede pasar: el `vendor_data` es el id de quien la abre) no se toca.
+ * terminar, la fila ya existe y solo se actualiza adónde volver.
+ *
+ * UNA FILA DE OTRA PERSONA con ese id no se toca y devuelve `OTRA_CUENTA`: la ruta NO entrega la URL
+ * (sería la verificación de otra persona). No debería pasar —Didit reutiliza por `vendor_data`, que es
+ * el id de quien la abre—, pero si pasa es una fuga de datos y se corta aquí.
  */
 export async function registrarSesion(
   db: PrismaClient,
@@ -73,7 +76,7 @@ export async function registrarSesion(
     estado: EstadoVerificacion;
     siguiente: string | null | undefined;
   },
-): Promise<void> {
+): Promise<"APUNTADA" | "OTRA_CUENTA"> {
   const siguiente = esRutaLocalSegura(entrada.siguiente) ? entrada.siguiente : null;
   const existente = await db.verificacionIdentidad.findUnique({
     where: { diditSessionId: entrada.diditSessionId },
@@ -81,11 +84,13 @@ export async function registrarSesion(
   });
   if (existente) {
     if (existente.userId !== entrada.userId) {
-      console.error(`[verificacion] la sesión ${entrada.diditSessionId} es de otra cuenta`);
-      return;
+      console.error(
+        `[verificacion] ANOMALÍA: Didit devolvió la sesión ${entrada.diditSessionId}, que es de otra cuenta`,
+      );
+      return "OTRA_CUENTA";
     }
     await db.verificacionIdentidad.update({ where: { id: existente.id }, data: { siguiente } });
-    return;
+    return "APUNTADA";
   }
   try {
     await db.verificacionIdentidad.create({
@@ -98,10 +103,18 @@ export async function registrarSesion(
       },
     });
   } catch (e) {
-    // Dos peticiones con la misma sesión reutilizada a la vez: la otra ya la apuntó.
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return;
+    // Dos peticiones con la misma sesión reutilizada a la vez: la otra ya la apuntó. Se vuelve a mirar
+    // de quién es, por si la que ganó fuera de otra cuenta.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      const ganadora = await db.verificacionIdentidad.findUnique({
+        where: { diditSessionId: entrada.diditSessionId },
+        select: { userId: true },
+      });
+      return ganadora?.userId === entrada.userId ? "APUNTADA" : "OTRA_CUENTA";
+    }
     throw e;
   }
+  return "APUNTADA";
 }
 
 /** Lo que ve la persona de su verificación. Sin PII y sin el id de la sesión en Didit. */

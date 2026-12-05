@@ -344,3 +344,32 @@ describe("GET /api/verificacion/estado", () => {
     expect(cuerpo).toMatchObject({ estado: "APROBADA", habilitado: true });
   });
 });
+
+describe("la sesión de otra cuenta no se entrega (corrección del 5 dic)", () => {
+  it("Didit devuelve una sesión que ya es de otra cuenta → 502 y sin url", async () => {
+    const otra = await crearUsuario(prisma);
+    await prisma.verificacionIdentidad.create({
+      data: { userId: otra, diditSessionId: "sesion-ajena", entorno: "live", estado: "EN_CURSO" },
+    });
+    H.cliente = clienteDiditFalso({
+      crear: async () => ({
+        sessionId: "sesion-ajena",
+        url: "https://verify.didit.me/ajena",
+        estado: "EN_CURSO",
+      }),
+    });
+    const r = await pedir();
+    const cuerpo = (await r.json()) as Record<string, unknown>;
+    expect(r.status).toBe(502);
+    expect(cuerpo).not.toHaveProperty("url");
+    expect(JSON.stringify(cuerpo)).not.toContain("verify.didit.me");
+    // Y la fila ajena sigue siendo de su dueña.
+    expect(
+      (
+        await prisma.verificacionIdentidad.findUniqueOrThrow({
+          where: { diditSessionId: "sesion-ajena" },
+        })
+      ).userId,
+    ).toBe(otra);
+  });
+});
