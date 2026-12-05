@@ -1014,6 +1014,47 @@ export const VALORES_ENTORNO_DIDIT = ["live", "sandbox"] as const;
 export type EntornoDidit = (typeof VALORES_ENTORNO_DIDIT)[number];
 
 /**
+ * ┌─ LOS INTENTOS DE VERIFICACIÓN (PV2), EN LA BD ──────────────────────────────────────────────────┐
+ * │ Cada verificación que TERMINA le cuesta dinero a la plataforma (Didit cobra la que acaba en      │
+ * │ aprobada, rechazada o en revisión). El tope es estructural: se cuenta en la BD, con `User`        │
+ * │ bloqueado, al abrir la sesión. Cuentan TODAS las filas salvo las caducadas y abandonadas que ha  │
+ * │ confirmado el GET a Didit (esas no se cobran), y salvo la que Didit va a reutilizar (una sin      │
+ * │ terminar). Pasado el tope, soporte.                                                                │
+ * └───────────────────────────────────────────────────────────────────────────────────────────────────┘
+ */
+export const VERIFICACION_INTENTOS_VENTANA_MAX = 3;
+export const VERIFICACION_INTENTOS_VENTANA_MS = 30 * 24 * 60 * 60 * 1000; // 30 días
+export const VERIFICACION_INTENTOS_TOTAL_MAX = 5;
+
+/**
+ * Cuánto vale el enlace de una sesión de Didit (`session_expiration_time`, en SEGUNDOS; la doc admite
+ * de 3600 a 2419200). Dos horas: de sobra para hacerlo, y una sesión olvidada caduca el mismo día.
+ */
+export const VERIFICACION_SESION_EXPIRA_S = 7200;
+
+/** Tope de espera de una llamada a Didit. Pasado, es un fallo transitorio (se reintenta). */
+export const DIDIT_TIMEOUT_MS = 10_000;
+
+/**
+ * EL WEBHOOK DE DIDIT (PV2): tope del cuerpo (se lee entero para firmarlo; uno más grande es 413 antes
+ * de nada) y la ventana de tiempo de la firma (la doc: rechazar si |ahora − timestamp| > 300 s).
+ */
+export const VERIFICACION_WEBHOOK_MAX_BYTES = 2 * 1024 * 1024;
+export const VERIFICACION_WEBHOOK_VENTANA_S = 300;
+
+/**
+ * EL BARRIDO DE RECONCILIACIÓN DE VERIFICACIONES (PV2). Didit solo reintenta un webhook dos veces:
+ * un despliegue puede perder el aviso. Cada `CADENCIA` el worker encola una sincronización para:
+ * las sesiones sin decisión de más de `SIN_DECISION_MS`; las que están en revisión o reenviadas, como
+ * mucho cada `REVISION_CADA_MS`; y las decididas que aún no se han borrado en Didit. `LOTE` acota cuántas
+ * por pasada (cada una es una llamada a Didit).
+ */
+export const VERIFICACION_RECONCILIACION_CADENCIA_MS = 15 * 60 * 1000;
+export const VERIFICACION_RECONCILIACION_LOTE = 50;
+export const VERIFICACION_SIN_DECISION_MS = 30 * 60 * 1000;
+export const VERIFICACION_REVISION_CADA_MS = 6 * 60 * 60 * 1000;
+
+/**
  * GRACIA antes de que un reto borrado por el admin desaparezca del todo. Durante este plazo el reto ya
  * NO se ve en publico, pero sigue en el panel con su cuenta atras y se puede RESTAURAR: es la red
  * contra el borrado por error y contra las consecuencias de destruir algo que habia que conservar. El
@@ -1278,6 +1319,11 @@ export const RATE_LIMITS = {
   // Crear objeto de video en Bunny (credencial de subida). Cada peticion crea un objeto en Bunny
   // (coste + posible huerfano si se abandona): por USUARIO autenticado, acota la creacion en masa.
   CREATE_VIDEO_PER_USER: { limit: 10, windowMs: 60 * 60 * 1000 }, // 10 / hora por usuario
+  // Abrir una sesión de verificación de identidad en Didit (PV2). Cada una puede costar dinero si se
+  // termina: se acota ANTES de llamar a Didit, por usuario y por IP. El límite de intentos de verdad
+  // (`VERIFICACION_INTENTOS_*`) es otro, en la BD; esto frena el martilleo.
+  VERIFICACION_CREAR_POR_USUARIO: { limit: 5, windowMs: 60 * 60 * 1000 }, // 5 / hora por usuario
+  VERIFICACION_CREAR_POR_IP: { limit: 20, windowMs: 60 * 60 * 1000 }, // 20 / hora por IP
   // Editar el nombre del propio perfil (sesion autenticada). Barato (un UPDATE), pero se acota para
   // que nadie use el guardado como amplificador de escrituras; holgado para no molestar al legitimo.
   UPDATE_PROFILE_PER_USER: { limit: 20, windowMs: 15 * 60 * 1000 }, // 20 / 15 min por usuario
@@ -1690,6 +1736,10 @@ export const VALORES_JOB_TYPE = [
   // que es lo que de verdad protege. Escribe en NUESTRA BD con INSERT IGNORE sobre la UNIQUE de
   // Notification -> idempotente de verdad -> REQUEUE.
   "AVISO_AUTO_OCULTO",
+  // Sincroniza UNA sesión de verificación de identidad con Didit (PV2): lee la decisión con un GET,
+  // aplica lo que diga EN ESE MOMENTO (nunca el evento que la encoló) y borra la sesión en Didit.
+  // Idempotente de verdad (GET + escritura condicional + DELETE con el 404 como hecho) -> REQUEUE.
+  "VERIFICACION_SINCRONIZAR",
 ] as const;
 export type JobType = (typeof VALORES_JOB_TYPE)[number];
 

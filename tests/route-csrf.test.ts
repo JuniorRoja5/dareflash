@@ -43,6 +43,10 @@ const API_DIR = join(process.cwd(), "src", "app", "api");
 //  - empresa/creditos/webhook: el tercero de Stripe (P11), con SU PROPIO secreto
 //    (`STRIPE_WEBHOOK_SECRET_CREDITOS`). Abona créditos de publicidad comprados; sin firma, cualquier
 //    empresa se los regalaria con un `curl`.
+//  - verificacion/webhook: lo llama el SERVIDOR de Didit (PV2), como los de Stripe: sin navegador, ni
+//    Origin, ni cookie, ni token al que atar un CSRF. Su proteccion es la FIRMA (`DIDIT_WEBHOOK_SECRET`)
+//    sobre el cuerpo CRUDO, comprobada antes de leer nada, con su ventana de tiempo. Sin ella,
+//    cualquiera se daria por verificado con un `curl`.
 //  - empresa: el ALTA DE UNA EMPRESA crea la cuenta y la empresa juntas, asi que quien la llama
 //    todavia no tiene cuenta —exactamente como `auth/register`—. Lleva el mismo juego de
 //    protecciones que aquel: rate-limit por IP Y por direccion, politica de contrasena, casilla de
@@ -53,6 +57,7 @@ const EXEMPT = new Set([
   "boost/webhook",
   "vip/webhook",
   "empresa/creditos/webhook",
+  "verificacion/webhook",
   "auth/login",
   "auth/register",
   "auth/verify",

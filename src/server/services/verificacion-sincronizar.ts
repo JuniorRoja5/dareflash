@@ -1,0 +1,340 @@
+/**
+ * SINCRONIZAR UNA VERIFICACIÓN CON DIDIT (PV2) — server-only. El handler del job
+ * `VERIFICACION_SINCRONIZAR` y el barrido que lo encola cuando un aviso se pierde.
+ *
+ * ┌─ APLICA LO QUE DICE EL GET, NUNCA EL EVENTO ───────────────────────────────────────────────────┐
+ * │ El job no sabe qué evento lo encoló: lee la decisión de Didit EN ESE MOMENTO y aplica eso. Un     │
+ * │ «Declined» viejo que llega tarde, con Didit ya en «Approved», deja la fila APROBADA. Y nunca se   │
+ * │ baja de estado: una fila ya borrada en Didit (`purgadaEn`) no se vuelve a tocar, y una aprobación │
+ * │ más antigua no pisa a una más nueva.                                                              │
+ * └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+ *
+ * «PROCESAR Y PURGAR» (decisión del 4 dic): en cuanto hay un resultado que no va a cambiar, la sesión
+ * se BORRA en Didit (documento, fotos, cara). Lo que NO se purga: «In Review» (la revisa una persona en
+ * la consola), «Resubmitted» (no debería darse: se avisa) y una aprobación sin nombre o sin fecha de
+ * nacimiento (es configuración NUESTRA del workflow, que hay que arreglar; se avisa y falla cerrada).
+ *
+ * El job es idempotente de verdad (GET + escrituras condicionadas + DELETE con el 404 como hecho), así
+ * que el reaper lo REENCOLA.
+ */
+import "server-only";
+
+import {
+  type EstadoVerificacion,
+  VERIFICACION_RECONCILIACION_CADENCIA_MS,
+  VERIFICACION_REVISION_CADA_MS,
+  VERIFICACION_SIN_DECISION_MS,
+} from "@/config/constants";
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { cifrarNombreVerificado } from "@/server/security/cifrado-pagos";
+
+import {
+  type ClienteDidit,
+  type ConfigDidit,
+  type DecisionDidit,
+  DiditClaveRechazada,
+  DiditEnInforme,
+  DiditNoExiste,
+} from "./didit";
+import { TIPO_JOB_VERIFICACION } from "./verificacion-webhook";
+
+const anomalia = (sessionId: string, que: string) =>
+  console.error(`[verificacion] ANOMALÍA en la sesión ${sessionId}: ${que}`);
+
+/** Escribe en la fila SOLO si no está purgada (una fila borrada en Didit ya no cambia). */
+async function actualizarFila(
+  db: PrismaClient,
+  id: string,
+  data: Prisma.VerificacionIdentidadUpdateManyMutationInput,
+): Promise<void> {
+  await db.verificacionIdentidad.updateMany({ where: { id, purgadaEn: null }, data });
+}
+
+/**
+ * LA APROBACIÓN, Y SU ÚNICO ESCRITOR. Es la única función que escribe `identidadAprobadaId`,
+ * `identidadAprobadaEntorno` y `nombreVerificadoCifrado` (lo vigila `tests/verificacion-escritores`),
+ * y las escribe JUNTAS, en una transacción con `User` bloqueado:
+ *  - la fila se lee con `where: { id, userId }`: una fila de OTRA persona no aprueba a nadie;
+ *  - solo si no había aprobación, o esta fila es más reciente (`creadaEn`) que la aprobada: una
+ *    aprobación vieja que se sincroniza tarde no pisa a una nueva.
+ * La fila queda APROBADA y decidida en cualquier caso (es lo que dijo Didit).
+ */
+export async function aplicarAprobacion(
+  db: PrismaClient,
+  entrada: {
+    verificacionId: string;
+    userId: string;
+    nombre: { nombre: string; apellidos: string };
+    ahora: Date;
+  },
+): Promise<{ aplicada: boolean }> {
+  // Se cifra ANTES de la transacción: dentro solo van las escrituras.
+  const nombreCifrado = cifrarNombreVerificado(
+    `${entrada.nombre.nombre} ${entrada.nombre.apellidos}`,
+  );
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT \`id\` FROM \`User\` WHERE \`id\` = ${entrada.userId} FOR UPDATE`;
+    const fila = await tx.verificacionIdentidad.findFirst({
+      where: { id: entrada.verificacionId, userId: entrada.userId },
+      select: { id: true, entorno: true, creadaEn: true, decididaEn: true },
+    });
+    if (!fila) return { aplicada: false };
+    await tx.verificacionIdentidad.updateMany({
+      where: { id: fila.id, purgadaEn: null },
+      data: {
+        estado: "APROBADA",
+        estadoEn: entrada.ahora,
+        ...(fila.decididaEn ? {} : { decididaEn: entrada.ahora }),
+      },
+    });
+    const u = await tx.user.findUnique({
+      where: { id: entrada.userId },
+      select: { identidadAprobadaId: true },
+    });
+    if (u?.identidadAprobadaId && u.identidadAprobadaId !== fila.id) {
+      const actual = await tx.verificacionIdentidad.findUnique({
+        where: { id: u.identidadAprobadaId },
+        select: { creadaEn: true },
+      });
+      if (actual && actual.creadaEn.getTime() > fila.creadaEn.getTime()) return { aplicada: false };
+    }
+    await tx.user.update({
+      where: { id: entrada.userId },
+      data: {
+        identidadAprobadaId: fila.id,
+        identidadAprobadaEntorno: fila.entorno,
+        nombreVerificadoCifrado: nombreCifrado,
+      },
+    });
+    return { aplicada: true };
+  });
+}
+
+/**
+ * APROBADO EN DIDIT PERO MENOR según la fecha de nacimiento del documento: bloqueo definitivo. Se apunta
+ * cuándo se supo (si no estaba ya) y NADA de la aprobación en `User`: ni el id, ni el nombre.
+ */
+async function marcarMenor(
+  db: PrismaClient,
+  entrada: { verificacionId: string; userId: string; ahora: Date },
+): Promise<void> {
+  await db.$transaction(async (tx) => {
+    await tx.user.updateMany({
+      where: { id: entrada.userId, identidadMenorEn: null },
+      data: { identidadMenorEn: entrada.ahora },
+    });
+    await tx.verificacionIdentidad.updateMany({
+      where: { id: entrada.verificacionId, userId: entrada.userId, purgadaEn: null },
+      data: { estado: "APROBADA", estadoEn: entrada.ahora, decididaEn: entrada.ahora },
+    });
+  });
+}
+
+/** Borra la sesión en Didit y lo apunta. Un 409 (informe regulatorio) se avisa y NO se marca. */
+async function purgar(
+  db: PrismaClient,
+  deps: { cliente: ClienteDidit; config: ConfigDidit },
+  fila: { id: string; diditSessionId: string },
+  ahora: Date,
+): Promise<void> {
+  try {
+    await deps.cliente.borrarSesion(deps.config, fila.diditSessionId);
+  } catch (e) {
+    if (e instanceof DiditEnInforme) {
+      // Didit no la borra mientras forme parte de un informe regulatorio: se avisa, y el barrido lo
+      // volverá a intentar (no se marca como borrada, porque no lo está).
+      anomalia(fila.diditSessionId, "está en un informe regulatorio (409): no se ha podido borrar");
+      return;
+    }
+    throw e;
+  }
+  await db.verificacionIdentidad.updateMany({
+    where: { id: fila.id, purgadaEn: null },
+    data: { purgadaEn: ahora },
+  });
+}
+
+export interface DepsSincronizar {
+  cliente: ClienteDidit;
+  config: ConfigDidit;
+}
+
+/** El handler del job: lee la decisión de Didit y aplica lo que diga. Lanza si hay que reintentar. */
+export async function sincronizarVerificacion(
+  db: PrismaClient,
+  deps: DepsSincronizar,
+  verificacionId: string,
+  ahora: Date,
+): Promise<void> {
+  const fila = await db.verificacionIdentidad.findUnique({
+    where: { id: verificacionId },
+    select: {
+      id: true,
+      userId: true,
+      diditSessionId: true,
+      entorno: true,
+      estado: true,
+      decididaEn: true,
+      purgadaEn: true,
+      user: { select: { deletedAt: true } },
+    },
+  });
+  // Una fila ya borrada en Didit no cambia nunca más.
+  if (!fila || fila.purgadaEn) return;
+
+  // LA CUENTA SE BORRÓ: se borra la sesión en Didit y se apunta; en `User` no se escribe nada.
+  if (fila.user.deletedAt) {
+    await purgar(db, deps, fila, ahora);
+    return;
+  }
+  // Una sesión de otro entorno no se lee con estas claves: se deja como está.
+  if (fila.entorno !== deps.config.entorno) {
+    anomalia(fila.diditSessionId, "es de otro entorno de Didit");
+    return;
+  }
+
+  let d: DecisionDidit;
+  try {
+    d = await deps.cliente.leerDecision(deps.config, fila.diditSessionId, ahora);
+  } catch (e) {
+    if (e instanceof DiditNoExiste) {
+      // Didit ya no la tiene (caducó y se borró, o la borró alguien): caducada, y nada que purgar.
+      await actualizarFila(db, fila.id, { estado: "CADUCADA", estadoEn: ahora, purgadaEn: ahora });
+      return;
+    }
+    if (e instanceof DiditClaveRechazada) {
+      console.error("[verificacion] clave de Didit rechazada: revisa DIDIT_API_KEY y sus permisos");
+    }
+    throw e;
+  }
+
+  if ((d.entorno !== null && d.entorno !== fila.entorno) || d.vendorData !== fila.userId) {
+    anomalia(fila.diditSessionId, "la decisión es de otro entorno o de otra cuenta");
+    return;
+  }
+
+  const decidida = (estado: EstadoVerificacion) => ({
+    estado,
+    estadoEn: ahora,
+    ...(fila.decididaEn ? {} : { decididaEn: ahora }),
+  });
+
+  switch (d.estado) {
+    case "APROBADA": {
+      if (d.mayorDeEdad === false) {
+        await marcarMenor(db, { verificacionId: fila.id, userId: fila.userId, ahora });
+        anomalia(fila.diditSessionId, "aprobada, pero menor de edad según el documento");
+        await purgar(db, deps, fila, ahora);
+        return;
+      }
+      if (!d.nombre || d.mayorDeEdad === null) {
+        // FALLA CERRADA: sin nombre o sin fecha no se habilita, y no se purga (hay que poder mirarla).
+        anomalia(fila.diditSessionId, "aprobada sin nombre o sin fecha de nacimiento (workflow)");
+        return;
+      }
+      await aplicarAprobacion(db, {
+        verificacionId: fila.id,
+        userId: fila.userId,
+        nombre: d.nombre,
+        ahora,
+      });
+      await purgar(db, deps, fila, ahora);
+      return;
+    }
+    case "RECHAZADA":
+      await actualizarFila(db, fila.id, decidida("RECHAZADA"));
+      await purgar(db, deps, fila, ahora);
+      return;
+    case "EN_REVISION":
+      // La revisa una persona en la consola de Didit: NO se purga.
+      await actualizarFila(db, fila.id, decidida("EN_REVISION"));
+      return;
+    case "REENVIADA":
+      // No debería pasar (la regla es aprobar o rechazar, nunca pedir que se repita): no se purga.
+      await actualizarFila(db, fila.id, { estado: "REENVIADA", estadoEn: ahora });
+      anomalia(fila.diditSessionId, "Didit pidió repetir la verificación (Resubmit)");
+      return;
+    case "CADUCADA":
+    case "ABANDONADA":
+      // No cuentan como intento. Se purga: un abandono puede tener imágenes.
+      await actualizarFila(db, fila.id, { estado: d.estado, estadoEn: ahora });
+      await purgar(db, deps, fila, ahora);
+      return;
+    case "DOCUMENTO_CADUCADO":
+      // Sin efecto en `User`: la verificación no caduca (decisión del 4 dic).
+      await actualizarFila(db, fila.id, { estado: "DOCUMENTO_CADUCADO", estadoEn: ahora });
+      return;
+    case "CREADA":
+    case "EN_CURSO":
+      if (fila.estado !== d.estado) {
+        await actualizarFila(db, fila.id, { estado: d.estado, estadoEn: ahora });
+      }
+      return;
+  }
+}
+
+/**
+ * EL BARRIDO DE RECONCILIACIÓN: encola una sincronización para lo que se haya quedado atascado. La
+ * clave lleva el TRAMO de tiempo, así que una misma fila se encola como mucho una vez por tramo.
+ */
+export async function reconciliarVerificaciones(
+  db: PrismaClient,
+  opciones: { ahora: Date; lote: number },
+): Promise<{ encolados: number }> {
+  const { ahora, lote } = opciones;
+  const t = ahora.getTime();
+  const tramo = Math.floor(t / VERIFICACION_RECONCILIACION_CADENCIA_MS);
+  const tramoRevision = Math.floor(t / VERIFICACION_REVISION_CADA_MS);
+
+  const [sinDecision, enRevision, sinPurgar] = await Promise.all([
+    db.verificacionIdentidad.findMany({
+      where: {
+        estado: { in: ["CREADA", "EN_CURSO"] },
+        purgadaEn: null,
+        creadaEn: { lt: new Date(t - VERIFICACION_SIN_DECISION_MS) },
+      },
+      select: { id: true },
+      orderBy: { creadaEn: "asc" },
+      take: lote,
+    }),
+    db.verificacionIdentidad.findMany({
+      where: { estado: { in: ["EN_REVISION", "REENVIADA"] }, purgadaEn: null },
+      select: { id: true },
+      orderBy: { creadaEn: "asc" },
+      take: lote,
+    }),
+    db.verificacionIdentidad.findMany({
+      where: {
+        estado: { in: ["APROBADA", "RECHAZADA", "CADUCADA", "ABANDONADA"] },
+        purgadaEn: null,
+      },
+      select: { id: true },
+      orderBy: { creadaEn: "asc" },
+      take: lote,
+    }),
+  ]);
+
+  const claves = [
+    ...sinDecision.map((f) => ({ id: f.id, clave: `verif-recon:${f.id}:${tramo}` })),
+    ...enRevision.map((f) => ({ id: f.id, clave: `verif-revision:${f.id}:${tramoRevision}` })),
+    ...sinPurgar.map((f) => ({ id: f.id, clave: `verif-recon:${f.id}:${tramo}` })),
+  ].slice(0, lote);
+
+  let encolados = 0;
+  for (const { id, clave } of claves) {
+    try {
+      await db.job.create({
+        data: {
+          type: TIPO_JOB_VERIFICACION,
+          payload: { verificacionId: id },
+          runAt: ahora,
+          idempotencyKey: clave,
+        },
+      });
+      encolados += 1;
+    } catch (e) {
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+    }
+  }
+  return { encolados };
+}

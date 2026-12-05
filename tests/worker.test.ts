@@ -22,6 +22,7 @@ import {
 } from "../src/server/jobs/worker";
 
 import { createTestPrisma, resetDb } from "./helpers/db";
+import { diditSinUso } from "./helpers/didit-falso";
 
 let prisma: PrismaClient;
 
@@ -54,6 +55,7 @@ function registroFake(adapter: EmailAdapter): Registro {
       db: prisma,
       emailAdapter: adapter,
       // Bunny no se ejercita en estas pruebas (solo SEND_EMAIL/reaper): stub inerte que cumple el tipo.
+      didit: diditSinUso,
       bunny: {
         cliente: {
           crearVideo: async () => ({ guid: "x" }),

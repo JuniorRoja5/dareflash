@@ -18,6 +18,7 @@ import { procesarLote } from "../src/server/jobs/worker";
 import type { PrismaClient } from "../src/generated/prisma/client";
 
 import { createTestPrisma, resetDb } from "./helpers/db";
+import { diditSinUso } from "./helpers/didit-falso";
 
 const adapterInerte: EmailAdapter = { name: "inerte", async send() {} };
 
@@ -26,6 +27,7 @@ function registroCon(deleteVideo: (input: { videoId: string }) => Promise<void>)
   return construirRegistro({
     db: prisma,
     emailAdapter: adapterInerte,
+    didit: diditSinUso,
     bunny: {
       cliente: {
         crearVideo: async () => ({ guid: "x" }),

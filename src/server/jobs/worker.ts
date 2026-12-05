@@ -24,6 +24,7 @@ import {
   RECALCULO_SCORES_CADENCIA_MS,
   RECON_CADENCIA_MS,
   RECON_CONTADORES_CADENCIA_MS,
+  VERIFICACION_RECONCILIACION_CADENCIA_MS,
   RETO_BORRADO_CADENCIA_MS,
   RETO_CIERRE_CADENCIA_MS,
   RECON_HUERFANOS_CADENCIA_MS,
@@ -560,6 +561,14 @@ export interface OpcionesBucle {
   reconciliarContadores?: (now: Date) => Promise<ResultadoContadores>;
   contadoresCadaMs?: number;
   /**
+   * RECONCILIACIÓN DE LAS VERIFICACIONES DE IDENTIDAD (PV2, `reconciliarVerificaciones`): Didit solo
+   * reintenta un webhook dos veces, así que un despliegue puede perder el aviso. Encola la
+   * sincronización de lo atascado (sin decisión, en revisión, decidido sin borrar). Solo escribe Jobs:
+   * las llamadas a Didit las hace el job. Sin él, lo que pierda su aviso se queda así.
+   */
+  reconciliarVerificaciones?: (now: Date) => Promise<{ encolados: number }>;
+  verificacionesCadaMs?: number;
+  /**
    * AFORO POR ZONA (Fase 9 · P5, `materializarAforo`): pasa los HyperLogLog de Redis de hoy y ayer a
    * `AforoZonaDia` con el recuento absoluto. Cada hora. Sin él (o sin Redis), no se materializa.
    */
@@ -620,6 +629,7 @@ export async function bucleWorker(
   let proximoPublicados = 0;
   let proximoScores = 0;
   let proximoContadores = 0;
+  let proximoVerificaciones = 0;
   let proximoBorrados = 0;
   let proximoLogos = 0;
   let proximoAforo = 0;
@@ -869,6 +879,19 @@ export async function bucleWorker(
         o.log?.(`[worker] contadores: barrido fallo (${sanearError(e)}); reintento luego.`);
       }
       proximoContadores = t.getTime() + cada;
+    }
+
+    // VERIFICACIONES DE IDENTIDAD atascadas (PV2): encola su sincronización. Solo escribe Jobs (las
+    // llamadas a Didit las hace el job); try/catch propio, como el resto de barridos.
+    if (o.reconciliarVerificaciones && t.getTime() >= proximoVerificaciones) {
+      const cada = o.verificacionesCadaMs ?? VERIFICACION_RECONCILIACION_CADENCIA_MS;
+      try {
+        const r = await o.reconciliarVerificaciones(t);
+        if (r.encolados > 0) o.log?.(`[worker] verificaciones: ${r.encolados} encoladas`);
+      } catch (e) {
+        o.log?.(`[worker] verificaciones: barrido fallo (${sanearError(e)}); reintento luego.`);
+      }
+      proximoVerificaciones = t.getTime() + cada;
     }
 
     // RETOS BORRADOS cuya gracia vencio. Consumar el borrado es la unica pieza que convierte un

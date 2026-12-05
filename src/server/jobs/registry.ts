@@ -20,6 +20,8 @@ import type { JobModel } from "@/generated/prisma/models";
 import type { EmailAdapter, EmailMessage } from "@/server/email/adapter";
 import { encolarTramo, repartirAnuncio } from "@/server/services/anuncios";
 import type { ClienteBunny, ConfigBunny } from "@/server/services/bunny";
+import type { ClienteDidit, ConfigDidit } from "@/server/services/didit";
+import { sincronizarVerificacion } from "@/server/services/verificacion-sincronizar";
 import { repartirAvisoAutoOculto } from "@/server/services/ocultado-automatico";
 import { encolarTramoSemanal, repartirBoostSemanal } from "@/server/services/vip-boost-semanal";
 
@@ -41,6 +43,12 @@ const VipBoostPayloadSchema = z.object({
 });
 
 /** Payload del aviso de auto-ocultado: QUÉ se escondió. Nada del contenido ni de quién denunció. */
+/**
+ * Payload de la sincronización de una verificación (PV2): SOLO el id de nuestra fila. Estricto: el
+ * webhook de Didit trae la decisión entera (con el documento) y nada de eso puede colarse en un Job.
+ */
+const VerificacionPayloadSchema = z.object({ verificacionId: z.string().min(1) }).strict();
+
 const AutoOcultoPayloadSchema = z.object({
   targetType: z.enum(["VIDEO", "COMMENT"]),
   targetId: z.string().min(1),
@@ -71,6 +79,11 @@ export interface DepsRegistro {
   emailAdapter: EmailAdapter;
   /** Cliente de Bunny + su config (libraryId/apiKey) para el borrado del objeto por la cola. */
   bunny: { cliente: ClienteBunny; config: ConfigBunny };
+  /**
+   * Cliente de Didit + su config (PV2), para sincronizar las verificaciones de identidad. La config se
+   * lee al ejecutar (`null` = falta: el job lanza y se reintenta, nunca decide sin poder preguntar).
+   */
+  didit: { cliente: ClienteDidit; config: () => ConfigDidit | null };
 }
 
 /** Construye el registro de tipos con sus dependencias. */
@@ -186,6 +199,32 @@ export function construirRegistro(deps: DepsRegistro): Registro {
       resumenFallo(job) {
         const p = AutoOcultoPayloadSchema.safeParse(job.payload);
         return p.success ? { targetType: p.data.targetType, targetId: p.data.targetId } : null;
+      },
+    },
+
+    /**
+     * Sincroniza UNA verificación de identidad con Didit (PV2): lee la decisión con un GET y aplica lo
+     * que diga EN ESE MOMENTO (ver `services/verificacion-sincronizar`). REQUEUE: idempotente de verdad
+     * (GET + escrituras condicionadas + DELETE con el 404 como hecho).
+     */
+    VERIFICACION_SINCRONIZAR: {
+      reaper: "REQUEUE",
+      async handler(job) {
+        const { verificacionId } = VerificacionPayloadSchema.parse(job.payload);
+        const config = deps.didit.config();
+        if (!config)
+          throw new Error("Didit sin configurar: no se puede sincronizar la verificación");
+        await sincronizarVerificacion(
+          deps.db,
+          { cliente: deps.didit.cliente, config },
+          verificacionId,
+          new Date(),
+        );
+      },
+      // Si acaba en FAILED, conserva SOLO el id de nuestra fila (interno, no personal).
+      resumenFallo(job) {
+        const p = VerificacionPayloadSchema.safeParse(job.payload);
+        return p.success ? { verificacionId: p.data.verificacionId } : null;
       },
     },
   };

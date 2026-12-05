@@ -19,6 +19,7 @@ import {
   RECON_HUERFANOS_PAGINA,
   RECALCULO_SCORES_LOTE,
   RECON_CONTADORES_LOTE_POR_CICLO,
+  VERIFICACION_RECONCILIACION_LOTE,
   RECON_PUBLICADOS_LOTE_POR_CICLO,
   RECON_PUBLICADOS_TOPE_FILAS,
   RECON_PUBLICADOS_TOPE_PCT,
@@ -51,6 +52,9 @@ import { hacerResumenDiario } from "@/server/services/resumen-admin";
 import { revisarFicheroGeoIp } from "@/server/services/geoip-caducidad";
 import { confirmarVideosPendientes } from "@/server/services/video-confirmacion";
 import { reconciliarVideosAbandonados } from "@/server/services/video-reconciliacion";
+import { configDidit } from "@/server/didit-config";
+import { clienteDiditReal } from "@/server/services/didit";
+import { reconciliarVerificaciones } from "@/server/services/verificacion-sincronizar";
 
 const LIMIT = Number(process.env["WORKER_LIMIT"] ?? "5"); // lote pequeño y secuencial
 const INTERVALO_MS = Number(process.env["WORKER_INTERVALO_MS"] ?? "5000"); // sondeo 5 s
@@ -89,6 +93,9 @@ async function main(): Promise<void> {
       cliente: clienteBunnyReal,
       config: { libraryId: env.BUNNY_STREAM_LIBRARY_ID, apiKey: env.BUNNY_STREAM_API_KEY },
     },
+    // La sincronización de las verificaciones de identidad (job VERIFICACION_SINCRONIZAR, PV2). La
+    // config se lee al ejecutar: sin ella, el job lanza y se reintenta, nunca decide sin preguntar.
+    didit: { cliente: clienteDiditReal, config: configDidit },
   });
   const workerToken = randomUUID();
 
@@ -276,6 +283,10 @@ async function main(): Promise<void> {
         lotePorCiclo: RECON_CONTADORES_LOTE_POR_CICLO,
         log: (m) => console.log(m),
       }),
+    // Verificaciones de identidad atascadas (PV2): encola su sincronización (un aviso de Didit perdido
+    // en un despliegue no se queda así). Solo escribe Jobs; las llamadas a Didit las hace el job.
+    reconciliarVerificaciones: (now) =>
+      reconciliarVerificaciones(prisma, { ahora: now, lote: VERIFICACION_RECONCILIACION_LOTE }),
     log: (m) => console.log(m),
   });
 

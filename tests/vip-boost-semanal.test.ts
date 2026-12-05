@@ -30,6 +30,7 @@ import {
 import { registrarSuscripcion } from "../src/server/services/vip";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
+import { diditSinUso } from "./helpers/didit-falso";
 
 let prisma: PrismaClient;
 
@@ -335,6 +336,7 @@ describe("DE PUNTA A PUNTA: por la cola de verdad", () => {
       db: prisma,
       // Ni correo ni Bunny se ejercitan aquí: stubs inertes que cumplen el tipo.
       emailAdapter: { name: "nulo", async send() {} },
+      didit: diditSinUso,
       bunny: {
         cliente: {
           crearVideo: async () => ({ guid: "x" }),

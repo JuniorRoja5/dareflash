@@ -36,6 +36,7 @@ import {
 import { emitirAviso, listarNotificaciones } from "../src/server/services/notificaciones";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
+import { diditSinUso } from "./helpers/didit-falso";
 
 let prisma: PrismaClient;
 let admin: string;
@@ -85,6 +86,7 @@ const registro = () =>
   construirRegistro({
     db: prisma,
     emailAdapter: { name: "inerte", async send() {} },
+    didit: diditSinUso,
     bunny: {
       cliente: {
         crearVideo: async () => ({ guid: "x" }),
