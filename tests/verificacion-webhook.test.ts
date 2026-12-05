@@ -114,9 +114,17 @@ describe("la firma, sobre los bytes crudos", () => {
     expect(await jobs()).toHaveLength(1);
   });
 
-  it("un byte cambiado → 401 y nada", async () => {
-    const e = firmado(evento(), { tocar: (b) => (b[b.length - 2] = b[b.length - 2]! ^ 1) });
-    expect((await procesar(e)).status).toBe(401);
+  it("un byte cambiado → 401 y nada (y el JSON sigue siendo válido: el rechazo es de la firma)", async () => {
+    // Se cambia UN byte dentro de un valor («ev-1» → «ev-0»): el cuerpo sigue siendo un evento
+    // válido que se encolaría. Cambiar un `}` lo rompía y el 401 llegaba por el parseo, no por la firma.
+    const e = firmado(evento(), {
+      tocar: (b) => {
+        const i = b.indexOf("ev-1");
+        b[i + 3] = "0".charCodeAt(0);
+      },
+    });
+    expect(JSON.parse(Buffer.from(e.cuerpo).toString("utf8")).event_id).toBe("ev-0");
+    expect(await procesar(e)).toEqual({ status: 401, resultado: "firma_invalida" });
     expect(await jobs()).toHaveLength(0);
   });
 
