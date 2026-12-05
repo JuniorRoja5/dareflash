@@ -1013,11 +1013,20 @@ model VerificacionIdentidad {
   purgadaEn      DateTime?
   /// Adónde volver al terminar: SOLO una ruta local, validada al guardarla.
   siguiente      String?   @db.VarChar(512)
+  /// Cuándo la sincronizó el job por última vez (PV2), salga como salga: con cambios, sin ellos o por
+  /// una anomalía. El barrido de reconciliación la usa para ROTAR: coge primero las que nunca se han
+  /// sincronizado y las que llevan más tiempo sin, y no repite una dentro de su cadencia. Sin esto, 50
+  /// filas atascadas acaparaban el lote para siempre y el resto no se sincronizaba nunca.
+  sincronizadaEn DateTime?
 
   aprobadaDe User? @relation("IdentidadAprobada")
 
   /// La última de cada persona y sus intentos: `WHERE userId = ? ORDER BY creadaEn DESC`.
   @@index([userId, creadaEn])
+  /// EL BARRIDO, por categoría: `WHERE estado IN (…) AND purgadaEn IS NULL AND (sincronizadaEn IS NULL
+  /// OR sincronizadaEn < ?) ORDER BY sincronizadaEn LIMIT n`. Las dos igualdades primero (estado, sin
+  /// purgar) y la columna del orden y del corte al final: el motor recorre el índice en orden y para.
+  @@index([estado, purgadaEn, sincronizadaEn])
 }
 
 /// SOLICITUD DE RETIRADA. El usuario pide cobrar y el dinero SALE DEL MONEDERO EN

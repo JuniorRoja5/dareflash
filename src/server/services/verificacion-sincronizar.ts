@@ -23,6 +23,7 @@ import {
   type EstadoVerificacion,
   VERIFICACION_RECONCILIACION_CADENCIA_MS,
   VERIFICACION_REVISION_CADA_MS,
+  VERIFICACION_SESION_EXPIRA_S,
   VERIFICACION_SIN_DECISION_MS,
 } from "@/config/constants";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
@@ -182,6 +183,14 @@ export async function sincronizarVerificacion(
   // Una fila ya borrada en Didit no cambia nunca más.
   if (!fila || fila.purgadaEn) return;
 
+  // CADA EJECUCIÓN QUEDA APUNTADA, salga como salga (con cambios, sin ellos, por una anomalía o
+  // lanzando): es lo que hace rotar al barrido de reconciliación. Va AL PRINCIPIO para que ninguna
+  // salida temprana se la salte.
+  await db.verificacionIdentidad.updateMany({
+    where: { id: fila.id, purgadaEn: null },
+    data: { sincronizadaEn: ahora },
+  });
+
   // LA CUENTA SE BORRÓ: se borra la sesión en Didit y se apunta; en `User` no se escribe nada.
   if (fila.user.deletedAt) {
     await purgar(db, deps, fila, ahora);
@@ -274,8 +283,22 @@ export async function sincronizarVerificacion(
 }
 
 /**
- * EL BARRIDO DE RECONCILIACIÓN: encola una sincronización para lo que se haya quedado atascado. La
- * clave lleva el TRAMO de tiempo, así que una misma fila se encola como mucho una vez por tramo.
+ * EL BARRIDO DE RECONCILIACIÓN: encola una sincronización para lo que se haya quedado atascado.
+ *
+ * ┌─ CADA CATEGORÍA CON SU CUPO, Y ROTANDO ─────────────────────────────────────────────────────────┐
+ * │ Cada categoría coge hasta `lote` filas por su cuenta (nada de juntarlas y cortar: 50 atascadas no │
+ * │ pueden dejar sin turno a las demás). Dentro de cada una, primero las que nunca se han             │
+ * │ sincronizado y luego las que llevan más tiempo sin, y solo las que no se han sincronizado dentro  │
+ * │ de SU cadencia (`sincronizadaEn`, que escribe el job en cada ejecución):                          │
+ * │  · sin decisión (más de 30 min): cada `VERIFICACION_RECONCILIACION_CADENCIA_MS`;                  │
+ * │  · sin decisión y más vieja que la caducidad de la sesión + 1 h (Didit ya debería haberla        │
+ * │    caducado: es una anomalía): cada `VERIFICACION_REVISION_CADA_MS`;                              │
+ * │  · en revisión o reenviada: cada `VERIFICACION_REVISION_CADA_MS`;                                 │
+ * │  · decidida sin borrar en Didit: cada `VERIFICACION_RECONCILIACION_CADENCIA_MS`.                  │
+ * └───────────────────────────────────────────────────────────────────────────────────────────────────┘
+ *
+ * La clave lleva el TRAMO de tiempo de su cadencia: una misma fila se encola como mucho una vez por
+ * tramo, aunque el barrido pase dos veces.
  */
 export async function reconciliarVerificaciones(
   db: PrismaClient,
@@ -285,40 +308,48 @@ export async function reconciliarVerificaciones(
   const t = ahora.getTime();
   const tramo = Math.floor(t / VERIFICACION_RECONCILIACION_CADENCIA_MS);
   const tramoRevision = Math.floor(t / VERIFICACION_REVISION_CADA_MS);
+  const sinDecisionDesde = new Date(t - VERIFICACION_SIN_DECISION_MS);
+  const anomalaDesde = new Date(t - (VERIFICACION_SESION_EXPIRA_S * 1000 + 60 * 60 * 1000));
 
-  const [sinDecision, enRevision, sinPurgar] = await Promise.all([
+  /** Las de `donde`, sin borrar, no sincronizadas desde hace `cadaMs`, por turno. */
+  const turno = (donde: Prisma.VerificacionIdentidadWhereInput, cadaMs: number) =>
     db.verificacionIdentidad.findMany({
       where: {
+        ...donde,
+        purgadaEn: null,
+        OR: [{ sincronizadaEn: null }, { sincronizadaEn: { lt: new Date(t - cadaMs) } }],
+      },
+      select: { id: true },
+      // `asc` pone primero los NULL en MariaDB: las que nunca se han sincronizado van delante.
+      orderBy: [{ sincronizadaEn: "asc" }, { creadaEn: "asc" }],
+      take: lote,
+    });
+
+  const [sinDecision, anomalas, enRevision, sinPurgar] = await Promise.all([
+    turno(
+      {
         estado: { in: ["CREADA", "EN_CURSO"] },
-        purgadaEn: null,
-        creadaEn: { lt: new Date(t - VERIFICACION_SIN_DECISION_MS) },
+        creadaEn: { lt: sinDecisionDesde, gte: anomalaDesde },
       },
-      select: { id: true },
-      orderBy: { creadaEn: "asc" },
-      take: lote,
-    }),
-    db.verificacionIdentidad.findMany({
-      where: { estado: { in: ["EN_REVISION", "REENVIADA"] }, purgadaEn: null },
-      select: { id: true },
-      orderBy: { creadaEn: "asc" },
-      take: lote,
-    }),
-    db.verificacionIdentidad.findMany({
-      where: {
-        estado: { in: ["APROBADA", "RECHAZADA", "CADUCADA", "ABANDONADA"] },
-        purgadaEn: null,
-      },
-      select: { id: true },
-      orderBy: { creadaEn: "asc" },
-      take: lote,
-    }),
+      VERIFICACION_RECONCILIACION_CADENCIA_MS,
+    ),
+    turno(
+      { estado: { in: ["CREADA", "EN_CURSO"] }, creadaEn: { lt: anomalaDesde } },
+      VERIFICACION_REVISION_CADA_MS,
+    ),
+    turno({ estado: { in: ["EN_REVISION", "REENVIADA"] } }, VERIFICACION_REVISION_CADA_MS),
+    turno(
+      { estado: { in: ["APROBADA", "RECHAZADA", "CADUCADA", "ABANDONADA"] } },
+      VERIFICACION_RECONCILIACION_CADENCIA_MS,
+    ),
   ]);
 
   const claves = [
     ...sinDecision.map((f) => ({ id: f.id, clave: `verif-recon:${f.id}:${tramo}` })),
+    ...anomalas.map((f) => ({ id: f.id, clave: `verif-revision:${f.id}:${tramoRevision}` })),
     ...enRevision.map((f) => ({ id: f.id, clave: `verif-revision:${f.id}:${tramoRevision}` })),
     ...sinPurgar.map((f) => ({ id: f.id, clave: `verif-recon:${f.id}:${tramo}` })),
-  ].slice(0, lote);
+  ];
 
   let encolados = 0;
   for (const { id, clave } of claves) {

@@ -277,3 +277,75 @@ describe("el barrido de reconciliación", () => {
     expect(Object.keys(job!.payload as object)).toEqual(["verificacionId"]);
   });
 });
+
+describe("el barrido rota: cada categoría con su cupo (corrección del 5 dic)", () => {
+  const hace = (min: number) => new Date(AHORA.getTime() - min * 60_000);
+  const idsEncolados = async () =>
+    new Set(
+      (await prisma.job.findMany({ where: { type: "VERIFICACION_SINCRONIZAR" } })).map(
+        (j) => (j.payload as { verificacionId: string }).verificacionId,
+      ),
+    );
+
+  it("60 atascadas no dejan sin turno a la de revisión ni a la decidida sin purgar", async () => {
+    for (let i = 0; i < 60; i += 1) await fila({ creadaEn: hace(40) });
+    const sinPurgar = await fila({ estado: "RECHAZADA" });
+    const revision = await fila({ estado: "EN_REVISION" });
+
+    await reconciliarVerificaciones(prisma, { ahora: AHORA, lote: 50 });
+    const ids = await idsEncolados();
+    expect(ids.has(sinPurgar.id), "la decidida sin purgar no tuvo turno").toBe(true);
+    expect(ids.has(revision.id), "la de revisión no tuvo turno").toBe(true);
+  });
+
+  it("las 60 atascadas se encolan todas en dos barridos (rotan por sincronizadaEn)", async () => {
+    const atascadas = [];
+    for (let i = 0; i < 60; i += 1) atascadas.push(await fila({ creadaEn: hace(40) }));
+    const sigueEnCurso = clienteDiditFalso({
+      decision: async () => decision({ estado: "EN_CURSO" }),
+    });
+
+    await reconciliarVerificaciones(prisma, { ahora: AHORA, lote: 50 });
+    // El job corre para cada una (como en producción) y apunta su sincronización.
+    for (const id of await idsEncolados()) {
+      await sincronizarVerificacion(prisma, { cliente: sigueEnCurso, config: CONFIG }, id, AHORA);
+    }
+    const despues = new Date(AHORA.getTime() + 15 * 60_000);
+    await reconciliarVerificaciones(prisma, { ahora: despues, lote: 50 });
+
+    const ids = await idsEncolados();
+    expect(atascadas.every((a) => ids.has(a.id))).toBe(true);
+  });
+
+  it("una atascada de más de 3 h no se vuelve a encolar antes de 6 h", async () => {
+    const vieja = await fila({ creadaEn: hace(4 * 60) });
+    await prisma.verificacionIdentidad.update({
+      where: { id: vieja.id },
+      data: { sincronizadaEn: hace(60) },
+    });
+    await reconciliarVerificaciones(prisma, { ahora: AHORA, lote: 50 });
+    expect((await idsEncolados()).has(vieja.id)).toBe(false);
+
+    await prisma.verificacionIdentidad.update({
+      where: { id: vieja.id },
+      data: { sincronizadaEn: hace(6 * 60 + 1) },
+    });
+    await reconciliarVerificaciones(prisma, { ahora: AHORA, lote: 50 });
+    expect((await idsEncolados()).has(vieja.id)).toBe(true);
+  });
+
+  it("el job apunta sincronizadaEn en cada ejecución, también sin cambios o por anomalía; no en una purgada", async () => {
+    const sinCambios = await fila({ estado: "EN_CURSO" });
+    await sincronizar(sinCambios.id, decision({ estado: "EN_CURSO" }));
+    const anomala = await fila();
+    await sincronizar(anomala.id, decision({ entorno: "sandbox" }));
+    const purgada = await fila({ estado: "RECHAZADA", purgadaEn: hace(10) });
+    await sincronizar(purgada.id, decision());
+
+    const sincro = async (id: string) =>
+      (await prisma.verificacionIdentidad.findUniqueOrThrow({ where: { id } })).sincronizadaEn;
+    expect(await sincro(sinCambios.id)).toEqual(AHORA);
+    expect(await sincro(anomala.id)).toEqual(AHORA);
+    expect(await sincro(purgada.id)).toBe(null);
+  });
+});
