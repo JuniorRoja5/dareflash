@@ -1036,10 +1036,14 @@ export const VERIFICACION_SESION_EXPIRA_S = 7200;
 export const DIDIT_TIMEOUT_MS = 10_000;
 
 /**
- * EL WEBHOOK DE DIDIT (PV2): tope del cuerpo (se lee entero para firmarlo; uno más grande es 413 antes
- * de nada) y la ventana de tiempo de la firma (la doc: rechazar si |ahora − timestamp| > 300 s).
+ * EL TOPE DEL CUERPO DE TODOS LOS WEBHOOKS (Didit y los tres de Stripe; PV2, PW2). Se leen con
+ * `leerCuerpoConTope`, que deja de leer en cuanto lo pasa: uno más grande es 413 antes de firmar nada.
+ * GENEROSO A PROPÓSITO: los eventos de Stripe no se acercan, pero un 413 a un evento de pago legítimo
+ * sería grave (Stripe reintenta y acaba desactivando el destino). Uno solo, para que no diverjan.
  */
-export const VERIFICACION_WEBHOOK_MAX_BYTES = 2 * 1024 * 1024;
+export const WEBHOOK_MAX_BYTES = 2 * 1024 * 1024;
+
+/** La ventana de tiempo de la firma de Didit (la doc: rechazar si |ahora − timestamp| > 300 s). */
 export const VERIFICACION_WEBHOOK_VENTANA_S = 300;
 
 /**

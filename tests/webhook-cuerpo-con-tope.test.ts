@@ -15,7 +15,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { VERIFICACION_WEBHOOK_MAX_BYTES } from "../src/config/constants";
+import { WEBHOOK_MAX_BYTES } from "../src/config/constants";
 import { leerCuerpoConTope } from "../src/server/http/leer-cuerpo-con-tope";
 
 vi.mock("@/server/db/client", () => ({ prisma: {} }));
@@ -64,35 +64,31 @@ const peticion = (cuerpo: ReadableStream<Uint8Array>, cabeceras: Record<string, 
 
 describe("el tope corta la lectura", () => {
   it("un flujo sin Content-Length de tope + 1 MB → 413, y no se lee más allá del tope + un trozo", async () => {
-    const total = VERIFICACION_WEBHOOK_MAX_BYTES + 1024 * 1024;
+    const total = WEBHOOK_MAX_BYTES + 1024 * 1024;
     const { flujo, cuenta } = flujoQueCuenta(total);
     const res = await webhook(peticion(flujo));
     expect(res.status).toBe(413);
-    expect(cuenta.entregados).toBeLessThanOrEqual(VERIFICACION_WEBHOOK_MAX_BYTES + TROZO);
+    expect(cuenta.entregados).toBeLessThanOrEqual(WEBHOOK_MAX_BYTES + TROZO);
     expect(cuenta.entregados).toBeLessThan(total);
   });
 
   it("un Content-Length declarado de más → 413 sin leer nada", async () => {
     const { flujo, cuenta } = flujoQueCuenta(10 * TROZO);
-    const res = await webhook(
-      peticion(flujo, { "content-length": String(VERIFICACION_WEBHOOK_MAX_BYTES + 1) }),
-    );
+    const res = await webhook(peticion(flujo, { "content-length": String(WEBHOOK_MAX_BYTES + 1) }));
     expect(res.status).toBe(413);
     expect(cuenta.entregados).toBe(0);
   });
 
   it("un cuerpo justo en el tope se lee entero", async () => {
-    const { flujo, cuenta } = flujoQueCuenta(VERIFICACION_WEBHOOK_MAX_BYTES);
-    const r = await leerCuerpoConTope(peticion(flujo), VERIFICACION_WEBHOOK_MAX_BYTES);
+    const { flujo, cuenta } = flujoQueCuenta(WEBHOOK_MAX_BYTES);
+    const r = await leerCuerpoConTope(peticion(flujo), WEBHOOK_MAX_BYTES);
     expect(r).toBeInstanceOf(Uint8Array);
-    expect((r as Uint8Array).byteLength).toBe(VERIFICACION_WEBHOOK_MAX_BYTES);
-    expect(cuenta.entregados).toBe(VERIFICACION_WEBHOOK_MAX_BYTES);
+    expect((r as Uint8Array).byteLength).toBe(WEBHOOK_MAX_BYTES);
+    expect(cuenta.entregados).toBe(WEBHOOK_MAX_BYTES);
   });
 
   it("un byte por encima del tope ya no", async () => {
-    const { flujo } = flujoQueCuenta(VERIFICACION_WEBHOOK_MAX_BYTES + 1);
-    expect(await leerCuerpoConTope(peticion(flujo), VERIFICACION_WEBHOOK_MAX_BYTES)).toBe(
-      "DEMASIADO_GRANDE",
-    );
+    const { flujo } = flujoQueCuenta(WEBHOOK_MAX_BYTES + 1);
+    expect(await leerCuerpoConTope(peticion(flujo), WEBHOOK_MAX_BYTES)).toBe("DEMASIADO_GRANDE");
   });
 });

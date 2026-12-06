@@ -10,7 +10,8 @@
  * y devuelve `"DEMASIADO_GRANDE"` sin leer un byte más. Si el `Content-Length` declarado ya lo pasa, ni
  * empieza. Un cuerpo justo en el tope se acepta.
  *
- * Lo usa el webhook de Didit. Los tres de Stripe tienen el mismo problema y van en su propia pieza (PW2).
+ * Lo usan TODOS los webhooks (Didit y los tres de Stripe), con `WEBHOOK_MAX_BYTES`. El censo
+ * `webhooks-cuerpo-con-tope` pone rojo uno nuevo que lea el cuerpo de otra forma.
  */
 import "server-only";
 

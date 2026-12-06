@@ -49,9 +49,19 @@ export async function POST(req: Request) {
     await import("@/server/pagos/stripe");
   const { estadoDesdeStripe, finDePeriodo } = await import("@/lib/vip");
   const { registrarSuscripcion } = await import("@/server/services/vip");
+  const { WEBHOOK_MAX_BYTES } = await import("@/config/constants");
+  const { leerCuerpoConTope } = await import("@/server/http/leer-cuerpo-con-tope");
 
-  // CRUDO. Antes de nada y sin tocarlo: la firma se calcula sobre estos bytes exactos.
-  const cuerpo = await req.text();
+  // CRUDO, antes de nada y sin tocarlo (la firma se calcula sobre estos bytes exactos), Y CON UN TOPE
+  // QUE CORTA LA LECTURA (PW2): leer el cuerpo entero para firmarlo dejaba agotar la memoria.
+  const cuerpo = await leerCuerpoConTope(req, WEBHOOK_MAX_BYTES);
+  if (cuerpo === "DEMASIADO_GRANDE") {
+    // Con su tamaño y sin el cuerpo: si Stripe llegara a pasarse, tiene que verse aquí.
+    console.error(
+      `[vip/webhook] cuerpo de más de ${WEBHOOK_MAX_BYTES} bytes (Content-Length: ${req.headers.get("content-length") ?? "sin declarar"})`,
+    );
+    return apiError("DEMASIADO_GRANDE", t("cuerpoDeLaPeticionInvalido"), 413);
+  }
 
   let evento: Stripe.Event;
   try {
@@ -62,7 +72,8 @@ export async function POST(req: Request) {
     // configuración" diga cuál de los dos falta, y no mande a mirar el que sí está puesto.
     evento = eventoVerificado(
       stripe,
-      cuerpo,
+      // Los MISMOS bytes, sin decodificar ni recodificar.
+      Buffer.from(cuerpo),
       req.headers.get("stripe-signature"),
       env.STRIPE_WEBHOOK_SECRET_VIP,
       "STRIPE_WEBHOOK_SECRET_VIP",

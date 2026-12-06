@@ -35,9 +35,11 @@ export function clienteStripe(secretKey: string | undefined): Stripe {
 /**
  * Comprueba la firma de Stripe sobre el cuerpo CRUDO y devuelve el evento.
  *
- * EL CUERPO TIENE QUE SER EL TEXTO TAL CUAL LLEGÓ. La firma se calcula sobre esos bytes exactos:
- * parsearlo a JSON y volver a serializarlo cambia espacios y orden, y la firma deja de cuadrar —
- * con el agravante de que el fallo parecería "Stripe manda firmas malas" en vez de "lo tocamos".
+ * EL CUERPO SON LOS BYTES TAL CUAL LLEGARON (PW2: solo `Uint8Array`, nunca texto). La firma se
+ * calcula sobre esos bytes exactos: parsearlo a JSON y volver a serializarlo cambia espacios y orden,
+ * y decodificarlo a texto para recodificarlo después puede cambiar bytes (un UTF-8 mal formado se
+ * vuelve U+FFFD). El fallo parecería "Stripe manda firmas malas" en vez de "lo tocamos". Que el tipo
+ * no admita `string` es lo que impide volver a `req.text()`.
  *
  * ESTA ES LA ÚNICA AUTENTICACIÓN DEL WEBHOOK. No hay sesión, ni Origin, ni CSRF: lo llama Stripe,
  * no un navegador. Si esto se salta, cualquiera puede regalarse boosts con un `curl`.
@@ -52,7 +54,7 @@ export function clienteStripe(secretKey: string | undefined): Stripe {
  */
 export function eventoVerificado(
   stripe: Stripe,
-  cuerpoCrudo: string,
+  cuerpoCrudo: Uint8Array,
   firma: string | null,
   secretoWebhook: string | undefined,
   /** Nombre de la variable de entorno, SOLO para el mensaje de error. */

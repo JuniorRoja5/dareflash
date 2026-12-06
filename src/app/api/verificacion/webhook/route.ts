@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const t = await textosApi(req);
   const { prisma } = await depsRuta();
-  const { VERIFICACION_WEBHOOK_MAX_BYTES } = await import("@/config/constants");
+  const { WEBHOOK_MAX_BYTES } = await import("@/config/constants");
   const { configWebhookDidit } = await import("@/server/didit-config");
   const { procesarWebhookDidit } = await import("@/server/services/verificacion-webhook");
   const { sanearError } = await import("@/server/observability/sanitize-error");
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   // CRUDO (la firma es sobre estos bytes exactos) y CON UN TOPE QUE CORTA LA LECTURA: un cuerpo de más
   // —declarado, `chunked` o mintiendo— se deja de leer en cuanto pasa el tope (`leerCuerpoConTope`).
   // Leerlo entero antes de mirarlo dejaba a esta ruta sin autenticar agotar la memoria del servidor.
-  const cuerpo = await leerCuerpoConTope(req, VERIFICACION_WEBHOOK_MAX_BYTES);
+  const cuerpo = await leerCuerpoConTope(req, WEBHOOK_MAX_BYTES);
   if (cuerpo === "DEMASIADO_GRANDE") {
     return apiError("DEMASIADO_GRANDE", t("cuerpoDeLaPeticionInvalido"), 413);
   }

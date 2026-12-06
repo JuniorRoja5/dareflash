@@ -167,6 +167,13 @@ const ANADIDOS: Record<string, readonly string[]> = {
   "src/app/api/videos/upload-credential/route.ts": [
     "EMAIL_SIN_VERIFICAR → Verifica tu correo para poder subir vídeos.",
   ],
+  // PW2 (6 dic): los webhooks de Stripe leen el cuerpo con tope; uno de más es 413, con el mismo
+  // mensaje que el de Didit.
+  "src/app/api/boost/webhook/route.ts": ["DEMASIADO_GRANDE → Cuerpo de la petición inválido."],
+  "src/app/api/vip/webhook/route.ts": ["DEMASIADO_GRANDE → Cuerpo de la petición inválido."],
+  "src/app/api/empresa/creditos/webhook/route.ts": [
+    "DEMASIADO_GRANDE → Cuerpo de la petición inválido.",
+  ],
 };
 
 /**

@@ -49,16 +49,27 @@ export async function POST(req: Request) {
   const { clienteStripe, eventoVerificado, PagosNoDisponibles } =
     await import("@/server/pagos/stripe");
   const { acreditarCompraBoostSinFallar } = await import("@/server/services/boost-compra");
+  const { WEBHOOK_MAX_BYTES } = await import("@/config/constants");
+  const { leerCuerpoConTope } = await import("@/server/http/leer-cuerpo-con-tope");
 
-  // CRUDO. Antes de nada y sin tocarlo.
-  const cuerpo = await req.text();
+  // CRUDO, antes de nada y sin tocarlo, Y CON UN TOPE QUE CORTA LA LECTURA (PW2): esta ruta no tiene
+  // más autenticación que la firma, y leer el cuerpo entero para firmarlo dejaba agotar la memoria.
+  const cuerpo = await leerCuerpoConTope(req, WEBHOOK_MAX_BYTES);
+  if (cuerpo === "DEMASIADO_GRANDE") {
+    // Con su tamaño y sin el cuerpo: si Stripe llegara a pasarse, tiene que verse aquí.
+    console.error(
+      `[boost/webhook] cuerpo de más de ${WEBHOOK_MAX_BYTES} bytes (Content-Length: ${req.headers.get("content-length") ?? "sin declarar"})`,
+    );
+    return apiError("DEMASIADO_GRANDE", t("cuerpoDeLaPeticionInvalido"), 413);
+  }
 
   let evento: Stripe.Event;
   try {
     const stripe = clienteStripe(env.STRIPE_SECRET_KEY);
     evento = eventoVerificado(
       stripe,
-      cuerpo,
+      // Los MISMOS bytes, sin decodificar ni recodificar.
+      Buffer.from(cuerpo),
       req.headers.get("stripe-signature"),
       env.STRIPE_WEBHOOK_SECRET,
     );

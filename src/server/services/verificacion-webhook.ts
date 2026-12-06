@@ -12,7 +12,7 @@
  *
  * EL ORDEN DE LAS COMPROBACIONES (la firma, sobre lo que de verdad llega, ANTES de parsear nada):
  *  1. Sin configuración → 503 (Didit reintenta cuando esté puesta).
- *  2. Cuerpo más grande que `VERIFICACION_WEBHOOK_MAX_BYTES` → 413.
+ *  2. Cuerpo más grande que `WEBHOOK_MAX_BYTES` → 413.
  *  3. Sin `X-Timestamp` → 401.
  *  4. `X-Signature` = HMAC-SHA256 en hex de los BYTES CRUDOS con el secreto; si no, `X-Signature-Previous`
  *     con el anterior (rotación). Comparación en tiempo constante; un largo distinto no coincide, sin
@@ -34,7 +34,7 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-import { VERIFICACION_WEBHOOK_MAX_BYTES, VERIFICACION_WEBHOOK_VENTANA_S } from "@/config/constants";
+import { WEBHOOK_MAX_BYTES, VERIFICACION_WEBHOOK_VENTANA_S } from "@/config/constants";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 
 import type { ConfigWebhookDidit } from "../didit-config";
@@ -91,7 +91,7 @@ export async function procesarWebhookDidit(
   ahora: Date,
 ): Promise<ResultadoWebhook> {
   if (!config) return { status: 503, resultado: "sin_configuracion" };
-  if (entrada.cuerpo.byteLength > VERIFICACION_WEBHOOK_MAX_BYTES) {
+  if (entrada.cuerpo.byteLength > WEBHOOK_MAX_BYTES) {
     return { status: 413, resultado: "demasiado_grande" };
   }
 
