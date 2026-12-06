@@ -274,6 +274,12 @@ export const es = conMarcasConocidas({
     toque: "@{autor} te ha dado un toque.",
     comentarioEnReto: "@{autor} ha comentado tu vídeo en «{reto}».",
     comentario: "@{autor} ha comentado tu vídeo.",
+    // La verificación de identidad (PV3). El aviso del registro, y el del resultado (también es el
+    // asunto del correo). El de menor de edad es la frase de la API, `api.identidadNoHabilitada`.
+    verificacionRegistro:
+      "Para participar en retos con premio tendrás que verificar tu identidad una vez. Te lo pediremos al entrar en tu primer reto.",
+    identidadVerificada: "Tu identidad está verificada",
+    identidadRechazada: "No hemos podido verificar tu identidad",
     /**
      * Un aviso que no se sabe pintar (un `tipo` de otra versión, `datos` incompletos): antes se
      * omitía; ahora se dice que hay algo, sin inventar qué, y se anota en el log.
@@ -700,6 +706,33 @@ export const es = conMarcasConocidas({
     reenviarEtiqueta: "Reenviar el correo de verificación",
     enviando: "Enviando…",
     reenviar: "Reenviar",
+  },
+  /**
+   * LA VERIFICACIÓN DE IDENTIDAD (PV3): /verificacion, /verificacion/vuelta y el botón que lleva a ella
+   * desde el reto y el monedero. Las frases que ya dice la API (sin intentos, menor, no disponible, ya
+   * verificado, «tienes que verificarte») NO se repiten aquí: se leen del espacio `api`.
+   */
+  verificacion: {
+    titulo: "Verifica tu identidad",
+    porQue:
+      "Para competir por premios tenemos que comprobar que eres mayor de edad y quién eres. Solo se hace una vez.",
+    queNecesitas:
+      "Ten a mano un documento de identidad en vigor. Te pediremos una foto del documento y un selfie corto.",
+    noGuardamos:
+      "Lo hace Didit en su página. Nosotros solo guardamos que estás verificado, la fecha y tu nombre; nunca tu documento ni tus fotos.",
+    intentosQuedan: { one: "Te queda {n} intento", other: "Te quedan {n} intentos" },
+    empezar: "Empezar la verificación",
+    comprobando: "Estamos comprobando tu verificación…",
+    teAvisamos:
+      "Está tardando más de lo normal. Te avisamos en cuanto esté; puedes cerrar esta página.",
+    listo: "Listo. Ya puedes participar en retos con premio.",
+    continuar: "Continuar",
+    rechazada: "No hemos podido verificarte.",
+    consejos: "Usa un documento en vigor, con buena luz y sin reflejos, y que se vea entero.",
+    enRevision: "Una persona está revisando tu verificación. Te avisamos en cuanto termine.",
+    noTerminaste: "No terminaste la verificación. Puedes empezar otra cuando quieras.",
+    vueltaOtroDispositivo: "Listo. Vuelve al dispositivo donde empezaste para seguir.",
+    verificarMiIdentidad: "Verificar mi identidad",
   },
   cambioEmail: {
     titulo: "Confirmar tu correo",
@@ -1767,6 +1800,10 @@ export const es = conMarcasConocidas({
       "{resaltado:Fuentes de ubicación:} la ubicación aproximada sale de la base de datos de IP de {externo:DB-IP} y del catálogo de ciudades de {externo:GeoNames}, ambos con licencia {externo:CC BY 4.0}. Son ficheros que consultamos en nuestros servidores: no les enviamos ningún dato tuyo.",
     s5_transferencias:
       "{resaltado:Transferencias internacionales:} algunos de estos proveedores, y el propio responsable, pueden estar fuera del EEE. En ese caso aplicamos las garantías que exige el RGPD, como las cláusulas contractuales tipo. {pendiente:[PENDIENTE — mecanismo exacto, pendiente de revisión legal]}",
+    // La verificación de identidad (PV3): un apartado de HECHOS, pendiente de revisión legal.
+    sVerificacion: "Verificación de identidad",
+    sVerificacion_texto:
+      "Para participar en retos con premio y para cobrar, verificamos tu edad y tu identidad a través de Didit, un proveedor de verificación que trata los datos por encargo nuestro, en la Unión Europea. Didit toma una foto de tu documento y un selfie, y usa datos biométricos solo para comparar tu cara con la del documento. Nosotros guardamos únicamente si la verificación salió bien, la fecha y tu nombre (cifrado), para comprobar que la cuenta donde cobras es tuya. Pedimos a Didit que borre el documento y las fotos en cuanto hay resultado; si una persona tiene que revisarlo, se borran al terminar la revisión, y como máximo en un mes.",
     s6: "Cuánto tiempo conservamos tus datos",
     s6_texto:
       "Conservamos tus datos mientras tu cuenta esté activa. Si la eliminas, los borramos o los anonimizamos, salvo lo que debamos conservar por obligación legal —por ejemplo, los registros de pagos durante el plazo fiscal aplicable— o para resolver disputas y prevenir el fraude.",
@@ -2460,5 +2497,10 @@ export const es = conMarcasConocidas({
       "Cuando vuelvas a tener créditos, puedes reanudarla desde tu portal: recupera los días que le quedan, si hay sitio en su zona.",
     campana_texto: "Tu campaña: {enlace}",
     campana_cta: "Ver mi campaña",
+    // El resultado de la verificación de identidad (PV3). El asunto es el aviso (`avisos`); sin
+    // intentos, el cuerpo es `api.limiteVerificaciones`.
+    identidad_aprobadaCuerpo: "Ya puedes participar en retos con premio y cobrar tus premios.",
+    identidad_rechazadaCuerpo:
+      "Puedes intentarlo de nuevo desde tu cuenta. Usa un documento en vigor, con buena luz y sin reflejos.",
   },
 } as const);

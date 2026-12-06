@@ -24,6 +24,8 @@ import {
   avisoGanasteReto,
   avisoSubisteNivel,
   avisoToque,
+  avisoResultadoIdentidad,
+  avisoVerificacionRegistro,
   avisoTop20,
   avisoVideoFallido,
   avisoVideoListo,
@@ -77,6 +79,11 @@ const UNO_DE_CADA: Aviso[] = [
   // El toque de un VIP. Su clave lleva el DIA dentro, que es lo que hace que A toque a B una vez
   // al dia en vez de una vez en la vida (ver `avisoToque`).
   avisoToque({ emisorId: "u9", autor: "la_vip", dia: "2026-10-16" }),
+  // La verificación de identidad (PV3): el del registro (uno por cuenta) y los del resultado.
+  avisoVerificacionRegistro("u1"),
+  avisoResultadoIdentidad("vf1", "VERIFICADA"),
+  avisoResultadoIdentidad("vf1", "RECHAZADA"),
+  avisoResultadoIdentidad("vf1", "NO_HABILITADA"),
 ];
 /** El texto de los anuncios vive en `Announcement`: se une por refId al pintar. */
 const TEXTOS_ANUNCIO = new Map([["a1", "Mantenimiento programado el sábado por la mañana."]]);
@@ -171,6 +178,11 @@ describe("la unión de tipos", () => {
         // El toque de un VIP (Fase 8 · P4): el único aviso que nace de que otra persona decida
         // mandártelo, sin un vídeo, un voto ni un reto de por medio.
         "TOQUE",
+        // La verificación de identidad (PV3): el aviso del registro y los tres del resultado.
+        "VERIFICACION_REGISTRO",
+        "IDENTIDAD_VERIFICADA",
+        "IDENTIDAD_RECHAZADA",
+        "IDENTIDAD_NO_HABILITADA",
       ].sort(),
     );
     const inventado = { tipo: "COMENTARIO_RECIBIDO", refType: "ANUNCIO", refId: "x", datos: {} };

@@ -1462,6 +1462,14 @@ export const VALORES_TIPO_NOTIFICACION = [
   // decida mandartelo, sin nada de por medio —ni un video, ni un voto, ni un reto—, y por eso su
   // clave lleva el DIA dentro: ver `avisoToque`.
   "TOQUE",
+  // La verificación de identidad (PV3). Al registrarse con la puerta encendida, el aviso de que habrá
+  // que verificarse (uno por cuenta: apunta a la propia cuenta).
+  "VERIFICACION_REGISTRO",
+  // El resultado, uno por FILA de verificación y estado: aprobada, rechazada y menor (este último
+  // solo en la campana, sin correo).
+  "IDENTIDAD_VERIFICADA",
+  "IDENTIDAD_RECHAZADA",
+  "IDENTIDAD_NO_HABILITADA",
 ] as const;
 export type TipoNotificacion = (typeof VALORES_TIPO_NOTIFICACION)[number];
 
@@ -1475,6 +1483,8 @@ export const VALORES_REF_NOTIFICACION = [
   "COMMENT",
   // El toque no apunta a ningun objeto: apunta a QUIEN lo manda (mas el dia, ver `avisoToque`).
   "USER",
+  // Una fila de `VerificacionIdentidad` (PV3): el resultado de esa verificación.
+  "VERIFICACION",
 ] as const;
 export type RefNotificacion = (typeof VALORES_REF_NOTIFICACION)[number];
 

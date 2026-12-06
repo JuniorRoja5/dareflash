@@ -214,6 +214,10 @@ export const en = conMarcasConocidas({
     toque: "@{autor} gave you a nudge.",
     comentarioEnReto: "@{autor} commented on your video in “{reto}”.",
     comentario: "@{autor} commented on your video.",
+    verificacionRegistro:
+      "To take part in prize challenges you'll need to verify your identity once. We'll ask you when you enter your first challenge.",
+    identidadVerificada: "Your identity is verified",
+    identidadRechazada: "We couldn't verify your identity",
     generico: "You have a new notification.",
   },
   reinicioDiario: {
@@ -575,6 +579,30 @@ export const en = conMarcasConocidas({
     reenviarEtiqueta: "Resend the verification email",
     enviando: "Sending…",
     reenviar: "Resend",
+  },
+  verificacion: {
+    titulo: "Verify your identity",
+    porQue:
+      "To compete for prizes we need to check that you're an adult and who you are. You only do this once.",
+    queNecesitas:
+      "Have a valid ID document to hand. We'll ask you for a photo of the document and a short selfie.",
+    noGuardamos:
+      "Didit does this on its own page. We only keep the fact that you're verified, the date and your name; never your document or your photos.",
+    intentosQuedan: { one: "You have {n} attempt left", other: "You have {n} attempts left" },
+    empezar: "Start verification",
+    comprobando: "We're checking your verification…",
+    teAvisamos:
+      "This is taking longer than usual. We'll let you know as soon as it's done; you can close this page.",
+    listo: "Done. You can now take part in prize challenges.",
+    continuar: "Continue",
+    rechazada: "We couldn't verify you.",
+    consejos:
+      "Use a valid document, in good light and without glare, and make sure all of it shows.",
+    enRevision:
+      "A person is reviewing your verification. We'll let you know as soon as they're done.",
+    noTerminaste: "You didn't finish the verification. You can start a new one whenever you like.",
+    vueltaOtroDispositivo: "Done. Go back to the device where you started to carry on.",
+    verificarMiIdentidad: "Verify my identity",
   },
   cambioEmail: {
     titulo: "Confirm your email",
@@ -1482,6 +1510,9 @@ export const en = conMarcasConocidas({
       "{resaltado:Location sources:} the approximate location comes from the IP database of {externo:DB-IP} and the city catalog of {externo:GeoNames}, both licensed under {externo:CC BY 4.0}. These are files we look up on our own servers: we do not send them any of your data.",
     s5_transferencias:
       "{resaltado:International transfers:} some of these providers, and the controller itself, may be located outside the EEA. In that case we apply the safeguards required by the GDPR, such as standard contractual clauses. {pendiente:[PENDING — exact mechanism, pending legal review]}",
+    sVerificacion: "Identity verification",
+    sVerificacion_texto:
+      "To take part in prize challenges and to get paid, we verify your age and your identity through Didit, a verification provider that processes the data on our behalf, in the European Union. Didit takes a photo of your document and a selfie, and uses biometric data only to compare your face with the one on the document. We keep only whether the verification succeeded, the date and your name (encrypted), to check that the account you get paid into is yours. We ask Didit to delete the document and the photos as soon as there is a result; if a person has to review it, they are deleted when the review ends, and within one month at most.",
     s6: "How long we keep your data",
     s6_texto:
       "We keep your data while your account is active. If you delete it, we erase or anonymize your data, except for what we must keep due to a legal obligation —for example, payment records for the applicable tax period— or to resolve disputes and prevent fraud.",
@@ -2121,5 +2152,8 @@ export const en = conMarcasConocidas({
       "When you have credits again, you can resume it from your portal: it gets back the days it has left, if there's room in its area.",
     campana_texto: "Your campaign: {enlace}",
     campana_cta: "See my campaign",
+    identidad_aprobadaCuerpo: "You can now take part in prize challenges and get paid your prizes.",
+    identidad_rechazadaCuerpo:
+      "You can try again from your account. Use a valid document, in good light and without glare.",
   },
 } as const satisfies Diccionario<typeof es>);

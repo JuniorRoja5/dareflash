@@ -15,4 +15,8 @@ export const ETIQUETA_TIPO: Record<TipoNotificacion, string> = {
   COMENTARIO: "Comentario recibido",
   CONTENIDO_AUTO_OCULTO: "Contenido ocultado por denuncias",
   TOQUE: "Toque de un VIP",
+  VERIFICACION_REGISTRO: "Aviso de verificación al registrarse",
+  IDENTIDAD_VERIFICADA: "Identidad verificada",
+  IDENTIDAD_RECHAZADA: "Identidad no verificada",
+  IDENTIDAD_NO_HABILITADA: "Identidad no habilitada (menor)",
 };

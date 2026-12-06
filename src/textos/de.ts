@@ -216,6 +216,10 @@ export const de = conMarcasConocidas({
     toque: "@{autor} hat dich angestupst.",
     comentarioEnReto: "@{autor} hat dein Video in „{reto}“ kommentiert.",
     comentario: "@{autor} hat dein Video kommentiert.",
+    verificacionRegistro:
+      "Um bei Challenges mit Preisen mitzumachen, musst du einmal deine Identität bestätigen. Wir fragen dich danach, wenn du an deiner ersten Challenge teilnimmst.",
+    identidadVerificada: "Deine Identität ist bestätigt",
+    identidadRechazada: "Wir konnten deine Identität nicht bestätigen",
     generico: "Du hast eine neue Benachrichtigung.",
   },
   reinicioDiario: {
@@ -583,6 +587,31 @@ export const de = conMarcasConocidas({
     reenviarEtiqueta: "Bestätigungs-E-Mail erneut senden",
     enviando: "Wird gesendet…",
     reenviar: "Erneut senden",
+  },
+  verificacion: {
+    titulo: "Bestätige deine Identität",
+    porQue:
+      "Damit du um Preise spielen kannst, müssen wir prüfen, dass du volljährig bist und wer du bist. Das machst du nur einmal.",
+    queNecesitas:
+      "Halte einen gültigen Ausweis bereit. Wir bitten dich um ein Foto des Ausweises und ein kurzes Selfie.",
+    noGuardamos:
+      "Das erledigt Didit auf seiner eigenen Seite. Wir speichern nur, dass du verifiziert bist, das Datum und deinen Namen – nie deinen Ausweis oder deine Fotos.",
+    intentosQuedan: { one: "Du hast noch {n} Versuch", other: "Du hast noch {n} Versuche" },
+    empezar: "Verifizierung starten",
+    comprobando: "Wir prüfen deine Verifizierung…",
+    teAvisamos:
+      "Das dauert länger als sonst. Wir sagen dir Bescheid, sobald es fertig ist; du kannst diese Seite schließen.",
+    listo: "Fertig. Du kannst jetzt bei Challenges mit Preisen mitmachen.",
+    continuar: "Weiter",
+    rechazada: "Wir konnten dich nicht verifizieren.",
+    consejos:
+      "Nimm einen gültigen Ausweis, bei gutem Licht und ohne Spiegelungen, und achte darauf, dass er ganz zu sehen ist.",
+    enRevision:
+      "Eine Person prüft gerade deine Verifizierung. Wir sagen dir Bescheid, sobald sie fertig ist.",
+    noTerminaste:
+      "Du hast die Verifizierung nicht abgeschlossen. Du kannst jederzeit eine neue starten.",
+    vueltaOtroDispositivo: "Fertig. Geh zurück zu dem Gerät, auf dem du angefangen hast.",
+    verificarMiIdentidad: "Meine Identität bestätigen",
   },
   cambioEmail: {
     titulo: "E-Mail bestätigen",
@@ -1513,6 +1542,9 @@ export const de = conMarcasConocidas({
       "{resaltado:Standortquellen:} Der ungefähre Standort stammt aus der IP-Datenbank von {externo:DB-IP} und dem Städtekatalog von {externo:GeoNames}, beide unter der Lizenz {externo:CC BY 4.0}. Das sind Dateien, die wir auf unseren eigenen Servern abfragen: Wir senden ihnen keine Daten von dir.",
     s5_transferencias:
       "{resaltado:Internationale Übermittlungen:} Einige dieser Dienstleister und der Verantwortliche selbst können sich außerhalb des EWR befinden. In diesem Fall wenden wir die von der DSGVO geforderten Garantien an, etwa die Standardvertragsklauseln. {pendiente:[AUSSTEHEND — genauer Mechanismus, rechtliche Prüfung ausstehend]}",
+    sVerificacion: "Identitätsprüfung",
+    sVerificacion_texto:
+      "Um bei Challenges mit Preisen mitzumachen und Auszahlungen zu erhalten, prüfen wir dein Alter und deine Identität über Didit, einen Verifizierungsanbieter, der die Daten in unserem Auftrag in der Europäischen Union verarbeitet. Didit macht ein Foto deines Ausweises und ein Selfie und nutzt biometrische Daten nur, um dein Gesicht mit dem auf dem Ausweis zu vergleichen. Wir speichern nur, ob die Verifizierung erfolgreich war, das Datum und deinen Namen (verschlüsselt), um zu prüfen, dass das Konto, auf das du ausgezahlt wirst, dir gehört. Wir bitten Didit, den Ausweis und die Fotos zu löschen, sobald ein Ergebnis vorliegt; muss eine Person es prüfen, werden sie nach Abschluss der Prüfung gelöscht, spätestens nach einem Monat.",
     s6: "Wie lange wir deine Daten speichern",
     s6_texto:
       "Wir speichern deine Daten, solange dein Konto aktiv ist. Wenn du es löschst, löschen oder anonymisieren wir sie – außer dem, was wir aufgrund gesetzlicher Pflichten aufbewahren müssen (zum Beispiel Zahlungsbelege während der geltenden steuerlichen Aufbewahrungsfrist) oder zur Klärung von Streitigkeiten und zur Verhinderung von Betrug.",
@@ -2186,5 +2218,9 @@ export const de = conMarcasConocidas({
       "Sobald du wieder Credits hast, kannst du sie in deinem Portal fortsetzen: Sie bekommt die Tage zurück, die ihr noch bleiben, wenn in ihrem Gebiet Platz ist.",
     campana_texto: "Deine Kampagne: {enlace}",
     campana_cta: "Meine Kampagne ansehen",
+    identidad_aprobadaCuerpo:
+      "Du kannst jetzt bei Challenges mit Preisen mitmachen und dir deine Preise auszahlen lassen.",
+    identidad_rechazadaCuerpo:
+      "Du kannst es in deinem Konto noch einmal versuchen. Nimm einen gültigen Ausweis, bei gutem Licht und ohne Spiegelungen.",
   },
 } as const satisfies Diccionario<typeof es>);

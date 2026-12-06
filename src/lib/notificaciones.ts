@@ -118,6 +118,33 @@ export const AvisoSchema = z.discriminatedUnion("tipo", [
     // aquí el texto denunciado sería repartir ese contenido por las bandejas del equipo.
     datos: z.object({}).strict(),
   }),
+  z.object({
+    tipo: z.literal("VERIFICACION_REGISTRO"),
+    // Apunta a la PROPIA cuenta: uno por cuenta, por muchas veces que se reintente el registro.
+    refType: z.literal("USER"),
+    refId: Id,
+    datos: z.object({}).strict(),
+  }),
+  // El resultado de una verificación (PV3): uno por FILA y estado. VACÍOS: ni el nombre, ni el
+  // documento, ni el motivo. El aviso dice qué pasó; nada personal.
+  z.object({
+    tipo: z.literal("IDENTIDAD_VERIFICADA"),
+    refType: z.literal("VERIFICACION"),
+    refId: Id,
+    datos: z.object({}).strict(),
+  }),
+  z.object({
+    tipo: z.literal("IDENTIDAD_RECHAZADA"),
+    refType: z.literal("VERIFICACION"),
+    refId: Id,
+    datos: z.object({}).strict(),
+  }),
+  z.object({
+    tipo: z.literal("IDENTIDAD_NO_HABILITADA"),
+    refType: z.literal("VERIFICACION"),
+    refId: Id,
+    datos: z.object({}).strict(),
+  }),
 ]);
 export type Aviso = z.infer<typeof AvisoSchema>;
 
@@ -254,6 +281,30 @@ export function avisoToque(input: {
   };
 }
 
+/**
+ * AL REGISTRARSE CON LA PUERTA DE IDENTIDAD ENCENDIDA (PV3): habrá que verificarse para participar en
+ * retos con premio. La clave es la propia cuenta: uno por cuenta, se reintente lo que se reintente.
+ */
+export function avisoVerificacionRegistro(userId: string): Aviso {
+  return { tipo: "VERIFICACION_REGISTRO", refType: "USER", refId: userId, datos: {} };
+}
+
+/**
+ * EL RESULTADO DE UNA VERIFICACIÓN (PV3). La clave es la FILA de `VerificacionIdentidad`, y el tipo es
+ * el estado: una vez por fila y estado, por muchas veces que se sincronice.
+ */
+export function avisoResultadoIdentidad(
+  verificacionId: string,
+  resultado: "VERIFICADA" | "RECHAZADA" | "NO_HABILITADA",
+): Aviso {
+  return {
+    tipo: `IDENTIDAD_${resultado}`,
+    refType: "VERIFICACION",
+    refId: verificacionId,
+    datos: {},
+  };
+}
+
 export function avisoContenidoAutoOculto(input: {
   targetType: "VIDEO" | "COMMENT";
   targetId: string;
@@ -280,6 +331,8 @@ export type FraseAviso =
   | { espacio: "avisos"; clave: keyof Avisos & string; params?: Record<string, string | number> }
   /** Los dos fallos de un vídeo que ya dice la pantalla de subida: una frase, UNA clave. */
   | { espacio: "subida"; clave: "estado_demasiado-largo" | "estado_fallo-codificacion" }
+  /** El bloqueo de identidad (menor): la MISMA frase que da la API al participar o cobrar. */
+  | { espacio: "api"; clave: "identidadNoHabilitada" }
   /** El de un ANUNCIO: lo escribió el equipo, en un idioma, y no hay traducción que inventar. */
   | { texto: string };
 
@@ -334,6 +387,17 @@ export function datosDeAviso(
       return ok({ espacio: "avisos", clave: "contenidoOculto" }, "/panel/moderacion");
     case "VIDEO_LISTO":
       return ok({ espacio: "avisos", clave: "videoListo" }, "/perfil");
+    // La verificación de identidad (PV3). Llevan a /verificacion, que enseña el estado de verdad (lo
+    // que dice el aviso es lo que pasó; lo que hay ahora lo dice esa pantalla). El de aprobada, a los
+    // retos: es lo que ya se puede hacer.
+    case "VERIFICACION_REGISTRO":
+      return ok({ espacio: "avisos", clave: "verificacionRegistro" }, "/verificacion");
+    case "IDENTIDAD_VERIFICADA":
+      return ok({ espacio: "avisos", clave: "identidadVerificada" }, "/retos");
+    case "IDENTIDAD_RECHAZADA":
+      return ok({ espacio: "avisos", clave: "identidadRechazada" }, "/verificacion");
+    case "IDENTIDAD_NO_HABILITADA":
+      return ok({ espacio: "api", clave: "identidadNoHabilitada" }, "/verificacion");
     case "VIDEO_FALLIDO":
       return ok(fraseFallo(a.datos.motivo), "/crear");
     case "VOTO_RECIBIDO":
