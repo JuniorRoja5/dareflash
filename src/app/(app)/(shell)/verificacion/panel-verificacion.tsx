@@ -37,6 +37,9 @@ export function PanelVerificacion({
     <p className="text-sm text-text-dim">{t("intentosQuedan", { n: intentosRestantes })}</p>
   );
   const empezar = <EmpezarVerificacion siguiente={siguiente} textoSinConexion={frases.noAbre} />;
+  const reintentar = (
+    <EmpezarVerificacion siguiente={siguiente} textoSinConexion={frases.noAbre} reintentar />
+  );
   const continuar = (
     <Boton
       href={destinoAlContinuar(siguiente)}
@@ -78,7 +81,7 @@ export function PanelVerificacion({
                 <Titular>{t("rechazada")}</Titular>
                 <p className="text-sm text-text-dim">{t("consejos")}</p>
                 {intentos}
-                {empezar}
+                {reintentar}
               </>
             );
           case "noTerminaste":
@@ -104,7 +107,20 @@ export function PanelVerificacion({
               </div>
             );
           case "teAvisamos":
-            return <Titular>{t("teAvisamos")}</Titular>;
+            // Una salida para no quedarse esperando: SECUNDARIA (no hay acción que hacer aquí, y el
+            // verde es de la acción), al `siguiente` si es seguro o al inicio.
+            return (
+              <>
+                <Titular>{t("teAvisamos")}</Titular>
+                <Boton
+                  href={destinoAlContinuar(siguiente)}
+                  variante="secundario"
+                  className="w-full py-3 sm:w-auto sm:px-6"
+                >
+                  {t("continuar")}
+                </Boton>
+              </>
+            );
           case "otroDispositivo":
             return <Titular>{t("vueltaOtroDispositivo")}</Titular>;
         }

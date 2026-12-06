@@ -185,6 +185,7 @@ export default async function PrivacidadPage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>{tr("s5_bunny", marcas)}</li>
           <li>{tr("s5_stripe", marcas)}</li>
+          <li>{tr("s5_didit", marcas)}</li>
           <li>{tr("s5_correo", marcas)}</li>
           <li>{tr("s5_alojamiento", marcas)}</li>
         </ul>

@@ -18,14 +18,19 @@ import { esRutaLocalSegura } from "@/lib/ruta-siguiente";
  * `siguiente` solo viaja si es una ruta local segura (el servidor lo vuelve a comprobar al guardarlo).
  * Un rechazo pinta el mensaje del SERVIDOR (como `modal-subida`): sin intentos, menor, ya verificado,
  * 429… El fallo de red, la frase de «no se pudo abrir» de la API, que llega por prop.
+ *
+ * `reintentar`: tras una verificación RECHAZADA (con intentos) el botón dice «Volver a intentarlo»;
+ * «Empezar la verificación» es para la primera vez y para la que caducó o se abandonó.
  */
 export function EmpezarVerificacion({
   siguiente,
   textoSinConexion,
+  reintentar = false,
 }: {
   siguiente: string | null;
   /** `api.verificacionNoAbre`. */
   textoSinConexion: string;
+  reintentar?: boolean;
 }) {
   const t = useTextos("verificacion");
   const [abriendo, setAbriendo] = useState(false);
@@ -60,7 +65,7 @@ export function EmpezarVerificacion({
         aria-busy={abriendo}
         onClick={() => void empezar()}
       >
-        {t("empezar")}
+        {reintentar ? t("reintentar") : t("empezar")}
       </Boton>
       {error ? (
         <p role="alert" className="mt-3 text-sm text-alarm">
