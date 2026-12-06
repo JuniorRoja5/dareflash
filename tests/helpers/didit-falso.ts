@@ -16,9 +16,14 @@ const noUsado = async (): Promise<never> => {
 };
 
 /** Para `construirRegistro` en tests que no tocan la verificación. */
-export const diditSinUso: { cliente: ClienteDidit; config: () => ConfigDidit | null } = {
+export const diditSinUso: {
+  cliente: ClienteDidit;
+  config: () => ConfigDidit | null;
+  appUrl: () => string;
+} = {
   cliente: { crearSesion: noUsado, leerDecision: noUsado, borrarSesion: noUsado },
   config: () => null,
+  appUrl: () => "https://x.test",
 };
 
 export interface DiditFalso extends ClienteDidit {

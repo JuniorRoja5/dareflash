@@ -83,7 +83,12 @@ export interface DepsRegistro {
    * Cliente de Didit + su config (PV2), para sincronizar las verificaciones de identidad. La config se
    * lee al ejecutar (`null` = falta: el job lanza y se reintenta, nunca decide sin poder preguntar).
    */
-  didit: { cliente: ClienteDidit; config: () => ConfigDidit | null };
+  didit: {
+    cliente: ClienteDidit;
+    config: () => ConfigDidit | null;
+    /** `APP_URL`, para los enlaces del correo del resultado de la verificación (PV3). */
+    appUrl: () => string;
+  };
 }
 
 /** Construye el registro de tipos con sus dependencias. */
@@ -216,7 +221,7 @@ export function construirRegistro(deps: DepsRegistro): Registro {
           throw new Error("Didit sin configurar: no se puede sincronizar la verificación");
         await sincronizarVerificacion(
           deps.db,
-          { cliente: deps.didit.cliente, config },
+          { cliente: deps.didit.cliente, config, appUrl: deps.didit.appUrl() },
           verificacionId,
           new Date(),
         );

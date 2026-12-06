@@ -95,7 +95,7 @@ async function main(): Promise<void> {
     },
     // La sincronización de las verificaciones de identidad (job VERIFICACION_SINCRONIZAR, PV2). La
     // config se lee al ejecutar: sin ella, el job lanza y se reintenta, nunca decide sin preguntar.
-    didit: { cliente: clienteDiditReal, config: configDidit },
+    didit: { cliente: clienteDiditReal, config: configDidit, appUrl: () => env.APP_URL },
   });
   const workerToken = randomUUID();
 

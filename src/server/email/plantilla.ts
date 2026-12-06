@@ -82,8 +82,10 @@ export interface PlantillaCorreoInput {
   /** Parrafo de introduccion, antes del boton. */
   intro: string;
   /** UNICA accion del correo: boton SOLIDO de --df-action con texto --df-void encima (mismo lenguaje
-   * que el CTA principal de /entrar; el texto va oscuro porque el relleno es un verde brillante). */
-  cta: { texto: string; href: string };
+   * que el CTA principal de /entrar; el texto va oscuro porque el relleno es un verde brillante).
+   * OPCIONAL (PV3): un correo que no tiene nada que ofrecer (la verificacion sin intentos) no lleva
+   * boton ni el enlace de debajo; un boton que lleva a una pantalla sin accion seria mentir. */
+  cta?: { texto: string; href: string };
   /** Parrafos adicionales tras el boton (caducidad, avisos de seguridad), en orden. */
   notas: string[];
 }
@@ -109,7 +111,7 @@ function logotipoCorreo(): string {
  */
 export function renderCorreoHtml(input: PlantillaCorreoInput, idioma: Idioma): string {
   const t = textosCorreo(idioma, "correos");
-  const href = escapeHtml(input.cta.href);
+  const href = input.cta ? escapeHtml(input.cta.href) : null;
   const notas = input.notas
     .map(
       (nota) =>
@@ -143,7 +145,9 @@ export function renderCorreoHtml(input: PlantillaCorreoInput, idioma: Idioma): s
 <p style="margin:0 0 28px;font-family:${FUENTE};font-size:15px;line-height:1.6;color:${COLOR.textDim};">${escapeHtml(input.intro)}</p>
 </td>
 </tr>
-<tr>
+${
+  input.cta && href
+    ? `<tr>
 <td align="left" style="padding:0 32px 24px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
 <tr>
@@ -160,7 +164,9 @@ export function renderCorreoHtml(input: PlantillaCorreoInput, idioma: Idioma): s
 <p style="margin:0;font-family:${FUENTE};font-size:13px;line-height:1.6;word-break:break-all;"><a href="${href}" style="color:${COLOR.action};text-decoration:underline;">${href}</a></p>
 </td>
 </tr>
-<tr>
+`
+    : ""
+}<tr>
 <td style="padding:20px 32px 0;border-top:1px solid ${COLOR.line};">
 <div style="padding-top:20px;">
 ${notas}

@@ -27,6 +27,7 @@ import {
   VERIFICACION_SIN_DECISION_MS,
 } from "@/config/constants";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { intentosDeVerificacion } from "@/lib/verificacion-intentos";
 import { cifrarNombreVerificado } from "@/server/security/cifrado-pagos";
 
 import {
@@ -37,6 +38,7 @@ import {
   DiditEnInforme,
   DiditNoExiste,
 } from "./didit";
+import { avisarResultadoIdentidad } from "./verificacion-resultado";
 import { TIPO_JOB_VERIFICACION } from "./verificacion-webhook";
 
 const anomalia = (sessionId: string, que: string) =>
@@ -59,6 +61,9 @@ async function actualizarFila(
  *  - solo si no había aprobación, o esta fila es más reciente (`creadaEn`) que la aprobada: una
  *    aprobación vieja que se sincroniza tarde no pisa a una nueva.
  * La fila queda APROBADA y decidida en cualquier caso (es lo que dijo Didit).
+ *
+ * EL AVISO Y EL CORREO (PV3) salen AQUÍ, en la misma transacción y SOLO si se aplica: una aprobación
+ * más antigua que no se aplica no avisa. Una vez por fila (ver `verificacion-resultado`).
  */
 export async function aplicarAprobacion(
   db: PrismaClient,
@@ -66,6 +71,8 @@ export async function aplicarAprobacion(
     verificacionId: string;
     userId: string;
     nombre: { nombre: string; apellidos: string };
+    /** Para los enlaces del correo del resultado. */
+    appUrl: string;
     ahora: Date;
   },
 ): Promise<{ aplicada: boolean }> {
@@ -107,17 +114,25 @@ export async function aplicarAprobacion(
         nombreVerificadoCifrado: nombreCifrado,
       },
     });
+    await avisarResultadoIdentidad(tx, {
+      verificacionId: fila.id,
+      userId: entrada.userId,
+      resultado: { tipo: "APROBADA" },
+      appUrl: entrada.appUrl,
+      ahora: entrada.ahora,
+    });
     return { aplicada: true };
   });
 }
 
 /**
  * APROBADO EN DIDIT PERO MENOR según la fecha de nacimiento del documento: bloqueo definitivo. Se apunta
- * cuándo se supo (si no estaba ya) y NADA de la aprobación en `User`: ni el id, ni el nombre.
+ * cuándo se supo (si no estaba ya) y NADA de la aprobación en `User`: ni el id, ni el nombre. Y el aviso
+ * en la campana (PV3, solo campana: sin correo), en la misma transacción.
  */
 async function marcarMenor(
   db: PrismaClient,
-  entrada: { verificacionId: string; userId: string; ahora: Date },
+  entrada: { verificacionId: string; userId: string; appUrl: string; ahora: Date },
 ): Promise<void> {
   await db.$transaction(async (tx) => {
     await tx.user.updateMany({
@@ -127,6 +142,43 @@ async function marcarMenor(
     await tx.verificacionIdentidad.updateMany({
       where: { id: entrada.verificacionId, userId: entrada.userId, purgadaEn: null },
       data: { estado: "APROBADA", estadoEn: entrada.ahora, decididaEn: entrada.ahora },
+    });
+    await avisarResultadoIdentidad(tx, { ...entrada, resultado: { tipo: "MENOR" } });
+  });
+}
+
+/**
+ * RECHAZADA: la fila decidida y, si es la TRANSICIÓN (no lo estaba ya), el aviso y el correo (PV3), en
+ * la misma transacción. Con o sin intentos se cuenta con las filas de la persona DESPUÉS de esta.
+ */
+async function marcarRechazada(
+  db: PrismaClient,
+  fila: { id: string; userId: string; estado: string; decididaEn: Date | null },
+  entrada: { appUrl: string; ahora: Date },
+): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const r = await tx.verificacionIdentidad.updateMany({
+      where: { id: fila.id, purgadaEn: null },
+      data: {
+        estado: "RECHAZADA",
+        estadoEn: entrada.ahora,
+        ...(fila.decididaEn ? {} : { decididaEn: entrada.ahora }),
+      },
+    });
+    if (r.count === 0 || fila.estado === "RECHAZADA") return;
+    const filas = await tx.verificacionIdentidad.findMany({
+      where: { userId: fila.userId },
+      select: { estado: true, creadaEn: true },
+    });
+    await avisarResultadoIdentidad(tx, {
+      verificacionId: fila.id,
+      userId: fila.userId,
+      resultado: {
+        tipo: "RECHAZADA",
+        conIntentos: intentosDeVerificacion(filas, entrada.ahora).restantes > 0,
+      },
+      appUrl: entrada.appUrl,
+      ahora: entrada.ahora,
     });
   });
 }
@@ -158,6 +210,8 @@ async function purgar(
 export interface DepsSincronizar {
   cliente: ClienteDidit;
   config: ConfigDidit;
+  /** `APP_URL`, para los enlaces del correo del resultado (PV3). */
+  appUrl: string;
 }
 
 /** El handler del job: lee la decisión de Didit y aplica lo que diga. Lanza si hay que reintentar. */
@@ -231,7 +285,12 @@ export async function sincronizarVerificacion(
   switch (d.estado) {
     case "APROBADA": {
       if (d.mayorDeEdad === false) {
-        await marcarMenor(db, { verificacionId: fila.id, userId: fila.userId, ahora });
+        await marcarMenor(db, {
+          verificacionId: fila.id,
+          userId: fila.userId,
+          appUrl: deps.appUrl,
+          ahora,
+        });
         anomalia(fila.diditSessionId, "aprobada, pero menor de edad según el documento");
         await purgar(db, deps, fila, ahora);
         return;
@@ -245,13 +304,14 @@ export async function sincronizarVerificacion(
         verificacionId: fila.id,
         userId: fila.userId,
         nombre: d.nombre,
+        appUrl: deps.appUrl,
         ahora,
       });
       await purgar(db, deps, fila, ahora);
       return;
     }
     case "RECHAZADA":
-      await actualizarFila(db, fila.id, decidida("RECHAZADA"));
+      await marcarRechazada(db, fila, { appUrl: deps.appUrl, ahora });
       await purgar(db, deps, fila, ahora);
       return;
     case "EN_REVISION":

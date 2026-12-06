@@ -40,6 +40,7 @@ const { falso } = await import("./helpers/valores-falsos");
 
 const AHORA = new Date("2026-12-04T12:00:00.000Z");
 const CONFIG = { apiKey: falso("didit-api-sync"), workflowId: "wf", entorno: "live" as const };
+const APP_URL = "https://x.test";
 const MARTA = { nombre: "Marta", apellidos: "Ruiz Gómez" };
 
 let prisma: PrismaClient;
@@ -87,7 +88,7 @@ async function sincronizar(id: string, d: DecisionDidit | Error) {
       return d;
     },
   });
-  await sincronizarVerificacion(prisma, { cliente, config: CONFIG }, id, AHORA);
+  await sincronizarVerificacion(prisma, { cliente, config: CONFIG, appUrl: APP_URL }, id, AHORA);
   return cliente;
 }
 
@@ -140,6 +141,7 @@ describe("aplicarAprobacion: el único escritor, y nunca baja", () => {
         verificacionId: f.id,
         userId,
         nombre: MARTA,
+        appUrl: APP_URL,
         ahora: AHORA,
       }),
     ).toEqual({ aplicada: false });
@@ -153,12 +155,14 @@ describe("aplicarAprobacion: el único escritor, y nunca baja", () => {
       verificacionId: nueva.id,
       userId,
       nombre: MARTA,
+      appUrl: APP_URL,
       ahora: AHORA,
     });
     const r = await aplicarAprobacion(prisma, {
       verificacionId: vieja.id,
       userId,
       nombre: { nombre: "Otra", apellidos: "Persona" },
+      appUrl: APP_URL,
       ahora: AHORA,
     });
     expect(r.aplicada).toBe(false);
@@ -308,7 +312,12 @@ describe("el barrido rota: cada categoría con su cupo (corrección del 5 dic)",
     await reconciliarVerificaciones(prisma, { ahora: AHORA, lote: 50 });
     // El job corre para cada una (como en producción) y apunta su sincronización.
     for (const id of await idsEncolados()) {
-      await sincronizarVerificacion(prisma, { cliente: sigueEnCurso, config: CONFIG }, id, AHORA);
+      await sincronizarVerificacion(
+        prisma,
+        { cliente: sigueEnCurso, config: CONFIG, appUrl: APP_URL },
+        id,
+        AHORA,
+      );
     }
     const despues = new Date(AHORA.getTime() + 15 * 60_000);
     await reconciliarVerificaciones(prisma, { ahora: despues, lote: 50 });

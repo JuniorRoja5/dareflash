@@ -181,6 +181,9 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/verificacion.ts#prepararSesion": "la propia sesión",
   "src/server/services/verificacion.ts#estadoDeVerificacion": "la propia sesión",
   "src/server/services/verificacion-sincronizar.ts#aplicarAprobacion": "interno (job de Didit)",
+  // PV3: el aviso del resultado lee correo e idioma de la dueña de la fila, para escribirle a ella.
+  "src/server/services/verificacion-resultado.ts#avisarResultadoIdentidad":
+    "interno (job de Didit)",
 };
 
 const REGLA = /USUARIO_VISIBLE|usuarioVisibleSql\(/;

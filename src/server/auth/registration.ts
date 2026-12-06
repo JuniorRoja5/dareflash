@@ -18,12 +18,15 @@
  *
  * Recibe el PrismaClient por parametro (testeable).
  */
+import { VERIFICACION_IDENTIDAD_EXIGIDA } from "@/config/constants";
 import { Prisma } from "@/generated/prisma/client";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { Idioma } from "@/lib/formato";
+import { avisoVerificacionRegistro } from "@/lib/notificaciones";
 import { objetivoDeViolacionUnica } from "@/server/db/errores";
 import { avisarCuentaExistente } from "@/server/services/aviso-cuenta-existente";
 import { requestEmailVerification } from "@/server/services/email-verification";
+import { emitirAviso } from "@/server/services/notificaciones";
 import { referentePorCodigo } from "@/server/services/referidos";
 
 import { generarCodigoReferido } from "./codigo-referido";
@@ -123,9 +126,10 @@ export async function registerUser(
   // cuenta del invitado todavia no existe, asi que su id no puede ser el del referente.
   const referredById = await referentePorCodigo(db, input.refCode ?? null);
 
+  let userId: string;
   for (let intento = 0; ; intento++) {
     try {
-      await db.user.create({
+      ({ id: userId } = await db.user.create({
         data: {
           email,
           username: nuevoHandle(),
@@ -137,7 +141,8 @@ export async function registerUser(
           emailVerified: null, // sin verificar: sin acciones con efectos
           idioma: input.idiomaElegido,
         },
-      });
+        select: { id: true },
+      }));
       break; // creado
     } catch (e) {
       // Choque en `email` -> SIN enumeracion, pero NO en silencio: se avisa al DUEÑO de esa
@@ -160,6 +165,16 @@ export async function registerUser(
       // Cualquier otra cosa (o agotar los reintentos) es un fallo real: no ocultarlo.
       throw e;
     }
+  }
+
+  // EL AVISO DE QUE HABRA QUE VERIFICAR LA IDENTIDAD (PV3), en la campana: SOLO con la puerta
+  // encendida (apagada seria prometer algo que el servidor no hace) y solo aqui, en la cuenta NUEVA
+  // de una persona (el alta de empresa va por otro camino y no participa). Uno por cuenta: su clave es
+  // la propia cuenta, asi que un reintento no lo duplica (y un reintento con el mismo correo ya ni
+  // llega aqui: es el choque de `email` de arriba). La frase la compone `componerAviso` al pintar, en
+  // el idioma de quien lo lee. Va DESPUES del hash, como todo lo que toca la BD.
+  if (VERIFICACION_IDENTIDAD_EXIGIDA) {
+    await emitirAviso(db, userId, avisoVerificacionRegistro(userId));
   }
 
   // Solo si la cuenta es NUEVA se encola el correo de verificacion (enlace desde appUrl).
