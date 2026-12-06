@@ -205,28 +205,33 @@ export default async function PrivacidadPage() {
         <p>{tr("s5_transferencias", marcas)}</p>
       </Apartado>
 
-      <Apartado numero={6} titulo={t("s6")}>
+      {/* La verificación de identidad (PV3) va tras los proveedores: ahí se nombra a quien la hace. */}
+      <Apartado numero={6} titulo={t("sVerificacion")}>
+        <p>{t("sVerificacion_texto")}</p>
+      </Apartado>
+
+      <Apartado numero={7} titulo={t("s6")}>
         <p>{t("s6_texto")}</p>
       </Apartado>
 
-      <Apartado numero={7} titulo={t("s7")}>
+      <Apartado numero={8} titulo={t("s7")}>
         <p>{tr("s7_texto", marcas)}</p>
         <p>{t("s7_reclamar")}</p>
       </Apartado>
 
-      <Apartado numero={8} titulo={t("s8")}>
+      <Apartado numero={9} titulo={t("s8")}>
         <p>{tr("s8_texto", marcas)}</p>
       </Apartado>
 
-      <Apartado numero={9} titulo={t("s9")}>
+      <Apartado numero={10} titulo={t("s9")}>
         <p>{t("s9_texto")}</p>
       </Apartado>
 
-      <Apartado numero={10} titulo={t("s10")}>
+      <Apartado numero={11} titulo={t("s10")}>
         <p>{t("s10_texto")}</p>
       </Apartado>
 
-      <Apartado numero={11} titulo={t("s11")}>
+      <Apartado numero={12} titulo={t("s11")}>
         <p>{tr("s11_texto", marcas)}</p>
       </Apartado>
 
