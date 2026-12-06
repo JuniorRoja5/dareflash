@@ -19,7 +19,7 @@ export default async function CrearPage() {
   await apartarCuentaEmpresa();
   const [t, textosSubida] = await Promise.all([
     textos("crear"),
-    textosClienteDeLaPeticion(["subida", "categorias"] as const),
+    textosClienteDeLaPeticion(["subida", "categorias", "verificacion"] as const),
   ]);
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-8 lg:px-8 lg:py-12">

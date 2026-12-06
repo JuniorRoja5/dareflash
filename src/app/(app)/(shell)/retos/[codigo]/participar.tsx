@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { useNavegar } from "@/components/enlace";
+import { AvisoVerificacion } from "@/components/verificacion/aviso-verificacion";
+import { getJson } from "@/lib/cliente-http";
+import type { MotivoIdentidad } from "@/lib/identidad-verificada";
+import type { FrasesIdentidadApi } from "@/lib/verificacion-vista";
 import { useRouter } from "next/navigation";
 
 import { Boton } from "@/components/ui/boton";
@@ -10,7 +14,7 @@ import { useTextos } from "@/components/textos-provider";
 import type { FaseReto } from "@/lib/reto-ventana";
 import { ModalSubida } from "@/app/(app)/(shell)/crear/modal-subida";
 
-import { enlaceEntrarParaParticipar } from "../participar-logica";
+import { enlaceEntrarParaParticipar, rutaCanonicaReto } from "../participar-logica";
 
 /**
  * BOTÓN "Participar" del detalle del reto. Invitado -> a /entrar con `?siguiente=` al reto (vuelve tras
@@ -29,6 +33,7 @@ export function BotonParticipar({
   yaParticipa = false,
   avisoNivel = null,
   vetoVip = false,
+  frasesIdentidad = null,
 }: {
   challengeId: string;
   publicCode: string;
@@ -54,11 +59,41 @@ export function BotonParticipar({
    * chokepoint (`esVipActivo`); aquí llega decidido, como el de nivel.
    */
   vetoVip?: boolean;
+  /**
+   * LA PUERTA DE IDENTIDAD AL ENTRAR A PARTICIPAR (PV3). Con la puerta ENCENDIDA, el servidor manda
+   * las frases de la API (y entonces, al pulsar, se pregunta a `GET /api/verificacion/estado` ANTES de
+   * elegir el vídeo); apagada, `null` y no se pregunta nada: el botón hace lo de siempre. Quién tiene
+   * que verificarse lo dice SIEMPRE el servidor (`puerta`), nunca una constante del cliente. La
+   * autoridad sigue siendo `upload-credential`.
+   */
+  frasesIdentidad?: FrasesIdentidadApi | null;
 }) {
   const router = useRouter();
   const navegar = useNavegar();
   const t = useTextos("participar");
   const [abierto, setAbierto] = useState(false);
+  const [puerta, setPuerta] = useState<MotivoIdentidad | null>(null);
+  const [comprobando, setComprobando] = useState(false);
+
+  /**
+   * Al entrar a participar: con la puerta encendida, primero la identidad. Si el servidor dice que no
+   * pasa, se cuenta aquí (y no después de elegir un vídeo de 200 MB); si dice que sí, o si la pregunta
+   * falla, se abre la subida y decide `upload-credential`, que es la autoridad.
+   */
+  const entrarAParticipar = async () => {
+    if (!frasesIdentidad) {
+      setAbierto(true);
+      return;
+    }
+    setComprobando(true);
+    const r = await getJson<{ puerta?: MotivoIdentidad | null }>("/api/verificacion/estado").catch(
+      () => null,
+    );
+    setComprobando(false);
+    const motivo = r?.ok ? (r.data.puerta ?? null) : null;
+    if (motivo) setPuerta(motivo);
+    else setAbierto(true);
+  };
 
   if (!activo) {
     return (
@@ -104,14 +139,33 @@ export function BotonParticipar({
     );
   }
 
+  // LA PUERTA DE IDENTIDAD DIJO QUE NO (PV3). Sin verificar: la frase de la API y el botón a
+  // /verificacion, que vuelve a este reto; ocupa el sitio de «Participar», así que es el principal. Menor
+  // o no disponible: solo la frase, no hay nada que hacer.
+  if (puerta && frasesIdentidad) {
+    return puerta === "SIN_VERIFICAR" ? (
+      <AvisoVerificacion
+        mensaje={frasesIdentidad.requerida}
+        siguiente={rutaCanonicaReto(publicCode, slug)}
+        principal
+      />
+    ) : (
+      <p role="status" data-aviso-verificacion className="text-sm text-text">
+        {puerta === "MENOR" ? frasesIdentidad.menor : frasesIdentidad.noDisponible}
+      </p>
+    );
+  }
+
   return (
     <>
       <Boton
         variante="principal"
         className="w-full py-3.5"
+        disabled={comprobando}
+        aria-busy={comprobando}
         onClick={() =>
           autenticado
-            ? setAbierto(true)
+            ? void entrarAParticipar()
             : navegar.push(enlaceEntrarParaParticipar(publicCode, slug))
         }
       >
@@ -120,6 +174,7 @@ export function BotonParticipar({
       {abierto ? (
         <ModalSubida
           challengeId={challengeId}
+          siguienteSiPideVerificacion={rutaCanonicaReto(publicCode, slug)}
           onCerrar={() => setAbierto(false)}
           onSubido={() => router.refresh()}
         />

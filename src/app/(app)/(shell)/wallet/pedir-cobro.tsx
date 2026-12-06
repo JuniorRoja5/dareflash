@@ -6,10 +6,12 @@ import { type FormEvent, useMemo, useState } from "react";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { RETIRADA_MINIMA_CENTS } from "@/config/constants";
-import { mensajeDe, postJsonCsrf } from "@/lib/cliente-http";
+import { codigoDe, mensajeDe, postJsonCsrf } from "@/lib/cliente-http";
 import { importeACentimos, importeConMoneda } from "@/lib/dinero";
 import { evaluarImporte } from "@/lib/retirada";
 import { useTextos } from "@/components/textos-provider";
+import { AvisoVerificacion } from "@/components/verificacion/aviso-verificacion";
+import { CODIGOS_PIDEN_VERIFICACION } from "@/lib/verificacion-vista";
 import { nombreMetodo } from "@/textos/cobros";
 import type { MetodoPagoPropio } from "@/server/services/metodos-pago";
 import { useFormato } from "@/components/formato-provider";
@@ -41,6 +43,9 @@ export function PedirCobro({
   const [importe, setImporte] = useState("");
   const [metodoId, setMetodoId] = useState(metodos[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
+  // COBRAR PIDE LA IDENTIDAD (PV3, `COBRO_REQUIERE_VERIFICACION`): la frase del servidor y el botón a
+  // /verificacion, que vuelve al monedero. Secundario: la acción de la pantalla es pedir el cobro.
+  const [pideVerificacion, setPideVerificacion] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [hecho, setHecho] = useState(false);
   const [clave, setClave] = useState(() => crypto.randomUUID());
@@ -53,6 +58,7 @@ export function PedirCobro({
     e.preventDefault();
     if (!puede || cents === null) return;
     setError(null);
+    setPideVerificacion(false);
     setOcupado(true);
     const r = await postJsonCsrf("/api/retiradas", {
       clave,
@@ -61,6 +67,7 @@ export function PedirCobro({
     });
     setOcupado(false);
     if (!r.ok) {
+      setPideVerificacion(CODIGOS_PIDEN_VERIFICACION.has(codigoDe(r.data)));
       // El copy sale del servidor, no de un mapa duplicado aquí: dos juegos de mensajes son libres
       // de discrepar justo cuando más importa entenderse.
       setError(mensajeDe(r.data) || t("errorPedir"));
@@ -120,7 +127,9 @@ export function PedirCobro({
         </select>
       </div>
 
-      {error ? (
+      {error && pideVerificacion ? (
+        <AvisoVerificacion mensaje={error} siguiente="/wallet" />
+      ) : error ? (
         <p role="alert" className="text-sm text-alarm">
           {error}
         </p>

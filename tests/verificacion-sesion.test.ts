@@ -332,8 +332,59 @@ describe("GET /api/verificacion/estado", () => {
     await filaPrevia("EN_REVISION");
     const r = await estado(new Request("https://x.test/api/verificacion/estado"));
     const cuerpo = (await r.json()) as Record<string, unknown>;
-    expect(Object.keys(cuerpo).sort()).toEqual(["estado", "habilitado", "intentosRestantes"]);
-    expect(cuerpo).toEqual({ estado: "EN_REVISION", habilitado: false, intentosRestantes: 2 });
+    // Lista CERRADA de claves (PV3 sumó menor, disponible, puerta y siguiente): una clave nueva se
+    // decide aquí, no se cuela.
+    expect(Object.keys(cuerpo).sort()).toEqual([
+      "disponible",
+      "estado",
+      "habilitado",
+      "intentosRestantes",
+      "menor",
+      "puerta",
+      "siguiente",
+    ]);
+    expect(cuerpo).toEqual({
+      estado: "EN_REVISION",
+      habilitado: false,
+      intentosRestantes: 2,
+      menor: false,
+      disponible: true,
+      // Con la puerta apagada no hay motivo: nadie tiene que verificarse.
+      puerta: null,
+      siguiente: null,
+    });
+    expect(JSON.stringify(cuerpo)).not.toContain(H.user.userId);
+  });
+
+  it("`siguiente` es el de la ÚLTIMA fila, y solo si es local", async () => {
+    const f = await filaPrevia("EN_CURSO");
+    const pedirEstado = async () =>
+      (await (await estado(new Request("https://x.test/api/verificacion/estado"))).json()) as {
+        siguiente: string | null;
+      };
+    await prisma.verificacionIdentidad.update({
+      where: { id: f.id },
+      data: { siguiente: "/r/abc123/participar" },
+    });
+    expect((await pedirEstado()).siguiente).toBe("/r/abc123/participar");
+    // Una fila vieja (de antes de validarlo al guardar) con un destino ajeno no se devuelve.
+    for (const malo of ["//evil.example", "/\t/evil", "https://evil.example/x"]) {
+      await prisma.verificacionIdentidad.update({ where: { id: f.id }, data: { siguiente: malo } });
+      expect((await pedirEstado()).siguiente).toBe(null);
+    }
+    // Y una fila más nueva sin destino manda sobre la anterior que lo tenía.
+    await prisma.verificacionIdentidad.update({
+      where: { id: f.id },
+      data: { siguiente: "/wallet", creadaEn: new Date(Date.now() - 60_000) },
+    });
+    await filaPrevia("EN_CURSO");
+    expect((await pedirEstado()).siguiente).toBe(null);
+  });
+
+  it("`siguiente=//evil.example` o `/\\t/evil` al abrir → no se guarda", async () => {
+    await pedir({ siguiente: "//evil.example" });
+    await pedir({ siguiente: "/\t/evil" });
+    expect((await filas()).map((f) => f.siguiente)).toEqual([null, null]);
   });
 
   it("aprobada en este entorno → habilitado", async () => {

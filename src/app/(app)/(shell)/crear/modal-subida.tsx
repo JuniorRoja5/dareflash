@@ -4,11 +4,14 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Upload } from "tus-js-client";
 
+import { useRutaSinIdioma } from "@/components/enlace";
 import { useTextos, useTextosRicos } from "@/components/textos-provider";
+import { AvisoVerificacion } from "@/components/verificacion/aviso-verificacion";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { AVATAR_TIPOS, avatarExcedeTope } from "@/app/(app)/(shell)/perfil/perfil-logic";
-import { getJson, mensajeDe, obtenerCsrfToken, postJsonCsrf } from "@/lib/cliente-http";
+import { codigoDe, getJson, mensajeDe, obtenerCsrfToken, postJsonCsrf } from "@/lib/cliente-http";
+import { CODIGOS_PIDEN_VERIFICACION } from "@/lib/verificacion-vista";
 import {
   clasificarFalloSubida,
   esFallo,
@@ -85,10 +88,13 @@ export function ModalSubida({
   challengeId,
   onCerrar,
   onSubido,
+  siguienteSiPideVerificacion,
 }: {
   challengeId?: string;
   onCerrar: () => void;
   onSubido?: (videoDbId: string) => void;
+  /** Adónde volver tras verificarse si la API pide la identidad (PV3). Sin él, esta misma página. */
+  siguienteSiPideVerificacion?: string;
 }) {
   const t = useTextos("subida");
   const tr = useTextosRicos("subida");
@@ -109,6 +115,10 @@ export function ModalSubida({
   // el servidor con su propio mensaje humano, así que no se re-inventan aquí.
   const [errorPrevio, setErrorPrevio] = useState<string | undefined>(undefined);
   const [aviso, setAviso] = useState<string | undefined>(undefined);
+  // LA API PIDE LA IDENTIDAD (PV3, `VERIFICACION_REQUERIDA`): su frase, y el MISMO botón a
+  // /verificacion que enseña el reto al entrar a participar (`AvisoVerificacion`).
+  const [pideVerificacion, setPideVerificacion] = useState<string | null>(null);
+  const rutaActual = useRutaSinIdioma();
   // Puntero grueso (móvil/tablet). El modal se monta solo en cliente (tras un clic), así que se puede
   // leer `matchMedia` en el initializer sin riesgo de mismatch de hidratación (no está en el árbol SSR).
   const [esTactil] = useState(
@@ -305,6 +315,7 @@ export function ModalSubida({
     bytesRef.current = 0;
     setErrorPrevio(undefined);
     setAviso(undefined);
+    setPideVerificacion(null);
 
     try {
       const cred = await postJsonCsrf<{ videoDbId?: string; esReemplazo?: boolean }>(
@@ -315,6 +326,11 @@ export function ModalSubida({
           ...(challengeId ? { challengeId } : { category: categoria }),
         },
       );
+      if (!cred.ok && CODIGOS_PIDEN_VERIFICACION.has(codigoDe(cred.data))) {
+        setPideVerificacion(mensajeDe(cred.data) || t("noSePudo"));
+        setEstado(null);
+        return;
+      }
       if (!cred.ok) {
         // El servidor ya explica en humano por qué no (sesión, elegibilidad, reto cerrado…). Se usa SU
         // mensaje: repetirlo aquí sería una segunda fuente de verdad que se queda vieja.
@@ -596,6 +612,14 @@ export function ModalSubida({
             <p className="mt-2 text-center text-sm text-alarm" role="status">
               {errorPrevio}
             </p>
+          ) : null}
+          {pideVerificacion ? (
+            <div className="mt-4">
+              <AvisoVerificacion
+                mensaje={pideVerificacion}
+                siguiente={siguienteSiPideVerificacion ?? rutaActual}
+              />
+            </div>
           ) : null}
         </form>
       </div>

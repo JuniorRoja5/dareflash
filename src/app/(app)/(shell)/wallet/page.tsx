@@ -119,7 +119,7 @@ export default async function WalletPage({
   const llegaAlMinimo = puedePedirCobro(saldo);
   const [t, textosCobros] = await Promise.all([
     textos("monedero"),
-    textosClienteDeLaPeticion(["cobros"] as const),
+    textosClienteDeLaPeticion(["cobros", "verificacion"] as const),
   ]);
 
   // DOS COLUMNAS EN ESCRITORIO (participante-diseno-wallet-puntos): a la izquierda lo que se HACE

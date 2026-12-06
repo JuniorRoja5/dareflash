@@ -111,8 +111,18 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
       "feed",
       "comentarios",
       "subida",
+      "verificacion",
     ] as const),
   ]);
+  // LA PUERTA DE IDENTIDAD AL ENTRAR A PARTICIPAR (PV3): solo encendida, y solo para quien tiene sesión,
+  // viajan las frases de la API que la cuentan; con ellas, el botón pregunta al servidor antes de
+  // elegir el vídeo. Leer la constante no cuesta ninguna consulta: quién tiene que verificarse se
+  // pregunta al pulsar, no al pintar la página.
+  const { VERIFICACION_IDENTIDAD_EXIGIDA } = await import("@/config/constants");
+  const frasesIdentidad =
+    VERIFICACION_IDENTIDAD_EXIGIDA && usuario !== null
+      ? await (await import("@/server/verificacion-frases")).frasesIdentidadApi()
+      : null;
   const contextoReto = { titulo: reto.titulo, categoriaClave: reto.categoria };
   const participacionesUI: ParticipacionUI[] = pagina.items.map((p) => {
     const urls = firmarReproduccion(p.bunnyVideoId, p.thumbnailFileName);
@@ -246,6 +256,7 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
                     yaParticipa={mi?.estado === "publicada"}
                     avisoNivel={avisoNivel}
                     vetoVip={vetoVip}
+                    frasesIdentidad={frasesIdentidad}
                   />
                 )}
                 {miEstado ? (

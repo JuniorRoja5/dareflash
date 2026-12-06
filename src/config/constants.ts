@@ -1047,6 +1047,13 @@ export const WEBHOOK_MAX_BYTES = 2 * 1024 * 1024;
 export const VERIFICACION_WEBHOOK_VENTANA_S = 300;
 
 /**
+ * LA VUELTA DE DIDIT (PV3): cada cuánto pregunta `/verificacion/vuelta` por el estado y hasta cuándo.
+ * Pasado el tope, deja de preguntar y dice que avisaremos (el aviso y el correo salen igual del job).
+ */
+export const VERIFICACION_VUELTA_SONDEO_MS = 3000;
+export const VERIFICACION_VUELTA_SONDEO_MAX_MS = 2 * 60 * 1000;
+
+/**
  * EL BARRIDO DE RECONCILIACIÓN DE VERIFICACIONES (PV2). Didit solo reintenta un webhook dos veces:
  * un despliegue puede perder el aviso. Cada `CADENCIA` el worker encola una sincronización para:
  * las sesiones sin decisión de más de `SIN_DECISION_MS`; las que están en revisión o reenviadas, como

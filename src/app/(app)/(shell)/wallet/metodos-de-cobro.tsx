@@ -5,9 +5,11 @@ import { type FormEvent, type SVGProps, useMemo, useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
-import { delCsrf, mensajeDe, postJsonCsrf, putJsonCsrf } from "@/lib/cliente-http";
+import { codigoDe, delCsrf, mensajeDe, postJsonCsrf, putJsonCsrf } from "@/lib/cliente-http";
 import { validarDestino, type DestinoRetirada } from "@/lib/retirada";
 import { useTextos } from "@/components/textos-provider";
+import { AvisoVerificacion } from "@/components/verificacion/aviso-verificacion";
+import { CODIGOS_PIDEN_VERIFICACION } from "@/lib/verificacion-vista";
 import { nombreMetodo } from "@/textos/cobros";
 import type { MetodoPagoPropio } from "@/server/services/metodos-pago";
 
@@ -84,6 +86,9 @@ export function MetodosDeCobro({
   const [iban, setIban] = useState("");
   const [titular, setTitular] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // COBRAR PIDE LA IDENTIDAD (PV3, `COBRO_REQUIERE_VERIFICACION`): la frase del servidor y el botón a
+  // /verificacion, que vuelve al monedero. Secundario: la acción de la pantalla es pedir el cobro.
+  const [pideVerificacion, setPideVerificacion] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [borrando, setBorrando] = useState<string | null>(null);
 
@@ -114,12 +119,14 @@ export function MetodosDeCobro({
     e.preventDefault();
     if (!puede || editando === null) return;
     setError(null);
+    setPideVerificacion(false);
     setOcupado(true);
     const r = reemplazando
       ? await putJsonCsrf(`/api/metodos-pago/${editando}`, destino)
       : await postJsonCsrf("/api/metodos-pago", destino);
     setOcupado(false);
     if (!r.ok) {
+      setPideVerificacion(CODIGOS_PIDEN_VERIFICACION.has(codigoDe(r.data)));
       setError(mensajeDe(r.data) || t("errorGuardar"));
       return;
     }
@@ -130,6 +137,7 @@ export function MetodosDeCobro({
 
   async function borrar(metodoId: string) {
     setError(null);
+    setPideVerificacion(false);
     setBorrando(metodoId);
     const r = await delCsrf(`/api/metodos-pago/${metodoId}`);
     setBorrando(null);
@@ -246,7 +254,9 @@ export function MetodosDeCobro({
             autoComplete="off"
           />
 
-          {error ? (
+          {error && pideVerificacion ? (
+            <AvisoVerificacion mensaje={error} siguiente="/wallet" />
+          ) : error ? (
             <p role="alert" className="text-sm text-alarm">
               {error}
             </p>

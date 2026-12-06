@@ -140,6 +140,9 @@ const PARTICIPANTE: Record<string, "/empresa" | "/empresa/cuenta"> = {
   "/wallet": "/empresa",
   "/boosts": "/empresa",
   "/destacados": "/empresa",
+  // La verificación de identidad es de quien juega y cobra (PV3); una empresa no tiene premio.
+  "/verificacion": "/empresa",
+  "/verificacion/vuelta": "/empresa",
 };
 
 /** COMPARTIDAS: mirar (lo que una empresa viene a ver), su portal, y lo público. */

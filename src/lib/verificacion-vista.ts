@@ -1,0 +1,140 @@
+/**
+ * QUÉ SE ENSEÑA EN LAS PANTALLAS DE LA VERIFICACIÓN DE IDENTIDAD (PV3), PURO.
+ *
+ * /verificacion y /verificacion/vuelta no deciden nada: pintan lo que dice el servidor
+ * (`GET /api/verificacion/estado`, o la misma función desde la página). Aquí se traduce ese estado a
+ * UNA vista, en un sitio, para que las dos pantallas no puedan contar cosas distintas de lo mismo.
+ *
+ * ┌─ LA VUELTA NO SE CREE LA URL ─────────────────────────────────────────────────────────────────┐
+ * │ Didit vuelve con `?verificationSessionId=…&status=Approved`. Eso lo puede escribir cualquiera: │
+ * │ ni se lee ni se pinta. Mientras la fila no esté decidida (el webhook o el job aún no la han    │
+ * │ aplicado), la vuelta dice «comprobando», nunca «listo».                                         │
+ * └────────────────────────────────────────────────────────────────────────────────────────────────┘
+ */
+import type { EstadoVerificacion } from "@/config/constants";
+import type { MotivoIdentidad } from "@/lib/identidad-verificada";
+import { esRutaLocalSegura } from "@/lib/ruta-siguiente";
+
+/** Lo que el servidor cuenta de la verificación de quien mira (sin PII, sin el id de Didit). */
+export interface EstadoVerificacionPersona {
+  /** El estado de su última sesión, o `null` si nunca ha empezado una. */
+  estado: EstadoVerificacion | null;
+  intentosRestantes: number;
+  /** Aprobada EN ESTE entorno y sin bloqueo: puede participar y cobrar si la puerta se enciende. */
+  habilitado: boolean;
+  /** Bloqueada por menor de edad (definitivo). */
+  menor: boolean;
+  /** Didit está configurado: se puede empezar una verificación. */
+  disponible: boolean;
+  /**
+   * Lo que dice la PUERTA tal y como está ahora (`habilitacionIdentidad` con la configuración real):
+   * `null` si deja pasar —siempre, con la puerta apagada—, o el motivo por el que no.
+   */
+  puerta: MotivoIdentidad | null;
+  /** Adónde volver al terminar: el de su última sesión, solo si es una ruta local segura. */
+  siguiente: string | null;
+}
+
+/** Lo que enseña /verificacion. */
+export type VistaVerificacion =
+  | "previa"
+  | "yaVerificado"
+  | "rechazada"
+  | "sinIntentos"
+  | "enRevision"
+  | "noTerminaste"
+  | "menor"
+  | "noDisponible";
+
+/** Lo que enseña /verificacion/vuelta con sesión: «comprobando» y «listo», o un estado de /verificacion. */
+export type VistaVuelta =
+  "comprobando" | "listo" | Exclude<VistaVerificacion, "previa" | "yaVerificado">;
+
+const EN_REVISION: ReadonlySet<EstadoVerificacion> = new Set(["EN_REVISION", "REENVIADA"]);
+/** El documento no valía (rechazada, o caducado): mismo mensaje y mismos consejos. */
+const RECHAZADA: ReadonlySet<EstadoVerificacion> = new Set(["RECHAZADA", "DOCUMENTO_CADUCADO"]);
+const SIN_TERMINAR: ReadonlySet<EstadoVerificacion> = new Set(["CADUCADA", "ABANDONADA"]);
+
+/**
+ * La vista de /verificacion. El ORDEN importa: lo definitivo primero (menor), luego lo que ya está
+ * hecho (verificado), luego lo que impide empezar (no disponible, en revisión, sin intentos) y por
+ * último cómo acabó la última (rechazada, sin terminar). Sin nada de eso, la pantalla previa.
+ */
+export function vistaDeVerificacion(e: EstadoVerificacionPersona): VistaVerificacion {
+  if (e.menor) return "menor";
+  if (e.habilitado) return "yaVerificado";
+  if (!e.disponible) return "noDisponible";
+  if (e.estado && EN_REVISION.has(e.estado)) return "enRevision";
+  if (e.intentosRestantes <= 0) return "sinIntentos";
+  if (e.estado && RECHAZADA.has(e.estado)) return "rechazada";
+  if (e.estado && SIN_TERMINAR.has(e.estado)) return "noTerminaste";
+  return "previa";
+}
+
+/**
+ * La vista de la vuelta con sesión. Solo pasa a «listo» si el SERVIDOR dice que está habilitado; lo
+ * que aún no está decidido (sin fila, creada, en curso, o aprobada sin aplicar todavía) es
+ * «comprobando», y el sondeo sigue.
+ */
+export function vistaDeVuelta(e: EstadoVerificacionPersona): VistaVuelta {
+  if (e.menor) return "menor";
+  if (e.habilitado) return "listo";
+  if (!e.disponible) return "noDisponible";
+  if (e.estado && EN_REVISION.has(e.estado)) return "enRevision";
+  if (e.estado && RECHAZADA.has(e.estado)) {
+    return e.intentosRestantes > 0 ? "rechazada" : "sinIntentos";
+  }
+  if (e.estado && SIN_TERMINAR.has(e.estado)) return "noTerminaste";
+  return "comprobando";
+}
+
+/** ¿Hay que seguir sondeando? Solo mientras no hay nada decidido que enseñar. */
+export function vueltaSigueComprobando(v: VistaVuelta): boolean {
+  return v === "comprobando";
+}
+
+/** Las vistas que llevan el botón de empezar (o de volver a intentarlo). */
+export function vistaConBotonEmpezar(v: VistaVerificacion | VistaVuelta): boolean {
+  return v === "previa" || v === "rechazada" || v === "noTerminaste";
+}
+
+/**
+ * EL ÚNICO ENLACE A /verificacion: desde el reto, desde la subida rechazada y desde el monedero. Con
+ * `siguiente` solo si es una ruta local segura; si no, sin él (al terminar se va al inicio).
+ */
+export function enlaceVerificacion(siguiente: string | null | undefined): string {
+  return esRutaLocalSegura(siguiente)
+    ? `/verificacion?siguiente=${encodeURIComponent(siguiente)}`
+    : "/verificacion";
+}
+
+/** Adónde lleva «Continuar»: el `siguiente` si es seguro; si no, el inicio. */
+export function destinoAlContinuar(siguiente: string | null | undefined): string {
+  return esRutaLocalSegura(siguiente) ? siguiente : "/";
+}
+
+/**
+ * LAS FRASES DE LA PUERTA QUE YA DICE LA API (espacio `api`), resueltas en el servidor y pasadas por
+ * prop a quien las pinta en el cliente. Una frase, una clave: la pantalla dice exactamente lo que diría
+ * la ruta, y el diccionario de la API no viaja entero al navegador.
+ */
+export interface FrasesIdentidadApi {
+  /** `api.verificacionRequerida`: participar exige verificarse. */
+  requerida: string;
+  /** `api.identidadNoHabilitada`: bloqueo definitivo (menor). */
+  menor: string;
+  /** `api.verificacionNoDisponible`. */
+  noDisponible: string;
+  /** `api.limiteVerificaciones`: sin intentos. */
+  limite: string;
+  /** `api.yaVerificado`. */
+  yaVerificado: string;
+  /** `api.verificacionNoAbre`: el fallo de red al empezar. */
+  noAbre: string;
+}
+
+/** Los códigos de la API que piden verificarse: llevan a /verificacion con el mismo botón. */
+export const CODIGOS_PIDEN_VERIFICACION: ReadonlySet<string> = new Set([
+  "VERIFICACION_REQUERIDA",
+  "COBRO_REQUIERE_VERIFICACION",
+]);

@@ -22,9 +22,15 @@ import "server-only";
 
 import type { EntornoDidit, EstadoVerificacion } from "@/config/constants";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { habilitacionIdentidad, SELECT_IDENTIDAD } from "@/lib/identidad-verificada";
+import {
+  type ConfigIdentidad,
+  FILA_SIN_IDENTIDAD,
+  habilitacionIdentidad,
+  SELECT_IDENTIDAD,
+} from "@/lib/identidad-verificada";
 import { esRutaLocalSegura } from "@/lib/ruta-siguiente";
 import { intentosDeVerificacion } from "@/lib/verificacion-intentos";
+import type { EstadoVerificacionPersona } from "@/lib/verificacion-vista";
 
 export type RechazoPrepararSesion = "YA_VERIFICADO" | "MENOR" | "LIMITE" | "NO_EXISTE";
 
@@ -117,29 +123,39 @@ export async function registrarSesion(
   return "APUNTADA";
 }
 
-/** Lo que ve la persona de su verificación. Sin PII y sin el id de la sesión en Didit. */
-export interface EstadoParaLaPersona {
-  /** El estado de su última sesión, o `null` si nunca ha empezado una. */
-  estado: EstadoVerificacion | null;
-  intentosRestantes: number;
-  habilitado: boolean;
-}
-
+/**
+ * Lo que ve la persona de su verificación (PV3: lo pintan /verificacion y su vuelta). Sin PII y sin el
+ * id de la sesión en Didit. UNA consulta: su `User` (las columnas de identidad) con sus filas.
+ *
+ *  - `habilitado`: con la puerta como si estuviera ENCENDIDA (¿está verificada aquí?). Es lo que dice
+ *    la pantalla, encendida o no.
+ *  - `puerta`: con la puerta COMO ESTÁ (`configIdentidad()`): lo que decidiría ahora el servidor al
+ *    participar o cobrar. Apagada, siempre `null`: ninguna pantalla puede pedir lo que no se exige.
+ *  - `siguiente`: el de su última sesión, solo si sigue siendo una ruta local segura.
+ */
 export async function estadoDeVerificacion(
   db: PrismaClient,
-  entrada: { userId: string; entorno: EntornoDidit | null; disponible: boolean; ahora: Date },
-): Promise<EstadoParaLaPersona> {
+  entrada: {
+    userId: string;
+    entorno: EntornoDidit | null;
+    disponible: boolean;
+    /** La configuración de la puerta tal y como está (`configIdentidad()`). */
+    puerta: ConfigIdentidad;
+    ahora: Date;
+  },
+): Promise<EstadoVerificacionPersona> {
   const u = await db.user.findUnique({
     where: { id: entrada.userId },
     select: {
       ...SELECT_IDENTIDAD,
       verificacionesIdentidad: {
-        select: { estado: true, creadaEn: true },
+        select: { estado: true, creadaEn: true, siguiente: true },
         orderBy: [{ creadaEn: "desc" }, { id: "desc" }],
       },
     },
   });
   const filas = u?.verificacionesIdentidad ?? [];
+  const fila = u ?? FILA_SIN_IDENTIDAD;
   const habilitado = u
     ? habilitacionIdentidad(u, {
         exigida: true,
@@ -147,9 +163,14 @@ export async function estadoDeVerificacion(
         entorno: entrada.entorno,
       }).participa
     : false;
+  const siguiente = filas[0]?.siguiente ?? null;
   return {
     estado: (filas[0]?.estado as EstadoVerificacion | undefined) ?? null,
     intentosRestantes: intentosDeVerificacion(filas, entrada.ahora).restantes,
     habilitado,
+    menor: fila.identidadMenorEn !== null,
+    disponible: entrada.disponible,
+    puerta: habilitacionIdentidad(fila, entrada.puerta).motivo,
+    siguiente: esRutaLocalSegura(siguiente) ? siguiente : null,
   };
 }
