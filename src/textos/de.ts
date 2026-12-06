@@ -598,6 +598,7 @@ export const de = conMarcasConocidas({
       "Das erledigt Didit auf seiner eigenen Seite. Wir speichern nur, dass du verifiziert bist, das Datum und deinen Namen – nie deinen Ausweis oder deine Fotos.",
     intentosQuedan: { one: "Du hast noch {n} Versuch", other: "Du hast noch {n} Versuche" },
     empezar: "Verifizierung starten",
+    reintentar: "Erneut versuchen",
     comprobando: "Wir prüfen deine Verifizierung…",
     teAvisamos:
       "Das dauert länger als sonst. Wir sagen dir Bescheid, sobald es fertig ist; du kannst diese Seite schließen.",
@@ -610,7 +611,8 @@ export const de = conMarcasConocidas({
       "Eine Person prüft gerade deine Verifizierung. Wir sagen dir Bescheid, sobald sie fertig ist.",
     noTerminaste:
       "Du hast die Verifizierung nicht abgeschlossen. Du kannst jederzeit eine neue starten.",
-    vueltaOtroDispositivo: "Fertig. Geh zurück zu dem Gerät, auf dem du angefangen hast.",
+    vueltaOtroDispositivo:
+      "Geh zurück zu dem Gerät, auf dem du angefangen hast, um das Ergebnis zu sehen.",
     verificarMiIdentidad: "Meine Identität bestätigen",
   },
   cambioEmail: {
@@ -1534,6 +1536,7 @@ export const de = conMarcasConocidas({
       "Wir verkaufen deine Daten nicht. Wir geben sie nur an die Dienstleister weiter, die wir für den Betrieb des Dienstes brauchen, und nur das Nötigste:",
     s5_bunny: "{resaltado:Bunny.net} – Hosting und Auslieferung (CDN) der Videos.",
     s5_stripe: "{resaltado:Stripe} – Zahlungsabwicklung und künftig die Auszahlung von Preisen.",
+    s5_didit: "{resaltado:Didit} – Identitätsprüfung.",
     s5_correo: "{resaltado:E-Mail-Anbieter} – um dir die E-Mails des Dienstes zu senden.",
     s5_alojamiento: "{resaltado:Hosting-Anbieter} – dort läuft die Plattform.",
     s5_ley:

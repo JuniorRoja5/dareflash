@@ -590,6 +590,7 @@ export const en = conMarcasConocidas({
       "Didit does this on its own page. We only keep the fact that you're verified, the date and your name; never your document or your photos.",
     intentosQuedan: { one: "You have {n} attempt left", other: "You have {n} attempts left" },
     empezar: "Start verification",
+    reintentar: "Try again",
     comprobando: "We're checking your verification…",
     teAvisamos:
       "This is taking longer than usual. We'll let you know as soon as it's done; you can close this page.",
@@ -601,7 +602,7 @@ export const en = conMarcasConocidas({
     enRevision:
       "A person is reviewing your verification. We'll let you know as soon as they're done.",
     noTerminaste: "You didn't finish the verification. You can start a new one whenever you like.",
-    vueltaOtroDispositivo: "Done. Go back to the device where you started to carry on.",
+    vueltaOtroDispositivo: "Go back to the device where you started to see the result.",
     verificarMiIdentidad: "Verify my identity",
   },
   cambioEmail: {
@@ -1503,6 +1504,7 @@ export const en = conMarcasConocidas({
       "We do not sell your data. We share it only with the providers we need to deliver the service, and only what is strictly necessary:",
     s5_bunny: "{resaltado:Bunny.net} — hosting and delivery (CDN) of the videos.",
     s5_stripe: "{resaltado:Stripe} — payment processing and, in the future, the payment of prizes.",
+    s5_didit: "{resaltado:Didit} — identity verification.",
     s5_correo: "{resaltado:Email provider} — to send you the service's emails.",
     s5_alojamiento: "{resaltado:Hosting provider} — where the Platform runs.",
     s5_ley: "We may also share data when required by law or by a competent authority.",

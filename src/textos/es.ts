@@ -722,6 +722,8 @@ export const es = conMarcasConocidas({
       "Lo hace Didit en su página. Nosotros solo guardamos que estás verificado, la fecha y tu nombre; nunca tu documento ni tus fotos.",
     intentosQuedan: { one: "Te queda {n} intento", other: "Te quedan {n} intentos" },
     empezar: "Empezar la verificación",
+    // Rechazada y con intentos: el botón vuelve a empezar, y lo dice (corrección del 6 dic).
+    reintentar: "Volver a intentarlo",
     comprobando: "Estamos comprobando tu verificación…",
     teAvisamos:
       "Está tardando más de lo normal. Te avisamos en cuanto esté; puedes cerrar esta página.",
@@ -731,7 +733,8 @@ export const es = conMarcasConocidas({
     consejos: "Usa un documento en vigor, con buena luz y sin reflejos, y que se vea entero.",
     enRevision: "Una persona está revisando tu verificación. Te avisamos en cuanto termine.",
     noTerminaste: "No terminaste la verificación. Puedes empezar otra cuando quieras.",
-    vueltaOtroDispositivo: "Listo. Vuelve al dispositivo donde empezaste para seguir.",
+    // Sin «Listo»: en ESTE dispositivo no sabemos el resultado (corrección del 6 dic).
+    vueltaOtroDispositivo: "Vuelve al dispositivo donde empezaste para ver el resultado.",
     verificarMiIdentidad: "Verificar mi identidad",
   },
   cambioEmail: {
@@ -1793,6 +1796,7 @@ export const es = conMarcasConocidas({
       "No vendemos tus datos. Los compartimos únicamente con los proveedores que necesitamos para prestar el servicio, y solo lo imprescindible:",
     s5_bunny: "{resaltado:Bunny.net} — alojamiento y distribución (CDN) de los vídeos.",
     s5_stripe: "{resaltado:Stripe} — procesamiento de pagos y, en el futuro, el pago de premios.",
+    s5_didit: "{resaltado:Didit} — verificación de identidad.",
     s5_correo: "{resaltado:Proveedor de correo} — para enviarte los correos del servicio.",
     s5_alojamiento: "{resaltado:Proveedor de alojamiento} — donde se ejecuta la Plataforma.",
     s5_ley: "También podremos compartir datos cuando lo exija la ley o una autoridad competente.",
