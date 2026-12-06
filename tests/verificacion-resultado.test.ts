@@ -31,7 +31,8 @@ vi.mock("@/config/env", () => ({
 
 const { aplicarAprobacion, sincronizarVerificacion } =
   await import("../src/server/services/verificacion-sincronizar");
-const { correoResultadoIdentidad } = await import("../src/server/services/verificacion-resultado");
+const { avisarResultadoIdentidad, correoResultadoIdentidad } =
+  await import("../src/server/services/verificacion-resultado");
 const { falso } = await import("./helpers/valores-falsos");
 
 const AHORA = new Date("2026-12-04T12:00:00.000Z");
@@ -148,6 +149,20 @@ describe("a quién NO se avisa", () => {
     const f = await fila();
     await prisma.user.update({ where: { id: userId }, data: { deletedAt: AHORA } });
     await sincronizar(f.id, decision({ estado: "RECHAZADA", nombre: null, mayorDeEdad: null }));
+    expect(await avisos()).toEqual([]);
+    expect(await correos()).toEqual([]);
+  });
+
+  it("…y tampoco si se llama directamente (la función se defiende sola, sin fiarse del job)", async () => {
+    const f = await fila();
+    await prisma.user.update({ where: { id: userId }, data: { deletedAt: AHORA } });
+    await avisarResultadoIdentidad(prisma, {
+      verificacionId: f.id,
+      userId,
+      resultado: { tipo: "APROBADA" },
+      appUrl: APP_URL,
+      ahora: AHORA,
+    });
     expect(await avisos()).toEqual([]);
     expect(await correos()).toEqual([]);
   });
