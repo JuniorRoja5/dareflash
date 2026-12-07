@@ -604,6 +604,9 @@ export const en = conMarcasConocidas({
     noTerminaste: "You didn't finish the verification. You can start a new one whenever you like.",
     vueltaOtroDispositivo: "Go back to the device where you started to see the result.",
     verificarMiIdentidad: "Verify my identity",
+    seccionIdentidad: "Identity verification",
+    estadoVerificada: "Verified",
+    estadoSinVerificar: "Not verified",
   },
   cambioEmail: {
     titulo: "Confirm your email",

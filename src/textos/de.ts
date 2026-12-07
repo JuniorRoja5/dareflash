@@ -614,6 +614,9 @@ export const de = conMarcasConocidas({
     vueltaOtroDispositivo:
       "Geh zurück zu dem Gerät, auf dem du angefangen hast, um das Ergebnis zu sehen.",
     verificarMiIdentidad: "Meine Identität bestätigen",
+    seccionIdentidad: "Identitätsprüfung",
+    estadoVerificada: "Bestätigt",
+    estadoSinVerificar: "Nicht bestätigt",
   },
   cambioEmail: {
     titulo: "E-Mail bestätigen",

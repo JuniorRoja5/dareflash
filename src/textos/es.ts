@@ -736,6 +736,10 @@ export const es = conMarcasConocidas({
     // Sin «Listo»: en ESTE dispositivo no sabemos el resultado (corrección del 6 dic).
     vueltaOtroDispositivo: "Vuelve al dispositivo donde empezaste para ver el resultado.",
     verificarMiIdentidad: "Verificar mi identidad",
+    // La entrada fija en Editar perfil (PV3b). El detalle (rechazada, en revisión) es de /verificacion.
+    seccionIdentidad: "Verificación de identidad",
+    estadoVerificada: "Verificada",
+    estadoSinVerificar: "Sin verificar",
   },
   cambioEmail: {
     titulo: "Confirmar tu correo",
