@@ -19,11 +19,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  VERIFICACION_PANEL_ATASCADA_MARGEN_MS,
   VERIFICACION_PANEL_MENORES_DIAS,
   VERIFICACION_PANEL_PAGINA,
-  VERIFICACION_PANEL_SIN_BORRAR_MS,
-  VERIFICACION_SESION_EXPIRA_S,
 } from "../src/config/constants";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { pendientesPanel } from "../src/server/services/pendientes-panel";
@@ -42,8 +39,13 @@ let userId: string;
 const AHORA = new Date("2027-03-10T12:00:00.000Z");
 const MIN = 60 * 1000;
 const DIA = 24 * 60 * MIN;
+/** Ventana de menores propuesta: 30 días, escrita. */
+const DIAS_MENORES = 30;
 const hace = (ms: number) => new Date(AHORA.getTime() - ms);
-const CORTE_ATASCADA = VERIFICACION_SESION_EXPIRA_S * 1000 + VERIFICACION_PANEL_ATASCADA_MARGEN_MS;
+// LAS CIFRAS DEL ENCARGO, ESCRITAS: calcularlas con las mismas constantes que el código haría que el
+// test las siguiera a ciegas (un margen a 0 seguiría en verde). Caducidad de la sesión (2 h) + 1 h.
+const CORTE_ATASCADA = 3 * 60 * MIN;
+const CORTE_SIN_BORRAR = 60 * MIN;
 
 beforeAll(() => {
   prisma = createTestPrisma();
@@ -81,6 +83,10 @@ const cifras = async (rol = "ADMIN") => {
   return { revision: p.verificacionesEnRevision, incidencias: p.verificacionesIncidencias };
 };
 
+it("los umbrales son los del encargo (30 días de menores)", () => {
+  expect(VERIFICACION_PANEL_MENORES_DIAS).toBe(DIAS_MENORES);
+});
+
 describe("en revisión", () => {
   it("una fila EN_REVISION → 1; purgarla → 0", async () => {
     const f = await fila({ estado: "EN_REVISION" });
@@ -106,14 +112,14 @@ describe("incidencias, con sus cortes", () => {
   });
 
   it("final sin borrar en Didit: pasado el margen cuenta; antes, o ya borrada, no", async () => {
-    await fila({ estado: "RECHAZADA", estadoEn: hace(VERIFICACION_PANEL_SIN_BORRAR_MS - MIN) });
+    await fila({ estado: "RECHAZADA", estadoEn: hace(CORTE_SIN_BORRAR - MIN) });
     await fila({
       estado: "APROBADA",
-      estadoEn: hace(VERIFICACION_PANEL_SIN_BORRAR_MS + MIN),
+      estadoEn: hace(CORTE_SIN_BORRAR + MIN),
       purgadaEn: hace(MIN),
     });
     expect((await cifras()).incidencias).toBe(0);
-    await fila({ estado: "CADUCADA", estadoEn: hace(VERIFICACION_PANEL_SIN_BORRAR_MS + MIN) });
+    await fila({ estado: "CADUCADA", estadoEn: hace(CORTE_SIN_BORRAR + MIN) });
     expect((await cifras()).incidencias).toBe(1);
   });
 
@@ -121,7 +127,7 @@ describe("incidencias, con sus cortes", () => {
     const vieja = await crearUsuario(prisma, { username: "menor_vieja" });
     await prisma.user.update({
       where: { id: vieja },
-      data: { identidadMenorEn: hace((VERIFICACION_PANEL_MENORES_DIAS + 1) * DIA) },
+      data: { identidadMenorEn: hace((DIAS_MENORES + 1) * DIA) },
     });
     await fila({ estado: "APROBADA", userId: vieja, purgadaEn: hace(DIA) });
     expect((await cifras()).incidencias).toBe(0);
@@ -129,7 +135,7 @@ describe("incidencias, con sus cortes", () => {
     const reciente = await crearUsuario(prisma, { username: "menor_reciente" });
     await prisma.user.update({
       where: { id: reciente },
-      data: { identidadMenorEn: hace((VERIFICACION_PANEL_MENORES_DIAS - 1) * DIA) },
+      data: { identidadMenorEn: hace((DIAS_MENORES - 1) * DIA) },
     });
     await fila({ estado: "APROBADA", userId: reciente, purgadaEn: hace(DIA) });
     expect((await cifras()).incidencias).toBe(1);
