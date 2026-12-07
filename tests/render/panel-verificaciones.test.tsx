@@ -97,6 +97,18 @@ describe("/panel/verificaciones", () => {
     expect(tabla.querySelector("button")?.textContent).toBe("Copiar");
   });
 
+  it("la columna de decididaEn se llama «Con resultado» (una fila «En revisión» ya la tiene)", async () => {
+    H.items = [fila()];
+    const c = await pagina();
+    const cabeceras = [...c.querySelectorAll("th")].map((th) => th.textContent);
+    expect(cabeceras).toContain("Con resultado");
+    expect(cabeceras).not.toContain("Decidida");
+    const etiquetas = [...c.querySelectorAll("[data-verificacion-panel-movil] dt")].map(
+      (dt) => dt.textContent,
+    );
+    expect(etiquetas).toContain("Con resultado");
+  });
+
   it("la tabla enseña el id CORTO (entero en el title) y el botón copia el id ENTERO", async () => {
     const ID = "11111111-2222-3333-4444-555555555555";
     H.items = [fila()];

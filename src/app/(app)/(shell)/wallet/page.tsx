@@ -86,8 +86,12 @@ export default async function WalletPage({
   });
   const saldo = usuario.walletBalanceCents;
   const { configIdentidad } = await import("@/server/identidad-verificada");
-  // Solo SIN_VERIFICAR: es el caso que se arregla verificándose. Con la puerta apagada, nada.
-  const pideVerificarse = entradaIdentidad(usuario, configIdentidad()) === "SIN_VERIFICAR";
+  // LA PUERTA DE COBRO CERRADA PARA ESTA PERSONA (PV3b): sin verificar, o menor. Entonces no se pinta
+  // NADA que lleve a escribir un IBAN ni a pedir el cobro: la UI no invita a lo que el servidor va a
+  // rechazar (`COBRO_REQUIERE_VERIFICACION` se queda como red, no como camino). Con la puerta apagada,
+  // verificada o `NO_DISPONIBLE` (entrada «NADA»), todo como siempre.
+  const entrada = entradaIdentidad(usuario, configIdentidad());
+  const cobroCerrado = entrada === "SIN_VERIFICAR" || entrada === "MENOR";
   // DÓNDE ESTÁ CADA LISTA (PU1): cada una con sus parámetros, así que pasar de página en una no
   // mueve la otra. Ver `lib/paginas-monedero`.
   const paginas = leerPaginasMonedero(await searchParams);
@@ -152,25 +156,37 @@ export default async function WalletPage({
           {/* PEDIR EL COBRO: al llegar al mínimo Y con algún método guardado. Sin método no hay a dónde
             mandarlo, así que el formulario diría "elige uno" sobre una lista vacía. Va pegado al
             saldo: es la acción de la pantalla. */}
-          {llegaAlMinimo && metodos.length > 0 ? (
+          {llegaAlMinimo && metodos.length > 0 && !cobroCerrado ? (
             <PedirCobro saldoCents={saldo} metodos={metodos} />
           ) : null}
 
-          {/* EL AVISO PREVIO (PV3b): ANTES de que la persona escriba un IBAN o pida el cobro, y no
-            después de que la ruta se lo rechace. La misma frase que diría la API; el manejo de
-            COBRO_REQUIERE_VERIFICACION de los formularios se queda como red. */}
-          {pideVerificarse ? (
+          {/* EL AVISO PREVIO (PV3b): ocupa el sitio de pedir el cobro y de escribir un IBAN. La misma
+            frase que diría la API. Sin verificar, con su botón a /verificacion; menor, el bloqueo
+            definitivo, sin botón (verificarse otra vez no lo cambia). */}
+          {cobroCerrado ? (
             <section
-              data-aviso-previo-cobro
+              data-aviso-previo-cobro={entrada}
               className="rounded-sm border border-line bg-surface/60 p-5 backdrop-blur-md"
             >
-              <AvisoVerificacion mensaje={tapi("cobroRequiereVerificacion")} siguiente="/wallet" />
+              {entrada === "MENOR" ? (
+                <p role="status" className="text-sm text-text">
+                  {tapi("identidadNoHabilitada")}
+                </p>
+              ) : (
+                <AvisoVerificacion
+                  mensaje={tapi("cobroRequiereVerificacion")}
+                  siguiente="/wallet"
+                />
+              )}
             </section>
           ) : null}
 
           {/* DÓNDE COBRAR: SIEMPRE, saldo o no. Guardar un método no mueve dinero y dejarlo listo de
-            antemano es lo único útil que se puede hacer aquí con el monedero vacío. */}
-          <MetodosDeCobro metodos={metodos} saldoCents={saldo} />
+            antemano es lo único útil que se puede hacer aquí con el monedero vacío. Con el cobro
+            cerrado, solo los métodos que ya había (para verlos o borrarlos), y nada si no hay. */}
+          {cobroCerrado && metodos.length === 0 ? null : (
+            <MetodosDeCobro metodos={metodos} saldoCents={saldo} soloLectura={cobroCerrado} />
+          )}
         </div>
 
         <div className="mt-10 min-w-0 space-y-10 xl:mt-0">

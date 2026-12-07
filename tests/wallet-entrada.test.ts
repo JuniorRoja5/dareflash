@@ -235,16 +235,29 @@ describe("la configuración del cobro NO depende del saldo", () => {
     const montaje = /<MetodosDeCobro[\s\S]{0,120}?\/>/.exec(pagina)?.[0];
     expect(montaje, "ya no se monta `MetodosDeCobro`").toBeTruthy();
 
-    // Lo que se mira es si hay una CONDICIÓN delante: `{algo ? <MetodosDeCobro …`.
-    const antes = pagina.slice(Math.max(0, pagina.indexOf("<MetodosDeCobro") - 120));
-    expect(antes.slice(0, 120), "vuelve a estar detrás de una condición").not.toMatch(/\?\s*$/);
+    // Lo que se mira es la CONDICIÓN que lleva delante. Desde la PV3b hay UNA admitida, y solo una:
+    // la de la puerta de identidad (cobro cerrado y sin métodos que enseñar → nada). Cualquier otra
+    // —el saldo, el mínimo— es rojo. Se compara la condición ENTERA, no «si termina en `?`»: con la
+    // forma `{c ? null : (<MetodosDeCobro…` la comprobación vieja seguía en verde con cualquier `c`.
+    const antes = pagina.slice(0, pagina.indexOf("<MetodosDeCobro")).trimEnd();
+    const condicion = /\{([^{}]*)\?\s*null\s*:\s*\($/.exec(antes)?.[1]?.trim();
+    if (condicion !== undefined) {
+      expect(condicion, "la configuración del cobro depende de otra cosa").toBe(
+        "cobroCerrado && metodos.length === 0",
+      );
+    } else {
+      expect(antes, "vuelve a estar detrás de una condición").not.toMatch(/(\?|&&)\s*\(?$/);
+    }
     expect(pagina, "ha vuelto la puerta del saldo a la configuración").not.toMatch(/hayDinero/);
   });
 
   it("y la puerta del saldo sigue puesta en PEDIR EL COBRO", () => {
     // La otra mitad: aflojar la de arriba no puede aflojar esta. Sin método no hay a dónde mandar
-    // el dinero, y por debajo del mínimo no se pide.
-    expect(pagina).toMatch(/\{llegaAlMinimo && metodos\.length > 0 \?\s*\(?\s*<PedirCobro/);
+    // el dinero, y por debajo del mínimo no se pide. Desde la PV3b, además, con el cobro cerrado por
+    // la identidad tampoco (lo fija `render/entradas-identidad`).
+    expect(pagina).toMatch(
+      /\{llegaAlMinimo && metodos\.length > 0 && !cobroCerrado \?\s*\(?\s*<PedirCobro/,
+    );
   });
 });
 

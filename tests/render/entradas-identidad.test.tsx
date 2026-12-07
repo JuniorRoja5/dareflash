@@ -4,7 +4,8 @@
  *  - Con la puerta APAGADA ninguna de las dos pinta nada de verificación.
  *  - Encendida, Editar perfil dice «Verificada» (check, sin verde y sin botón), «Sin verificar» con el
  *    botón SECUNDARIO a /verificacion?siguiente=/perfil/editar, o la frase de menor sin botón.
- *  - El monedero avisa ANTES de añadir un IBAN, solo si falta verificarse (SIN_VERIFICAR).
+ *  - El monedero, con el cobro cerrado (SIN_VERIFICAR o MENOR), NO pinta ni el IBAN ni pedir el cobro:
+ *    solo el aviso (con botón si se arregla verificándose; sin él si es menor) y lo que ya había.
  *  - La regla es la de la puerta: aprobada en sandbox con Didit en live = «sin verificar».
  *  - Cero consultas nuevas: cada página hace UNA lectura de `User`, y es la que ya hacía.
  *
@@ -31,6 +32,8 @@ const H = vi.hoisted(() => ({
   },
   lecturasPerfil: [] as unknown[],
   lecturasMonedero: [] as unknown[],
+  saldo: 0,
+  metodos: [] as { id: string; metodo: string; pista: string; createdAt: Date }[],
 }));
 
 vi.mock("next/navigation", () => ({
@@ -66,7 +69,7 @@ vi.mock("@/server/db/client", () => ({
       },
       findUniqueOrThrow: async (args: unknown) => {
         H.lecturasMonedero.push(args);
-        return { walletBalanceCents: 0, ...H.identidad };
+        return { walletBalanceCents: H.saldo, ...H.identidad };
       },
     },
     withdrawal: { groupBy: async () => [] },
@@ -76,7 +79,7 @@ vi.mock("@/server/services/retirada", () => ({
   misMovimientosMonedero: async () => ({ items: [], nextCursor: null }),
   misRetiradas: async () => ({ items: [], nextCursor: null }),
 }));
-vi.mock("@/server/services/metodos-pago", () => ({ misMetodosPago: async () => [] }));
+vi.mock("@/server/services/metodos-pago", () => ({ misMetodosPago: async () => H.metodos }));
 vi.mock("@/server/formato-peticion", async (original) => ({
   ...(await original<typeof import("../../src/server/formato-peticion")>()),
   idiomaDeLaPeticion: async () => "es",
@@ -109,7 +112,15 @@ beforeEach(() => {
   H.identidad = SIN_NADA;
   H.lecturasPerfil = [];
   H.lecturasMonedero = [];
+  H.saldo = 0;
+  H.metodos = [];
 });
+
+/** Con saldo de sobra y un método guardado: el caso en que, sin puerta, se puede pedir el cobro. */
+function conSaldoYMetodo() {
+  H.saldo = 10_000;
+  H.metodos = [{ id: "m1", metodo: "BANK", pista: "4321", createdAt: new Date("2026-11-01") }];
+}
 
 const perfil = async () =>
   render(<>{await resolverServidor(await EditarPerfilPage())}</>).container;
@@ -119,6 +130,14 @@ const monedero = async () =>
 
 const apartado = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-estado-identidad]");
 const avisoPrevio = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-aviso-previo-cobro]");
+/** Lo que lleva a escribir un IBAN o a pedir el cobro. */
+const inputIban = (c: HTMLElement) => c.querySelector("input#iban");
+const botonAnadir = (c: HTMLElement) =>
+  [...c.querySelectorAll("button")].find((b) => b.textContent === es.cobros.anadir);
+const botonReemplazar = (c: HTMLElement) =>
+  [...c.querySelectorAll("button")].find((b) => b.textContent === es.cobros.reemplazar);
+const formPedirCobro = (c: HTMLElement) =>
+  c.querySelector(`form[aria-label="${es.cobros.pedirTitulo}"]`);
 const enlaceVerificar = (c: HTMLElement) =>
   [...c.querySelectorAll("a")].find((a) => a.textContent === es.verificacion.verificarMiIdentidad);
 
@@ -130,6 +149,17 @@ describe("con la puerta apagada no se pinta nada de verificación", () => {
     const m = await monedero();
     expect(avisoPrevio(m)).toBeNull();
     expect(m.textContent).not.toContain(es.api.cobroRequiereVerificacion);
+  });
+
+  it("el monedero, como siempre: el formulario del IBAN y el de pedir cobro existen", async () => {
+    const vacio = await monedero();
+    expect(inputIban(vacio)).not.toBeNull();
+    cleanup();
+    conSaldoYMetodo();
+    const lleno = await monedero();
+    expect(formPedirCobro(lleno)).not.toBeNull();
+    expect(botonAnadir(lleno)).not.toBeUndefined();
+    expect(botonReemplazar(lleno)).not.toBeUndefined();
   });
 });
 
@@ -203,18 +233,75 @@ describe("el monedero, con la puerta encendida", () => {
 
   it("y va ANTES de «Métodos de cobro» (antes de que la persona escriba un IBAN)", async () => {
     H.config = ENCENDIDA_SANDBOX;
+    conSaldoYMetodo();
     const c = await monedero();
     const html = c.innerHTML;
     expect(html.indexOf("data-aviso-previo-cobro")).toBeGreaterThan(-1);
     expect(html.indexOf("data-aviso-previo-cobro")).toBeLessThan(html.indexOf('id="donde-cobrar"'));
   });
 
-  it("verificada o menor → sin aviso previo", async () => {
+  it("verificada → sin aviso previo", async () => {
     H.config = ENCENDIDA_SANDBOX;
     H.identidad = APROBADA_SANDBOX;
     expect(avisoPrevio(await monedero())).toBeNull();
+  });
+
+  it("sin verificar → NI el input del IBAN, NI «Añadir», NI el formulario de pedir cobro", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    // Sin métodos: sin puerta, el formulario del IBAN saldría ya abierto.
+    const vacio = await monedero();
+    expect(avisoPrevio(vacio)).not.toBeNull();
+    expect(inputIban(vacio)).toBeNull();
+    expect(botonAnadir(vacio)).toBeUndefined();
+    expect(vacio.querySelector("#donde-cobrar")).toBeNull();
+    cleanup();
+    // Con saldo y método: sin puerta, se podría pedir el cobro.
+    conSaldoYMetodo();
+    const lleno = await monedero();
+    expect(formPedirCobro(lleno)).toBeNull();
+    expect(inputIban(lleno)).toBeNull();
+    expect(botonAnadir(lleno)).toBeUndefined();
+    expect(botonReemplazar(lleno)).toBeUndefined();
+  });
+
+  it("sin verificar → los métodos guardados, el historial y los movimientos se siguen viendo", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    conSaldoYMetodo();
+    const c = await monedero();
+    expect(c.querySelector("#donde-cobrar")).not.toBeNull();
+    expect(c.textContent).toContain("····4321");
+    // Borrar no pasa por la puerta: se queda.
+    expect([...c.querySelectorAll("button")].some((b) => b.textContent === es.cobros.borrar)).toBe(
+      true,
+    );
+    expect(c.querySelector("#tus-solicitudes")).not.toBeNull();
+  });
+
+  it("menor → la frase del bloqueo SIN botón, y tampoco IBAN ni pedir cobro", async () => {
+    H.config = ENCENDIDA_SANDBOX;
     H.identidad = MENOR;
-    expect(avisoPrevio(await monedero())).toBeNull();
+    conSaldoYMetodo();
+    const c = await monedero();
+    const aviso = avisoPrevio(c)!;
+    expect(aviso.dataset["avisoPrevioCobro"]).toBe("MENOR");
+    expect(aviso.textContent).toContain(es.api.identidadNoHabilitada);
+    expect(aviso.querySelector("a")).toBeNull();
+    expect(formPedirCobro(c)).toBeNull();
+    expect(inputIban(c)).toBeNull();
+    expect(botonAnadir(c)).toBeUndefined();
+  });
+
+  it("verificada → el formulario de pedir cobro y el del IBAN existen", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    H.identidad = APROBADA_SANDBOX;
+    const vacio = await monedero();
+    expect(inputIban(vacio)).not.toBeNull();
+    cleanup();
+    conSaldoYMetodo();
+    const lleno = await monedero();
+    expect(formPedirCobro(lleno)).not.toBeNull();
+    expect(botonAnadir(lleno)).not.toBeUndefined();
+    expect(botonReemplazar(lleno)).not.toBeUndefined();
   });
 
   it("aprobada en sandbox con Didit en live → el aviso sale (la misma regla que la puerta)", async () => {

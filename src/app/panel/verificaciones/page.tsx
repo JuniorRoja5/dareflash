@@ -175,7 +175,7 @@ export default async function PaginaVerificacionesPanel({
                     <th className={TH}>Estado</th>
                     <th className={TH}>Entorno</th>
                     <th className={TH}>Creada</th>
-                    <th className={TH}>Decidida</th>
+                    <th className={TH}>Con resultado</th>
                     <th className={TH}>Borrada en Didit</th>
                     <th className={TH}>Última sincronización</th>
                     <th className={TH}>Sesión de Didit</th>
@@ -228,7 +228,7 @@ export default async function PaginaVerificacionesPanel({
                     <dd className="text-text">{ETIQUETA_ENTORNO_DIDIT[v.entorno] ?? v.entorno}</dd>
                     <dt className="text-text-dim">Creada</dt>
                     <dd className="text-text tabular-nums">{fecha(v.creadaEn)}</dd>
-                    <dt className="text-text-dim">Decidida</dt>
+                    <dt className="text-text-dim">Con resultado</dt>
                     <dd className="text-text tabular-nums">{fecha(v.decididaEn)}</dd>
                     <dt className="text-text-dim">Borrada en Didit</dt>
                     <dd className="text-text tabular-nums">{fecha(v.purgadaEn)}</dd>

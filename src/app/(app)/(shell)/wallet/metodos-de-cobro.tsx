@@ -42,6 +42,11 @@ import type { MetodoPagoPropio } from "@/server/services/metodos-pago";
  * verdad ocurre —escribes otro y sustituye al anterior— es lo que dice el botón. Y el cambio es
  * atómico (`PUT`, una transacción en el servidor), para que un fallo a mitad no deje a nadie sin
  * método con el IBAN ya tecleado.
+ *
+ * `soloLectura` (PV3b, la puerta de identidad cerrada para esta persona: sin verificar o menor): no
+ * se pinta NADA que lleve a escribir un IBAN —ni «Añadir», ni «Reemplazar», ni el formulario—, porque
+ * el servidor lo rechazaría (`COBRO_REQUIERE_VERIFICACION` queda como red, no como camino). Los métodos
+ * guardados se siguen viendo, y «Borrar» se queda: borrar no pasa por la puerta.
  */
 
 type Icono = (p: SVGProps<SVGSVGElement>) => React.ReactElement;
@@ -75,14 +80,18 @@ const IconoBanco: Icono = (p) => (
 export function MetodosDeCobro({
   metodos,
   saldoCents,
+  soloLectura = false,
 }: {
   metodos: MetodoPagoPropio[];
   saldoCents: number;
+  soloLectura?: boolean;
 }) {
   const router = useRouter();
   const t = useTextos("cobros");
   /** `null` = cerrado; `""` = añadiendo uno nuevo; un id = reemplazando ese. */
-  const [editando, setEditando] = useState<string | null>(metodos.length === 0 ? "" : null);
+  const [editando, setEditando] = useState<string | null>(
+    metodos.length === 0 && !soloLectura ? "" : null,
+  );
   const [iban, setIban] = useState("");
   const [titular, setTitular] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -184,9 +193,11 @@ export function MetodosDeCobro({
                   viene relleno, y no puede venirlo — los datos se guardan cifrados y no vuelven del
                   servidor ni para su dueño. Lo que ocurre de verdad es que se escribe otro y
                   sustituye al anterior, así que eso es lo que dice el botón. */}
-              <Boton variante="fantasma" onClick={() => abrirReemplazo(m)}>
-                {t("reemplazar")}
-              </Boton>
+              {soloLectura ? null : (
+                <Boton variante="fantasma" onClick={() => abrirReemplazo(m)}>
+                  {t("reemplazar")}
+                </Boton>
+              )}
               <Boton
                 variante="fantasma"
                 onClick={() => void borrar(m.id)}
@@ -199,7 +210,7 @@ export function MetodosDeCobro({
         ))}
       </ul>
 
-      {editando === null ? (
+      {editando === null && !soloLectura ? (
         <button
           type="button"
           onClick={abrirNuevo}
@@ -209,11 +220,14 @@ export function MetodosDeCobro({
         </button>
       ) : null}
 
-      <p className="mt-3 max-w-prose text-xs leading-relaxed text-text-dim">
-        {saldoCents > 0 ? t("cifradosConSaldo") : t("cifradosSinSaldo")}
-      </p>
+      {/* Con `soloLectura` tampoco: «déjalos listos» invita a rellenar lo que no se puede guardar. */}
+      {soloLectura ? null : (
+        <p className="mt-3 max-w-prose text-xs leading-relaxed text-text-dim">
+          {saldoCents > 0 ? t("cifradosConSaldo") : t("cifradosSinSaldo")}
+        </p>
+      )}
 
-      {editando !== null ? (
+      {editando !== null && !soloLectura ? (
         <form
           onSubmit={guardar}
           className="mt-4 space-y-5 rounded-sm border border-line bg-surface/60 p-6 shadow-[var(--df-shadow-sm)] backdrop-blur-md"
