@@ -8,7 +8,14 @@
  *  - Video FAILED = hueco inválido -> permite reintentar (limpia el fallido, crea fresco).
  *  - Video REMOVED (retirado) -> bloqueada (no re-participa).
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// ESTE TEST NO ES DE LA PUERTA DE IDENTIDAD (PV3b): prueba la participación en un reto con la puerta APAGADA a propósito,
+// como era cuando se escribió. La puerta encendida la fijan `identidad-encendida` y los `identidad-*`.
+vi.mock("@/config/constants", async (original) => ({
+  ...(await original<typeof import("@/config/constants")>()),
+  VERIFICACION_IDENTIDAD_EXIGIDA: false,
+}));
 
 import type { ModerationStatus, PrismaClient } from "../src/generated/prisma/client";
 import {

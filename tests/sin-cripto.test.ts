@@ -25,6 +25,13 @@ import path from "node:path";
 import { falso } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+// ESTE TEST NO ES DE LA PUERTA DE IDENTIDAD (PV3b): prueba que el cobro es solo al banco con la puerta APAGADA a propósito,
+// como era cuando se escribió. La puerta encendida la fijan `identidad-encendida` y los `identidad-*`.
+vi.mock("@/config/constants", async (original) => ({
+  ...(await original<typeof import("@/config/constants")>()),
+  VERIFICACION_IDENTIDAD_EXIGIDA: false,
+}));
+
 import { FRASE_RECHAZO, VALORES_METODO_RETIRADA, VALORES_MOTIVO_RECHAZO } from "@/config/constants";
 import type { PrismaClient } from "../src/generated/prisma/client";
 

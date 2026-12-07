@@ -973,19 +973,19 @@ export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000; // 30 min
 export const EDAD_MIN_USO = 18;
 
 /**
- * ┌─ LA PUERTA DE IDENTIDAD (PV), APAGADA HASTA LA PV3 ─────────────────────────────────────────────┐
+ * ┌─ LA PUERTA DE IDENTIDAD (PV), ENCENDIDA DESDE LA PV3b ──────────────────────────────────────────┐
  * │ Participar en un reto con premio y cobrar exigen una identidad verificada con Didit. La decide    │
  * │ UNA función pura, `habilitacionIdentidad` (`lib/identidad-verificada`), y esta constante la      │
  * │ enciende.                                                                                         │
  * │                                                                                                   │
- * │ Sale en `false` a propósito: hasta la PV3 no hay forma de verificarse (pantallas, sesión,         │
- * │ webhook), así que encenderla antes cerraría la participación con premio y el cobro a TODOS.       │
- * │ Y encenderla sin la configuración de Didit en el `.env` (`verificacionDisponible`) también: la    │
+ * │ Estuvo en `false` hasta la PV3b: sin pantallas, sesión ni webhook no había forma de verificarse,  │
+ * │ y encenderla antes habría cerrado la participación con premio y el cobro a TODOS.                 │
+ * │ Encenderla sin la configuración de Didit en el `.env` (`verificacionDisponible`) también: la      │
  * │ puerta FALLA CERRADA, nunca abierta. Es una constante de CÓDIGO, no de entorno, para que           │
  * │ encenderla sea un cambio revisado y no una variable que alguien pone en un servidor.               │
  * └───────────────────────────────────────────────────────────────────────────────────────────────────┘
  */
-export const VERIFICACION_IDENTIDAD_EXIGIDA: boolean = false;
+export const VERIFICACION_IDENTIDAD_EXIGIDA: boolean = true;
 
 /**
  * El ESTADO de una sesión de verificación (`VerificacionIdentidad.estado`). Catálogo CERRADO: la BD lo

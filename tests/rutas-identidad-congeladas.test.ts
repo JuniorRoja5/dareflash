@@ -38,6 +38,12 @@ const H = vi.hoisted(() => ({
   guid: 0,
 }));
 
+// EL COMPORTAMIENTO APAGADO (PV3b): desde que la puerta sale encendida, este fichero la apaga A
+// PROPÓSITO para seguir documentando lo de antes. El encendido lo fija `identidad-encendida`.
+vi.mock("@/config/constants", async (original) => ({
+  ...(await original<typeof import("../src/config/constants")>()),
+  VERIFICACION_IDENTIDAD_EXIGIDA: false,
+}));
 vi.mock("@/server/db/client", () => ({
   get prisma() {
     return H.prisma;

@@ -16,6 +16,13 @@
 import { falso } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+// ESTE TEST NO ES DE LA PUERTA DE IDENTIDAD (PV3b): prueba las participaciones antiguas con la puerta APAGADA a propósito,
+// como era cuando se escribió. La puerta encendida la fijan `identidad-encendida` y los `identidad-*`.
+vi.mock("@/config/constants", async (original) => ({
+  ...(await original<typeof import("@/config/constants")>()),
+  VERIFICACION_IDENTIDAD_EXIGIDA: false,
+}));
+
 import type { PrismaClient } from "../src/generated/prisma/client";
 
 const APP_URL = "http://test.local";

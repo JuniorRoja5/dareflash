@@ -26,6 +26,13 @@
 import { falso } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+// ESTE TEST NO ES DE LA PUERTA DE IDENTIDAD (PV3b): prueba la solicitud de retirada con la puerta APAGADA a propósito,
+// como era cuando se escribió. La puerta encendida la fijan `identidad-encendida` y los `identidad-*`.
+vi.mock("@/config/constants", async (original) => ({
+  ...(await original<typeof import("@/config/constants")>()),
+  VERIFICACION_IDENTIDAD_EXIGIDA: false,
+}));
+
 import { DEFAULT_CURRENCY, RETIRADA_MINIMA_CENTS } from "@/config/constants";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { claveRetirada, type DestinoRetirada } from "../src/lib/retirada";

@@ -16,6 +16,13 @@
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// ESTE TEST NO ES DE LA PUERTA DE IDENTIDAD (PV3b): prueba la paginación del monedero con la puerta APAGADA a propósito,
+// como era cuando se escribió. La puerta encendida la fijan `identidad-encendida` y los `identidad-*`.
+vi.mock("@/config/constants", async (original) => ({
+  ...(await original<typeof import("@/config/constants")>()),
+  VERIFICACION_IDENTIDAD_EXIGIDA: false,
+}));
+
 import { resolverServidor } from "../helpers/render-servidor";
 
 const H = vi.hoisted(() => ({

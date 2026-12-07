@@ -7,7 +7,14 @@
  * Con dientes: levanta el veto de verdad, NO republica el vídeo retirado, no toca lo que no debe
  * (participaciones vivas, o retiradas por su propio autor) y es idempotente.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// ESTE TEST NO ES DE LA PUERTA DE IDENTIDAD (PV3b): prueba el desbloqueo desde el panel con la puerta APAGADA a propósito,
+// como era cuando se escribió. La puerta encendida la fijan `identidad-encendida` y los `identidad-*`.
+vi.mock("@/config/constants", async (original) => ({
+  ...(await original<typeof import("@/config/constants")>()),
+  VERIFICACION_IDENTIDAD_EXIGIDA: false,
+}));
 
 import type { PrismaClient } from "../src/generated/prisma/client";
 import {
