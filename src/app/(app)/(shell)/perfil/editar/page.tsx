@@ -3,6 +3,9 @@ import { Enlace } from "@/components/enlace";
 
 import { TextosProvider } from "@/components/textos-provider";
 import { Boton } from "@/components/ui/boton";
+import { EstadoIdentidad } from "@/components/verificacion/estado-identidad";
+import { FILA_SIN_IDENTIDAD, SELECT_IDENTIDAD } from "@/lib/identidad-verificada";
+import { entradaIdentidad } from "@/lib/verificacion-vista";
 import { textos, textosClienteDeLaPeticion } from "@/textos/servidor";
 
 import { CambiarEmail } from "./cambiar-email";
@@ -62,8 +65,14 @@ export default async function EditarPerfilPage() {
       instagram: true,
       youtube: true,
       pointsBalance: true,
+      // La verificación de identidad (PV3b) va en ESTA consulta: el apartado no cuesta ninguna más.
+      ...SELECT_IDENTIDAD,
     },
   });
+  const { configIdentidad } = await import("@/server/identidad-verificada");
+  const entrada = entradaIdentidad(perfil ?? FILA_SIN_IDENTIDAD, configIdentidad());
+  const [tv, tapi] =
+    entrada === "NADA" ? [null, null] : await Promise.all([textos("verificacion"), textos("api")]);
 
   return (
     // Desktop v2: contenedor ANCHO + maqueta a DOS COLUMNAS (dentro del formulario): izquierda la
@@ -107,6 +116,20 @@ export default async function EditarPerfilPage() {
             pendienteInicial={perfil?.emailPendiente ?? null}
           />
           <CambiarPassword />
+          {/* EL SITIO FIJO DE LA VERIFICACIÓN (PV3b): solo con la puerta encendida (si no, nada). */}
+          {tv && tapi ? (
+            <EstadoIdentidad
+              entrada={entrada}
+              siguiente="/perfil/editar"
+              textos={{
+                seccion: tv("seccionIdentidad"),
+                verificada: tv("estadoVerificada"),
+                sinVerificar: tv("estadoSinVerificar"),
+                boton: tv("verificarMiIdentidad"),
+                menor: tapi("identidadNoHabilitada"),
+              }}
+            />
+          ) : null}
         </FormularioEditarPerfil>
       </TextosProvider>
     </div>

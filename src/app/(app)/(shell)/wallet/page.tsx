@@ -3,6 +3,9 @@ import { redirigir } from "@/server/redirigir";
 
 import { TextosProvider } from "@/components/textos-provider";
 import { PasosKeyset } from "@/components/ui/pasos-keyset";
+import { AvisoVerificacion } from "@/components/verificacion/aviso-verificacion";
+import { SELECT_IDENTIDAD } from "@/lib/identidad-verificada";
+import { entradaIdentidad } from "@/lib/verificacion-vista";
 import {
   CLAVES_SOLICITUDES,
   conservarParaMovimientos,
@@ -78,9 +81,13 @@ export default async function WalletPage({
 
   const usuario = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { walletBalanceCents: true },
+    // La verificación de identidad (PV3b) va en ESTA consulta: el aviso previo no cuesta ninguna más.
+    select: { walletBalanceCents: true, ...SELECT_IDENTIDAD },
   });
   const saldo = usuario.walletBalanceCents;
+  const { configIdentidad } = await import("@/server/identidad-verificada");
+  // Solo SIN_VERIFICAR: es el caso que se arregla verificándose. Con la puerta apagada, nada.
+  const pideVerificarse = entradaIdentidad(usuario, configIdentidad()) === "SIN_VERIFICAR";
   // DÓNDE ESTÁ CADA LISTA (PU1): cada una con sus parámetros, así que pasar de página en una no
   // mueve la otra. Ver `lib/paginas-monedero`.
   const paginas = leerPaginasMonedero(await searchParams);
@@ -117,8 +124,9 @@ export default async function WalletPage({
   // LA MISMA FUNCIÓN PURA QUE DEFINE LA REGLA, no una comparación escrita otra vez aquí: así la
   // vista y el servidor no pueden discrepar sobre dónde está el mínimo.
   const llegaAlMinimo = puedePedirCobro(saldo);
-  const [t, textosCobros] = await Promise.all([
+  const [t, tapi, textosCobros] = await Promise.all([
     textos("monedero"),
+    textos("api"),
     textosClienteDeLaPeticion(["cobros", "verificacion"] as const),
   ]);
 
@@ -146,6 +154,18 @@ export default async function WalletPage({
             saldo: es la acción de la pantalla. */}
           {llegaAlMinimo && metodos.length > 0 ? (
             <PedirCobro saldoCents={saldo} metodos={metodos} />
+          ) : null}
+
+          {/* EL AVISO PREVIO (PV3b): ANTES de que la persona escriba un IBAN o pida el cobro, y no
+            después de que la ruta se lo rechace. La misma frase que diría la API; el manejo de
+            COBRO_REQUIERE_VERIFICACION de los formularios se queda como red. */}
+          {pideVerificarse ? (
+            <section
+              data-aviso-previo-cobro
+              className="rounded-sm border border-line bg-surface/60 p-5 backdrop-blur-md"
+            >
+              <AvisoVerificacion mensaje={tapi("cobroRequiereVerificacion")} siguiente="/wallet" />
+            </section>
           ) : null}
 
           {/* DÓNDE COBRAR: SIEMPRE, saldo o no. Guardar un método no mueve dinero y dejarlo listo de

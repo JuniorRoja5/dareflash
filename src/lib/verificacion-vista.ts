@@ -12,7 +12,12 @@
  * └────────────────────────────────────────────────────────────────────────────────────────────────┘
  */
 import type { EstadoVerificacion } from "@/config/constants";
-import type { MotivoIdentidad } from "@/lib/identidad-verificada";
+import {
+  type ConfigIdentidad,
+  type FilaIdentidad,
+  habilitacionIdentidad,
+  type MotivoIdentidad,
+} from "@/lib/identidad-verificada";
 import { esRutaLocalSegura } from "@/lib/ruta-siguiente";
 
 /** Lo que el servidor cuenta de la verificación de quien mira (sin PII, sin el id de Didit). */
@@ -138,3 +143,25 @@ export const CODIGOS_PIDEN_VERIFICACION: ReadonlySet<string> = new Set([
   "VERIFICACION_REQUERIDA",
   "COBRO_REQUIERE_VERIFICACION",
 ]);
+
+/**
+ * LA ENTRADA FIJA DE LA PERSONA (PV3b): el apartado de Editar perfil y el aviso previo del monedero.
+ * Sale de la MISMA puerta (`habilitacionIdentidad`) con la fila de `User` que la página ya leía, así que
+ * dice exactamente lo que diría la ruta: una aprobación de otro entorno es «sin verificar».
+ *
+ *  - `NADA`: no se pinta nada. Con la puerta APAGADA (no hay nada que pedir) y sin Didit configurado
+ *    (no hay con qué verificarse: pedirlo sería un botón que no lleva a ningún sitio).
+ *  - `VERIFICADA`, `SIN_VERIFICAR`, `MENOR`: lo que dice la puerta.
+ *
+ * El detalle (rechazada, en revisión, intentos) lo enseña /verificacion: aquí no se repite.
+ */
+export type EntradaIdentidad = "NADA" | "VERIFICADA" | "SIN_VERIFICAR" | "MENOR";
+
+export function entradaIdentidad(fila: FilaIdentidad, config: ConfigIdentidad): EntradaIdentidad {
+  if (!config.exigida) return "NADA";
+  const h = habilitacionIdentidad(fila, config);
+  if (h.motivo === null) return "VERIFICADA";
+  if (h.motivo === "MENOR") return "MENOR";
+  if (h.motivo === "NO_DISPONIBLE") return "NADA";
+  return "SIN_VERIFICAR";
+}
