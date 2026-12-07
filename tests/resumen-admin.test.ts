@@ -23,11 +23,13 @@ import { altaEmpresaDesdeCero } from "../src/server/services/empresas";
 import { claveHuecos } from "../src/server/services/publicidad-metricas";
 import {
   componerResumen,
+  datosDelResumen,
   hacerResumenDiario,
+  hayAlgoQueContar,
   tocaResumen,
 } from "../src/server/services/resumen-admin";
 
-import { createTestPrisma, resetDb } from "./helpers/db";
+import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 import { MARCA } from "@/config/marca";
 
 let prisma: PrismaClient;
@@ -181,6 +183,7 @@ describe("el resumen", () => {
         pendientes: { empresas: 0, propuestas: 0, enRevision: 0 },
         denunciadas: { campanas: 2, denuncias: 3 },
         ayer: { activadas: 1, compras: 1, creditosComprados: 30, vecesMostrada: 1200, clics: 9 },
+        verificaciones: { enRevision: 0, incidencias: 0, aprobadas: 0, rechazadas: 0 },
         huecos: { LOCAL: { total: 400, conCampana: 100 }, GLOBAL: { total: 0, conCampana: 0 } },
       },
       APP,
@@ -192,6 +195,58 @@ describe("el resumen", () => {
     expect(c.lineas.join("\n")).toContain("1 compra de créditos (30 créditos)");
     expect(c.lineas.join("\n")).toContain("local 75 % de 400");
     expect(c.lineas.join("\n")).not.toContain("global");
+  });
+
+  // PV3b: la línea de las verificaciones va SIEMPRE, también con todo a 0 (un cero dice «nada
+  // atascado»; ocultarla lo convertiría en «no se sabe»). Solo números, con su enlace al panel.
+  const base = {
+    pendientes: { empresas: 1, propuestas: 0, enRevision: 0 },
+    denunciadas: { campanas: 0, denuncias: 0 },
+    ayer: { activadas: 0, compras: 0, creditosComprados: 0, vecesMostrada: 0, clics: 0 },
+    huecos: null,
+  };
+  const CERO = { enRevision: 0, incidencias: 0, aprobadas: 0, rechazadas: 0 };
+
+  it("puro: la línea de verificaciones sale con todo a 0, sin ocultarse", () => {
+    const c = componerResumen(
+      { ...base, verificaciones: CERO },
+      APP,
+      new Date("2026-12-09T00:00:00.000Z"),
+    );
+    expect(c.lineas).toContain(
+      `Verificaciones de identidad: 0 en revisión y 0 incidencias; ayer, 0 aprobadas y 0 rechazadas: ${APP}/panel/verificaciones?filtro=INCIDENCIAS`,
+    );
+  });
+
+  it("puro: con cifras, las cuatro en su sitio; y solas ya son algo que contar", () => {
+    const v = { enRevision: 2, incidencias: 1, aprobadas: 5, rechazadas: 1 };
+    const c = componerResumen(
+      { ...base, verificaciones: v },
+      APP,
+      new Date("2026-12-09T00:00:00.000Z"),
+    );
+    expect(c.lineas.join("\n")).toContain(
+      "Verificaciones de identidad: 2 en revisión y 1 incidencia; ayer, 5 aprobadas y 1 rechazada:",
+    );
+    const nada = { ...base, pendientes: { empresas: 0, propuestas: 0, enRevision: 0 } };
+    expect(hayAlgoQueContar({ ...nada, verificaciones: CERO })).toBe(false);
+    expect(hayAlgoQueContar({ ...nada, verificaciones: { ...CERO, incidencias: 1 } })).toBe(true);
+  });
+
+  it("los datos salen de la base de datos: una en revisión llega al resumen", async () => {
+    await prisma.verificacionIdentidad.create({
+      data: {
+        userId: await crearUsuario(prisma, { username: "verif_resumen" }),
+        diditSessionId: "sesion-resumen-1",
+        entorno: "sandbox",
+        estado: "EN_REVISION",
+      },
+    });
+    const d = await datosDelResumen(prisma, null, DIA1);
+    expect(d.verificaciones).toEqual({ ...CERO, enRevision: 1 });
+    expect(componerResumen(d, APP, DIA1).lineas.join("\n")).toContain(
+      "Verificaciones de identidad: 1 en revisión y 0 incidencias",
+    );
   });
 });
 

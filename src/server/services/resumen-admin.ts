@@ -16,7 +16,7 @@
  * QUÉ LLEVA: lo que espera en el panel (las mismas cifras que el contador del menú,
  * `pendientesPanel`), la publicidad denunciada que aún no llega al umbral, y la actividad de ayer
  * (campañas activadas, compras de créditos, veces que se mostró, clics y qué parte de los huecos no
- * tuvo campaña). Nombres y cifras, con enlaces al panel; ni ids, ni correos, ni datos fiscales.
+ * tuvo campaña). Y, desde la PV3b, una línea FIJA con las verificaciones de identidad. Nombres y cifras, con enlaces al panel; ni ids, ni correos, ni datos fiscales.
  *
  * EL AVISO DE LA CASA va aparte, con histéresis (`avisarConHisteresis`): uno al cruzar el 80 %, ninguno
  * mientras siga arriba, y se rearma al bajar. Se evalúa en la misma pasada diaria, sobre los huecos de
@@ -42,6 +42,7 @@ import { pendientesPanel } from "./pendientes-panel";
 import { type HuecosDeEspacio, type RedisLeerMetricas, huecosDelDia } from "./publicidad-metricas";
 import { PUBLICIDAD_SIN_REVISION } from "./publicidad-visible";
 import { escribirEstado, leerEstado } from "./system-state";
+import { decididasEnVentana } from "./verificaciones-panel";
 import { formatearDiaClave, formatearNumero, IDIOMA_DEL_EQUIPO } from "@/lib/formato";
 import { MARCA } from "@/config/marca";
 
@@ -68,6 +69,16 @@ export interface DatosResumen {
     vecesMostrada: number;
     clics: number;
   };
+  /**
+   * Las verificaciones de identidad (PV3b): las dos cifras de lo pendiente (las MISMAS que el contador
+   * del menú) y las aprobadas y rechazadas de ayer. Solo números.
+   */
+  verificaciones: {
+    enRevision: number;
+    incidencias: number;
+    aprobadas: number;
+    rechazadas: number;
+  };
   /** Los huecos de ayer por espacio, o `null` si no se sabe (sin Redis). */
   huecos: Record<string, HuecosDeEspacio> | null;
 }
@@ -76,8 +87,10 @@ export interface DatosResumen {
 export function hayAlgoQueContar(d: DatosResumen): boolean {
   const p = d.pendientes;
   const a = d.ayer;
+  const v = d.verificaciones;
   return (
     p.empresas + p.propuestas + p.enRevision > 0 ||
+    v.enRevision + v.incidencias + v.aprobadas + v.rechazadas > 0 ||
     d.denunciadas.campanas > 0 ||
     a.activadas + a.compras + a.vecesMostrada + a.clics > 0
   );
@@ -126,6 +139,12 @@ export function componerResumen(
       `${plural(d.denunciadas.campanas, "campaña tiene", "campañas tienen")} denuncias sin llegar al umbral (${plural(d.denunciadas.denuncias, "denuncia", "denuncias")}): ${url("/panel/publicidad?filtro=DENUNCIADAS")}`,
     );
   }
+  // LAS VERIFICACIONES, SIEMPRE (PV3b): también con todo a 0. Un cero aquí dice «no hay nada
+  // atascado», que es justo lo que hay que poder leer; ocultarla lo convertiría en «no se sabe».
+  const v = d.verificaciones;
+  lineas.push(
+    `Verificaciones de identidad: ${cifra(v.enRevision)} en revisión y ${plural(v.incidencias, "incidencia", "incidencias")}; ayer, ${plural(v.aprobadas, "aprobada", "aprobadas")} y ${plural(v.rechazadas, "rechazada", "rechazadas")}: ${url("/panel/verificaciones?filtro=INCIDENCIAS")}`,
+  );
   const a = d.ayer;
   lineas.push(
     `Ayer: ${plural(a.activadas, "campaña activada", "campañas activadas")}, ${plural(a.compras, "compra", "compras")} de créditos${a.compras > 0 ? ` (${plural(a.creditosComprados, "crédito", "créditos")})` : ""}.`,
@@ -182,8 +201,8 @@ export async function datosDelResumen(
     : [];
   const idsBajo = new Set(bajoUmbral.map((p) => p.id));
 
-  const [pend, activadas, compras, metricas, huecos] = await Promise.all([
-    pendientesPanel(db, "ADMIN"),
+  const [pend, activadas, compras, metricas, huecos, decididas] = await Promise.all([
+    pendientesPanel(db, "ADMIN", ahora),
     db.publicidad.count({ where: { activadaEn: ventana } }),
     db.creditoLedger.aggregate({
       where: { reason: "COMPRA", createdAt: ventana },
@@ -195,6 +214,7 @@ export async function datosDelResumen(
       _sum: { vistas: true, clics: true },
     }),
     huecosDelDia(redis, ayer),
+    decididasEnVentana(db, ventana),
   ]);
 
   return {
@@ -215,6 +235,12 @@ export async function datosDelResumen(
       creditosComprados: compras._sum.delta ?? 0,
       vecesMostrada: metricas._sum.vistas ?? 0,
       clics: metricas._sum.clics ?? 0,
+    },
+    verificaciones: {
+      enRevision: pend.verificacionesEnRevision,
+      incidencias: pend.verificacionesIncidencias,
+      aprobadas: decididas.aprobadas,
+      rechazadas: decididas.rechazadas,
     },
     huecos,
   };
