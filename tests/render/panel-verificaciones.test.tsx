@@ -9,7 +9,7 @@
  *
  * Para romperlo: pintar `v.estado` a pelo (rojo «texto humano»); quitar `requireSeccion` (rojo el guard).
  */
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { VerificacionEnPanel } from "@/server/services/verificaciones-panel";
@@ -94,8 +94,36 @@ describe("/panel/verificaciones", () => {
     expect(tabla.textContent).not.toContain("EN_REVISION");
     expect(tabla.textContent).toContain("Pruebas");
     expect(tabla.querySelector('a[href="/panel/usuarios?u=u1"]')?.textContent).toBe("@ana");
-    expect(tabla.textContent).toContain("11111111-2222-3333-4444-555555555555");
     expect(tabla.querySelector("button")?.textContent).toBe("Copiar");
+  });
+
+  it("la tabla enseña el id CORTO (entero en el title) y el botón copia el id ENTERO", async () => {
+    const ID = "11111111-2222-3333-4444-555555555555";
+    H.items = [fila()];
+    const c = await pagina();
+    const tabla = c.querySelector("table")!;
+    const code = tabla.querySelector("code")!;
+    expect(code.textContent).toBe("11111111…");
+    expect(code.getAttribute("title")).toBe(ID);
+    // La tarjeta de móvil lo lleva entero, a la vista.
+    expect(c.querySelector("[data-verificacion-panel-movil] code")?.textContent).toBe(ID);
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(tabla.querySelector("button")!);
+    await waitFor(() => expect(tabla.querySelector("button")?.textContent).toBe("Copiado"));
+    expect(writeText).toHaveBeenCalledWith(ID);
+  });
+
+  it("si el portapapeles falla, la tabla enseña el id ENTERO para copiarlo a mano", async () => {
+    H.items = [fila()];
+    const c = await pagina();
+    const tabla = c.querySelector("table")!;
+    const writeText = vi.fn().mockRejectedValue(new Error("sin permiso"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(tabla.querySelector("button")!);
+    await waitFor(() => expect(tabla.querySelector("button")?.textContent).toBe("Cópialo a mano"));
+    expect(tabla.querySelector("code")?.textContent).toBe("11111111-2222-3333-4444-555555555555");
   });
 
   it("cuenta borrada: sin enlace; y la marca de menor", async () => {

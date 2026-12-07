@@ -26,7 +26,7 @@ export const metadata = { title: "Verificaciones" };
 export const dynamic = "force-dynamic";
 
 const CABECERA = "text-2xs font-semibold tracking-widest text-text-dim uppercase";
-const TH = `px-4 py-3 whitespace-nowrap ${CABECERA}`;
+const TH = `px-4 py-3 align-bottom ${CABECERA}`;
 const PILDORA =
   "inline-block whitespace-nowrap rounded-xs border border-line px-2 py-0.5 text-2xs text-text-dim";
 const ESTILO_TITULO = {
@@ -79,7 +79,7 @@ function Persona({ v }: { v: VerificacionEnPanel }) {
   return (
     <Link
       href={`/panel/usuarios?u=${encodeURIComponent(v.persona.id)}`}
-      className="font-medium break-all text-text underline-offset-2 hover:underline"
+      className="font-medium [overflow-wrap:anywhere] text-text underline-offset-2 hover:underline"
     >
       @{v.persona.alias}
     </Link>
@@ -184,7 +184,7 @@ export default async function PaginaVerificacionesPanel({
                 <tbody className="divide-y divide-line">
                   {pagina.items.map((v) => (
                     <tr key={v.id} data-verificacion-panel={v.id}>
-                      <td className="max-w-[18ch] px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <Persona v={v} />
                       </td>
                       <td className="px-4 py-3">
@@ -193,20 +193,16 @@ export default async function PaginaVerificacionesPanel({
                       <td className="px-4 py-3 whitespace-nowrap text-text-dim">
                         {ETIQUETA_ENTORNO_DIDIT[v.entorno] ?? v.entorno}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-text-dim tabular-nums">
-                        {fecha(v.creadaEn)}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-text-dim tabular-nums">
+                      <td className="px-4 py-3 text-text-dim tabular-nums">{fecha(v.creadaEn)}</td>
+                      <td className="px-4 py-3 text-text-dim tabular-nums">
                         {fecha(v.decididaEn)}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-text-dim tabular-nums">
-                        {fecha(v.purgadaEn)}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-text-dim tabular-nums">
+                      <td className="px-4 py-3 text-text-dim tabular-nums">{fecha(v.purgadaEn)}</td>
+                      <td className="px-4 py-3 text-text-dim tabular-nums">
                         {fecha(v.sincronizadaEn)}
                       </td>
-                      <td className="max-w-[22ch] px-4 py-3">
-                        <CopiarSesion valor={v.diditSessionId} />
+                      <td className="px-4 py-3">
+                        <CopiarSesion valor={v.diditSessionId} corto />
                       </td>
                     </tr>
                   ))}
