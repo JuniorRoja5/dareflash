@@ -140,6 +140,19 @@ const Publicidad: Icono = (p) => (
   </Svg>
 );
 
+/**
+ * VERIFICACIONES (PV3b) — un documento de identidad: la foto a un lado y dos líneas de datos. Es «quién
+ * es esta persona según un documento», distinto de la silueta de Usuarios (la cuenta).
+ */
+const Verificaciones: Icono = (p) => (
+  <Svg {...p}>
+    <rect x="3" y="5.5" width="18" height="13" rx="1.5" />
+    <circle cx="8.5" cy="11" r="2" />
+    <path d="M5.5 15.5a3 3 0 0 1 6 0" />
+    <path d="M14 10h4M14 13.5h3" />
+  </Svg>
+);
+
 /** Icono por `href` de sección. Fuente única para la barra lateral. */
 export const ICONO_SECCION: Record<string, Icono> = {
   "/panel": Resumen,
@@ -152,6 +165,7 @@ export const ICONO_SECCION: Record<string, Icono> = {
   "/panel/empresas": Empresas,
   "/panel/propuestas": Propuestas,
   "/panel/publicidad": Publicidad,
+  "/panel/verificaciones": Verificaciones,
   "/panel/ranking": Ranking,
   "/panel/notificaciones": Notificaciones,
 };

@@ -22,14 +22,31 @@ import type { Db } from "@/server/db/types";
 import { contarEmpresas } from "./empresas";
 import { contarPublicidadEnRevision } from "./publicidad-moderacion";
 import { contarSolicitudesReto } from "./retos-empresa";
+import { contarVerificaciones } from "./verificaciones-panel";
 
-export async function pendientesPanel(db: Db, rol: string): Promise<PendientesPanel> {
+export async function pendientesPanel(
+  db: Db,
+  rol: string,
+  // Las incidencias de verificación dependen de la hora (atascada, sin borrar, menor reciente): el
+  // resumen diario y los tests pasan la suya.
+  ahora: Date = new Date(),
+): Promise<PendientesPanel> {
   const puede = (k: keyof PendientesPanel) => alcanzaRol(rol, SECCION_DE_PENDIENTE[k].rol);
-  const [empresas, propuestas, publicidad] = await Promise.all([
-    puede("empresas") ? contarEmpresas(db, "PENDIENTE") : 0,
-    puede("propuestas") ? contarSolicitudesReto(db, "PENDIENTE") : 0,
-    // Fase 9 · P8: las campañas en revisión, con el MISMO filtro que la lista «En revisión».
-    puede("publicidad") ? contarPublicidadEnRevision(db) : 0,
-  ]);
-  return { empresas, propuestas, publicidad };
+  const [empresas, propuestas, publicidad, verificacionesEnRevision, verificacionesIncidencias] =
+    await Promise.all([
+      puede("empresas") ? contarEmpresas(db, "PENDIENTE") : 0,
+      puede("propuestas") ? contarSolicitudesReto(db, "PENDIENTE") : 0,
+      // Fase 9 · P8: las campañas en revisión, con el MISMO filtro que la lista «En revisión».
+      puede("publicidad") ? contarPublicidadEnRevision(db) : 0,
+      // PV3b: con el MISMO filtro que las pestañas «En revisión» e «Incidencias» de la lista.
+      puede("verificacionesEnRevision") ? contarVerificaciones(db, "REVISION", ahora) : 0,
+      puede("verificacionesIncidencias") ? contarVerificaciones(db, "INCIDENCIAS", ahora) : 0,
+    ]);
+  return {
+    empresas,
+    propuestas,
+    publicidad,
+    verificacionesEnRevision,
+    verificacionesIncidencias,
+  };
 }

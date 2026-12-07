@@ -94,6 +94,20 @@ export default async function ResumenPage() {
             nota="Los propone una empresa; no se publica nada sin ti"
             href="/panel/propuestas?estado=PENDIENTE"
           />
+          {/* PV3b: las verificaciones de identidad. Solo lectura (se deciden en la consola de Didit),
+              pero alguien tiene que mirarlas: cada una lleva a su pestaña de la lista. */}
+          <TarjetaMetrica
+            valor={pendientes.verificacionesEnRevision}
+            etiqueta="Verificaciones en revisión"
+            nota="Didit las ha mandado a revisión manual"
+            href="/panel/verificaciones?filtro=REVISION"
+          />
+          <TarjetaMetrica
+            valor={pendientes.verificacionesIncidencias}
+            etiqueta="Incidencias de verificación"
+            nota="Atascadas, sin borrar en Didit o de menores"
+            href="/panel/verificaciones?filtro=INCIDENCIAS"
+          />
           <TarjetaMetrica
             valor={dinero.retiradasPendientes}
             etiqueta="Retiradas por revisar"

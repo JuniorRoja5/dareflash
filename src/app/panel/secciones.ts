@@ -111,6 +111,15 @@ export const SECCIONES_PANEL: SeccionPanel[] = [
     rol: "ADMIN",
   },
   {
+    href: "/panel/verificaciones",
+    label: "Verificaciones",
+    descripcion:
+      "Las verificaciones de identidad con Didit: cuáles están en revisión y cuáles necesitan que alguien las mire. Se aprueban y se rechazan en la consola de Didit.",
+    fase: null,
+    // ADMIN (PV3b): de esto depende quién cobra, y es solo lectura; el moderador no lo necesita.
+    rol: "ADMIN",
+  },
+  {
     href: "/panel/ranking",
     label: "DareUp y ranking",
     descripcion:

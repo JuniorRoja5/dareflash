@@ -1066,6 +1066,21 @@ export const VERIFICACION_SIN_DECISION_MS = 30 * 60 * 1000;
 export const VERIFICACION_REVISION_CADA_MS = 6 * 60 * 60 * 1000;
 
 /**
+ * LO QUE EL PANEL CUENTA COMO INCIDENCIA DE VERIFICACIÓN (PV3b). Solo lectura: el admin no decide
+ * nada aquí (eso se hace en la consola de Didit), pero tiene que enterarse sin buscar.
+ *  · ATASCADA: sin decisión y más vieja que la caducidad de la sesión + `ATASCADA_MARGEN_MS`. Didit ya
+ *    debería haberla caducado (es el mismo corte que el barrido trata como anomalía).
+ *  · SIN BORRAR: llegó a un estado final hace más de `SIN_BORRAR_MS` y sigue sin borrarse en Didit (el
+ *    barrido lo reintenta cada 15 min: una hora sin conseguirlo es que el borrado falla).
+ *  · MENOR: una cuenta marcada como menor en los últimos `MENORES_DIAS` días.
+ */
+export const VERIFICACION_PANEL_ATASCADA_MARGEN_MS = 60 * 60 * 1000;
+export const VERIFICACION_PANEL_SIN_BORRAR_MS = 60 * 60 * 1000;
+export const VERIFICACION_PANEL_MENORES_DIAS = 30;
+/** Filas por página de `/panel/verificaciones`. */
+export const VERIFICACION_PANEL_PAGINA = 25;
+
+/**
  * GRACIA antes de que un reto borrado por el admin desaparezca del todo. Durante este plazo el reto ya
  * NO se ve en publico, pero sigue en el panel con su cuenta atras y se puede RESTAURAR: es la red
  * contra el borrado por error y contra las consecuencias de destruir algo que habia que conservar. El

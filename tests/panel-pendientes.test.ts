@@ -130,14 +130,24 @@ describe("solo cuenta lo que quien mira puede atender", () => {
 
   it("puro: visibles, total e insignia", () => {
     // Fase 9 · P8: la publicidad en revisión es una cifra más, del admin.
-    const p = { empresas: 3, propuestas: 2, publicidad: 4 };
-    expect(pendientesVisibles(p, "ADMIN")).toEqual({ empresas: 3, propuestas: 2, publicidad: 4 });
+    // PV3b: las dos cifras de las verificaciones de identidad, del admin y de la misma sección.
+    const p = {
+      empresas: 3,
+      propuestas: 2,
+      publicidad: 4,
+      verificacionesEnRevision: 1,
+      verificacionesIncidencias: 2,
+    };
+    expect(pendientesVisibles(p, "ADMIN")).toEqual(p);
     expect(pendientesVisibles(p, "MODERATOR")).toEqual({
       empresas: 0,
       propuestas: 0,
       publicidad: 0,
+      verificacionesEnRevision: 0,
+      verificacionesIncidencias: 0,
     });
-    expect(totalPendientes(p, "ADMIN")).toBe(9);
+    expect(totalPendientes(p, "ADMIN")).toBe(12);
+    expect(pendientesDeSeccion("/panel/verificaciones", p, "ADMIN")).toBe(3);
     expect(pendientesDeSeccion("/panel/publicidad", p, "ADMIN")).toBe(4);
     expect(pendientesDeSeccion("/panel/retos", p, "ADMIN")).toBe(0);
     expect(textoInsignia(0)).toBeNull();

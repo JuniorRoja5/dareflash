@@ -8,7 +8,7 @@
  * a no creérselo.
  *
  * PREPARADO PARA CRECER: cuentan las empresas por verificar y, desde P3, los retos que proponen las
- * empresas; P8 suma la publicidad en revisión. Cada fuente nueva es una clave en `PendientesPanel` y
+ * empresas; P8 suma la publicidad en revisión, y la PV3b las verificaciones de identidad. Cada fuente nueva es una clave en `PendientesPanel` y
  * una línea en `SECCION_DE_PENDIENTE`: el total, las insignias y el filtro por rol salen solos.
  *
  * SOLO CUENTA LO QUE QUIEN MIRA PUEDE ATENDER. Un moderador no verifica empresas (la sección es de
@@ -24,6 +24,10 @@ export interface PendientesPanel {
   propuestas: number;
   /** Campañas de publicidad pausadas por denuncias, esperando la decisión del admin (Fase 9 · P8). */
   publicidad: number;
+  /** Verificaciones de identidad en revisión manual en Didit, sin borrar (PV3b). */
+  verificacionesEnRevision: number;
+  /** Verificaciones atascadas, sin borrar en Didit o de cuentas menores (PV3b). */
+  verificacionesIncidencias: number;
 }
 
 /** De qué sección es cada cifra, y qué rol hace falta para atenderla. */
@@ -34,6 +38,8 @@ export const SECCION_DE_PENDIENTE: Record<
   empresas: { href: "/panel/empresas", rol: "ADMIN" },
   propuestas: { href: "/panel/propuestas", rol: "ADMIN" },
   publicidad: { href: "/panel/publicidad", rol: "ADMIN" },
+  verificacionesEnRevision: { href: "/panel/verificaciones", rol: "ADMIN" },
+  verificacionesIncidencias: { href: "/panel/verificaciones", rol: "ADMIN" },
 };
 
 /**
