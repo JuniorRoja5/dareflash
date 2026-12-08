@@ -31,13 +31,18 @@ function ficheros(dir: string): string[] {
   });
 }
 
-/** Ficheros con una LLAMADA a `nombre(` (no un comentario, no un import). */
+/** Ficheros que LLAMAN a `nombre(` o la importan (no un comentario). */
 function quienLlama(nombre: string): string[] {
   const salida = new Set<string>();
   for (const abs of ficheros(path.join(RAIZ, "src"))) {
     const sf = ts.createSourceFile(abs, readFileSync(abs, "utf8"), ts.ScriptTarget.Latest, true);
     const visitar = (n: ts.Node): void => {
       if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === nombre) {
+        salida.add(rel(abs));
+      }
+      // Y quien la IMPORTA, también con alias (`import { nombre as otro }`): llamarla por otro nombre
+      // no la saca del censo.
+      if (ts.isImportSpecifier(n) && (n.propertyName ?? n.name).text === nombre) {
         salida.add(rel(abs));
       }
       ts.forEachChild(n, visitar);

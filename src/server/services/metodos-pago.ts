@@ -98,13 +98,19 @@ function rechazoDeIdentidad(
  * este instante, el INSERT espera a que confirme (la clave primaria es la huella) y la lectura ve quién
  * ganó. Va antes de cualquier lectura normal de la transacción, así que la instantánea no se ha tomado
  * todavía y la lectura no tropieza con el 1020.
+ *
+ * Si el INSERT ENTRA (una fila afectada), el IBAN era nuevo y ya es de esta cuenta: no hay nada que
+ * releer. La lectura solo se hace cuando ya existía (de esta cuenta o de otra): el caso normal, un IBAN
+ * nuevo, cuesta UNA consulta.
  */
 async function ligarIban(
   tx: Prisma.TransactionClient,
   entrada: { huella: string; userId: string; pista: string; ahora: Date },
 ): Promise<"ESTA" | "OTRA"> {
-  await tx.$executeRaw`INSERT IGNORE INTO \`IbanHuella\` (\`huella\`, \`userId\`, \`pista\`, \`creadaEn\`)
+  const insertadas =
+    await tx.$executeRaw`INSERT IGNORE INTO \`IbanHuella\` (\`huella\`, \`userId\`, \`pista\`, \`creadaEn\`)
     VALUES (${entrada.huella}, ${entrada.userId}, ${entrada.pista}, ${entrada.ahora})`;
+  if (insertadas === 1) return "ESTA";
   const [ligado] = await tx.$queryRaw<Array<{ userId: string }>>`
     SELECT \`userId\` FROM \`IbanHuella\` WHERE \`huella\` = ${entrada.huella} LOCK IN SHARE MODE`;
   return ligado?.userId === entrada.userId ? "ESTA" : "OTRA";
