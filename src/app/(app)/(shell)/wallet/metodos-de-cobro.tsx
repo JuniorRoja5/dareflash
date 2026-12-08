@@ -187,19 +187,6 @@ export function MetodosDeCobro({
             <span className="min-w-[9rem] flex-1">
               <span className="block text-sm font-medium text-text">{nombreMetodo(t, m)}</span>
               <span className="block font-mono text-xs text-text-dim">····{m.pista}</span>
-              {/* PV4: el titular no coincide con el documento y lo revisa el equipo. Nunca se enseña
-                  el nombre del documento, solo que está en revisión y qué significa. Un método
-                  comprobado no añade nada: su marcado es el de siempre. */}
-              {m.comprobacion === "PENDIENTE" ? (
-                <span data-titular-pendiente className="mt-2 block">
-                  <span className="inline-block rounded-full border border-line px-2 py-0.5 text-2xs text-text">
-                    {t("titularPendiente")}
-                  </span>
-                  <span className="mt-1 block max-w-prose text-xs leading-relaxed text-text-dim">
-                    {t("titularPendienteExplica")}
-                  </span>
-                </span>
-              ) : null}
             </span>
             <span className="ml-auto flex shrink-0 gap-1">
               {/* "REEMPLAZAR", NO "EDITAR", y la palabra importa: editar PROMETE que el formulario
@@ -219,6 +206,21 @@ export function MetodosDeCobro({
                 {borrando === m.id ? "…" : t("borrar")}
               </Boton>
             </span>
+            {/* PV4: el titular no coincide con el documento y lo revisa el equipo. Nunca se enseña
+                el nombre del documento, solo que está en revisión y qué significa. Va en una fila
+                entera (`basis-full`), alineada con el texto (icono 2.5rem + hueco 0.75rem): junto a
+                los botones la explicación quedaba en una columna estrecha. Un método comprobado no
+                añade nada: su marcado es el de siempre. */}
+            {m.comprobacion === "PENDIENTE" ? (
+              <span data-titular-pendiente className="block basis-full pl-[3.25rem]">
+                <span className="inline-block rounded-full border border-line px-2 py-0.5 text-2xs text-text">
+                  {t("titularPendiente")}
+                </span>
+                <span className="mt-1 block max-w-prose text-xs leading-relaxed text-text-dim">
+                  {t("titularPendienteExplica")}
+                </span>
+              </span>
+            ) : null}
           </li>
         ))}
       </ul>
