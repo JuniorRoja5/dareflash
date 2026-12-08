@@ -27,8 +27,10 @@ import {
   VERIFICACION_SIN_DECISION_MS,
 } from "@/config/constants";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { serializarNombreVerificado } from "@/lib/titular-coincide";
 import { intentosDeVerificacion } from "@/lib/verificacion-intentos";
 import { cifrarNombreVerificado } from "@/server/security/cifrado-pagos";
+import { revalidarTitulares } from "@/server/titular-verificado";
 
 import {
   type ClienteDidit,
@@ -76,10 +78,10 @@ export async function aplicarAprobacion(
     ahora: Date;
   },
 ): Promise<{ aplicada: boolean }> {
-  // Se cifra ANTES de la transacción: dentro solo van las escrituras.
-  const nombreCifrado = cifrarNombreVerificado(
-    `${entrada.nombre.nombre} ${entrada.nombre.apellidos}`,
-  );
+  // Se cifra ANTES de la transacción: dentro solo van las escrituras. Nombre y apellidos POR SEPARADO
+  // (PV4): la comparación con el titular del IBAN los necesita así, y una concatenación no se puede
+  // volver a partir sin adivinar dónde acaba el nombre.
+  const nombreCifrado = cifrarNombreVerificado(serializarNombreVerificado(entrada.nombre));
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT \`id\` FROM \`User\` WHERE \`id\` = ${entrada.userId} FOR UPDATE`;
     const fila = await tx.verificacionIdentidad.findFirst({
@@ -113,6 +115,14 @@ export async function aplicarAprobacion(
         identidadAprobadaEntorno: fila.entorno,
         nombreVerificadoCifrado: nombreCifrado,
       },
+    });
+    // PV4 · E: los métodos de pago de la persona, recomparados con el nombre NUEVO en esta misma
+    // transacción (con `User` bloqueado). Los de antes de la PV4 se resuelven así solos.
+    await revalidarTitulares(tx, {
+      userId: entrada.userId,
+      verificacionId: fila.id,
+      nombre: entrada.nombre,
+      ahora: entrada.ahora,
     });
     await avisarResultadoIdentidad(tx, {
       verificacionId: fila.id,

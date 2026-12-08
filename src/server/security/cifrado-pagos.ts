@@ -3,6 +3,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 import { env } from "@/config/env";
+import { normalizarIban } from "@/lib/retirada";
 
 /**
  * CIFRADO DE LOS DATOS DE PAGO (AES-256-GCM).
@@ -39,9 +40,11 @@ const VERSION = "v1";
  * —sus bytes no pueden cambiar: hay datos guardados con él— e `identidad.v1` el del nombre verificado
  * (PV1). Un dominio nuevo, para otra cosa, se añade aquí.
  */
-type Dominio = "pagos.v1" | "identidad.v1";
+type Dominio = "pagos.v1" | "identidad.v1" | "huella-iban.v1";
 const DOMINIO_PAGOS: Dominio = "pagos.v1";
 const DOMINIO_IDENTIDAD: Dominio = "identidad.v1";
+/** La HUELLA del IBAN (PV4): un HMAC, no un cifrado. Su clave no cifra nada ni descifra nada. */
+const DOMINIO_HUELLA_IBAN: Dominio = "huella-iban.v1";
 
 class SinSecretoDePagos extends Error {
   constructor() {
@@ -120,6 +123,26 @@ export function cifrarNombreVerificado(nombre: string): string {
 /** Descifra el nombre verificado. Solo para la comparación con el titular del IBAN y el panel. */
 export function descifrarNombreVerificado(guardado: string): string {
   return descifrar(guardado, DOMINIO_IDENTIDAD);
+}
+
+/**
+ * LA HUELLA DE UN IBAN (PV4): HMAC-SHA256 del IBAN NORMALIZADO (`normalizarIban`, aquí dentro), en hex (64
+ * caracteres), con la clave del dominio `huella-iban.v1`. Sirve para saber si dos métodos —de la misma
+ * cuenta o de dos— son la misma cuenta bancaria SIN descifrar nada, y para «un IBAN, una cuenta».
+ *
+ * Un HMAC y no un hash a secas: los IBAN son un espacio pequeño y con estructura, y un SHA-256 sin clave
+ * se invierte probando. Con la clave, la huella no dice nada a quien solo tenga la base de datos.
+ *
+ * Es DETERMINISTA a propósito (la misma entrada, la misma huella): por eso NO es un cifrado y por eso
+ * tiene su propio dominio, distinto del de los datos de pago y del de la identidad. Sin `PAGOS_SECRET`
+ * lanza, como todo lo de este fichero: sin huella no se guarda un método.
+ */
+export function huellaIban(iban: string): string {
+  // Normaliza AQUÍ, no quien llama: una huella calculada sobre un IBAN sin normalizar es una cuenta
+  // «nueva» con el mismo dinero detrás.
+  return createHmac("sha256", clave(DOMINIO_HUELLA_IBAN))
+    .update(normalizarIban(iban))
+    .digest("hex");
 }
 
 /**

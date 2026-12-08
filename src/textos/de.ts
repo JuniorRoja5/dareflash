@@ -220,6 +220,10 @@ export const de = conMarcasConocidas({
       "Um bei Challenges mit Preisen mitzumachen, musst du einmal deine Identität bestätigen. Wir fragen dich danach, wenn du an deiner ersten Challenge teilnimmst.",
     identidadVerificada: "Deine Identität ist bestätigt",
     identidadRechazada: "Wir konnten deine Identität nicht bestätigen",
+    titularAprobado: "Dein Bankkonto ist bereit für Auszahlungen",
+    titularRechazado: "Wir konnten dein Bankkonto nicht annehmen",
+    ibanDesligado:
+      "Wir haben das Bankkonto mit der Endung {pista} aus deiner Wallet entfernt. Wenn du das nicht erwartet hast, schreib uns.",
     generico: "Du hast eine neue Benachrichtigung.",
   },
   reinicioDiario: {
@@ -922,6 +926,11 @@ export const de = conMarcasConocidas({
       "Antrag gespeichert. Der Betrag wurde schon von deinem Guthaben abgezogen, und das Team prüft ihn.",
     enviando: "Wird gesendet…",
     pedir: "Auszahlung beantragen",
+    titularPendiente: "Wird geprüft",
+    titularPendienteExplica:
+      "Der Kontoinhaber stimmt nicht ganz mit dem Namen auf deinem Ausweis überein, deshalb prüfen wir ihn von Hand. Wir sagen dir Bescheid, sobald es so weit ist.",
+    soloPendientes:
+      "Du kannst eine Auszahlung beantragen, sobald wir den Kontoinhaber deines Bankkontos geprüft haben.",
     rechazo_DATOS_BANCARIOS:
       "Mit diesen Bankdaten konnten wir die Überweisung nicht abschließen. Prüf IBAN und Kontoinhaber und speichere die Methode noch mal.",
     rechazo_CUENTA_NO_VERIFICADA:
@@ -1913,6 +1922,10 @@ export const de = conMarcasConocidas({
     verificacionNoAbre:
       "Wir konnten die Verifizierung nicht starten. Versuch es in ein paar Minuten noch einmal.",
     yaVerificado: "Deine Identität ist bereits bestätigt.",
+    ibanEnOtraCuenta:
+      "Dieses Bankkonto ist schon mit einem anderen {marca}-Konto verknüpft. Wenn du glaubst, dass das ein Fehler ist, schreib uns.",
+    titularSinComprobar:
+      "Wir können noch kein Geld an dieses Konto senden: Wir prüfen gerade den Kontoinhaber.",
     verificaTuCorreoParaVerificarte:
       "Bestätige zuerst deine E-Mail, dann kannst du deine Identität bestätigen.",
     darUnToque: "Anstupsen gibt es nur mit VIP Mythic. Werde VIP, um es zu nutzen.",
@@ -2228,5 +2241,10 @@ export const de = conMarcasConocidas({
       "Du kannst jetzt bei Challenges mit Preisen mitmachen und dir deine Preise auszahlen lassen.",
     identidad_rechazadaCuerpo:
       "Du kannst es in deinem Konto noch einmal versuchen. Nimm einen gültigen Ausweis, bei gutem Licht und ohne Spiegelungen.",
+    titular_aprobadoCuerpo:
+      "Du kannst jetzt in deiner Wallet Auszahlungen auf dieses Konto beantragen.",
+    titular_rechazadoCuerpo:
+      "Der Kontoinhaber muss dieselbe Person sein, die ihre Identität bestätigt hat. Du kannst ein anderes Konto auf deinen Namen hinzufügen.",
+    titular_cta: "Zu meiner Wallet",
   },
 } as const satisfies Diccionario<typeof es>);

@@ -85,7 +85,9 @@ const { POST: subir } = await import("../src/app/api/videos/upload-credential/ro
 const { POST: crearMetodo } = await import("../src/app/api/metodos-pago/route");
 const { PUT: reemplazarMetodo } = await import("../src/app/api/metodos-pago/[id]/route");
 const { POST: pedirRetirada } = await import("../src/app/api/retiradas/route");
-const { cifrarDatoDePago } = await import("../src/server/security/cifrado-pagos");
+const { cifrarDatoDePago, cifrarNombreVerificado, huellaIban } =
+  await import("../src/server/security/cifrado-pagos");
+const { serializarNombreVerificado } = await import("../src/lib/titular-coincide");
 
 const IBAN_OK = "ES9121000418450200051332";
 const BASE = () => ({
@@ -166,19 +168,32 @@ async function aprobar(entorno: "live" | "sandbox", menor = false): Promise<void
     data: {
       identidadAprobadaId: v.id,
       identidadAprobadaEntorno: entorno,
+      // El nombre del documento, el mismo que el titular de `banco` (PV4): el alta comprueba el titular.
+      nombreVerificadoCifrado: cifrarNombreVerificado(
+        serializarNombreVerificado({ nombre: "Marta", apellidos: "Ruiz" }),
+      ),
       ...(menor ? { identidadMenorEn: new Date() } : {}),
     },
   });
 }
 
-/** Un método ya guardado (escrito directamente: la ruta de alta también pasa por la puerta). */
+/**
+ * Un método ya guardado (escrito directamente: la ruta de alta también pasa por la puerta), con el
+ * titular comprobado contra la aprobación que tenga la cuenta (PV4), si tiene una.
+ */
 async function metodoGuardado(): Promise<string> {
+  const { identidadAprobadaId } = await prisma.user.findUniqueOrThrow({
+    where: { id: H.user.userId },
+    select: { identidadAprobadaId: true },
+  });
   const m = await prisma.paymentMethod.create({
     data: {
       userId: H.user.userId,
       metodo: "BANK",
       datosPago: cifrarDatoDePago(JSON.stringify({ iban: IBAN_OK, titular: "Marta Ruiz" })),
       pista: IBAN_OK.slice(-4),
+      ibanHuella: huellaIban(IBAN_OK),
+      verificacionId: identidadAprobadaId,
     },
     select: { id: true },
   });

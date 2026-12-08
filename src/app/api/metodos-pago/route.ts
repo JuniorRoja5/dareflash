@@ -44,5 +44,9 @@ export const POST = mutatingRoute(async (req, { prisma }) => {
       409,
     );
   }
+  // EL TITULAR (PV4): si no coincide del todo con el nombre verificado, el método se GUARDA pendiente
+  // de revisión y la respuesta lo dice (202: aceptado, pero aún no se puede cobrar con él). El nombre
+  // verificado no viaja nunca, tampoco aquí.
+  if (r.titular === "REVISION") return apiOk({ id: r.id, codigo: "TITULAR_EN_REVISION" }, 202);
   return apiOk({ id: r.id });
 });

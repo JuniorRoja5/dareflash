@@ -78,22 +78,25 @@ describe("guardar un método", () => {
     expect(fila.pista).toBe(IBAN_OK.slice(-4));
     expect(fila.metodo).toBe("BANK");
 
-    const mios = await misMetodosPago(prisma, userId);
+    const mios = await misMetodosPago(prisma, userId, null);
     expect(mios).toEqual([
       {
         id: fila.id,
         metodo: "BANK",
         pista: IBAN_OK.slice(-4),
         createdAt: fila.createdAt,
+        // Con la puerta de identidad apagada (la de estos tests) no se exige titular: cobrable.
+        comprobacion: "COMPROBADO",
       },
     ]);
   });
 
   it("el DTO propio NO lleva los datos de pago: la puerta es el DTO, no el `select`", async () => {
     await guardarMetodoPago(prisma, { userId, destino: BANCO });
-    const mios = await misMetodosPago(prisma, userId);
+    const mios = await misMetodosPago(prisma, userId, null);
     expect(JSON.stringify(mios), "los datos de pago viajan en el DTO propio").not.toMatch(
-      /datosPago|iban|titular|v1:/i,
+      // Ni la huella del IBAN, ni la verificación, ni el nombre verificado (PV4).
+      /datosPago|iban|titular|v1:|huella|verificacion|nombre/i,
     );
   });
 
@@ -102,8 +105,12 @@ describe("guardar un método", () => {
     await guardarMetodoPago(prisma, { userId, destino: BANCO });
     await guardarMetodoPago(prisma, { userId: otra, destino: BANCO_2 });
 
-    expect((await misMetodosPago(prisma, userId)).map((m) => m.pista)).toEqual([IBAN_OK.slice(-4)]);
-    expect((await misMetodosPago(prisma, otra)).map((m) => m.pista)).toEqual([IBAN_OTRO.slice(-4)]);
+    expect((await misMetodosPago(prisma, userId, null)).map((m) => m.pista)).toEqual([
+      IBAN_OK.slice(-4),
+    ]);
+    expect((await misMetodosPago(prisma, otra, null)).map((m) => m.pista)).toEqual([
+      IBAN_OTRO.slice(-4),
+    ]);
   });
 
   it("hay un tope, y se mide por persona", async () => {
@@ -116,9 +123,10 @@ describe("guardar un método", () => {
     expect(sobra.ok === false && sobra.rechazo).toBe("DEMASIADOS");
     expect(await prisma.paymentMethod.count({ where: { userId } })).toBe(MAX_METODOS_PAGO);
 
-    // Y el tope de una no gasta el de la otra: se cuenta por `userId`, no en global.
+    // Y el tope de una no gasta el de la otra: se cuenta por `userId`, no en global. Con OTRO IBAN: el
+    // mismo ya es de la primera cuenta (PV4, «un IBAN, una cuenta»).
     const otra = await crearUsuario(prisma, { username: "la_otra" });
-    expect((await guardarMetodoPago(prisma, { userId: otra, destino: BANCO })).ok).toBe(true);
+    expect((await guardarMetodoPago(prisma, { userId: otra, destino: BANCO_2 })).ok).toBe(true);
   });
 });
 
@@ -191,7 +199,7 @@ describe("sustituir un método ('editar')", () => {
     const r = await reemplazarMetodoPago(prisma, { userId, metodoId: viejo, destino: BANCO_2 });
 
     expect(r.ok).toBe(true);
-    const mios = await misMetodosPago(prisma, userId);
+    const mios = await misMetodosPago(prisma, userId, null);
     expect(mios).toHaveLength(1);
     expect(mios[0]!.pista).toBe(IBAN_OTRO.slice(-4));
     expect(await prisma.paymentMethod.findUnique({ where: { id: viejo } })).toBeNull();
@@ -225,7 +233,7 @@ describe("sustituir un método ('editar')", () => {
 
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.rechazo).toBe("IBAN_INVALIDO");
-    const mios = await misMetodosPago(prisma, userId);
+    const mios = await misMetodosPago(prisma, userId, null);
     expect(
       mios.map((m) => m.id),
       "el rechazo se llevó el método por delante",
@@ -275,7 +283,7 @@ describe("borrar un método", () => {
     const metodoId = r.ok ? r.id : "";
 
     expect((await borrarMetodoPago(prisma, { userId, metodoId })).borrado).toBe(true);
-    expect(await misMetodosPago(prisma, userId)).toEqual([]);
+    expect(await misMetodosPago(prisma, userId, null)).toEqual([]);
   });
 
   it("el de OTRA PERSONA no se borra, y se responde lo mismo que si no existiera", async () => {

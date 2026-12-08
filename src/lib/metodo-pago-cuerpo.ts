@@ -37,6 +37,8 @@ export const MENSAJE_METODO_PAGO: Record<string, ClaveApi> = {
   IBAN_INVALIDO: "metodoPagoIbanInvalido",
   TITULAR_VACIO: "metodoPagoTitularVacio",
   METODO_DESCONOCIDO: "metodoPagoDesconocido",
+  // PV4: esa cuenta bancaria ya está ligada (para siempre) a otra cuenta de RevolFlash.
+  IBAN_EN_OTRA_CUENTA: "ibanEnOtraCuenta",
 };
 
 /**

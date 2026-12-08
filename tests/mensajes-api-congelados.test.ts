@@ -174,6 +174,10 @@ const ANADIDOS: Record<string, readonly string[]> = {
   "src/app/api/empresa/creditos/webhook/route.ts": [
     "DEMASIADO_GRANDE → Cuerpo de la petición inválido.",
   ],
+  // PV4 (8 dic): pedir un cobro a un método cuyo titular no está comprobado con la identidad.
+  "src/app/api/retiradas/route.ts": [
+    '‹r.rechazo ?? "RECHAZO"› → [TITULAR_SIN_COMPROBAR] Todavía no podemos enviar dinero a esta cuenta: estamos revisando su titular.',
+  ],
 };
 
 /**

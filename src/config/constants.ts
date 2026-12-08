@@ -1492,6 +1492,13 @@ export const VALORES_TIPO_NOTIFICACION = [
   "IDENTIDAD_VERIFICADA",
   "IDENTIDAD_RECHAZADA",
   "IDENTIDAD_NO_HABILITADA",
+  // El titular de una cuenta bancaria (PV4): el admin lo aprueba o lo rechaza a mano cuando no
+  // coincide con el nombre verificado. Uno por MÉTODO de cobro.
+  "TITULAR_APROBADO",
+  "TITULAR_RECHAZADO",
+  // El admin ha desligado una cuenta bancaria de esta cuenta (PV4 · F2). Uno por DESLIGADO (su
+  // `AuditLog`): el mismo IBAN se puede volver a ligar y volver a desligar.
+  "IBAN_DESLIGADO",
 ] as const;
 export type TipoNotificacion = (typeof VALORES_TIPO_NOTIFICACION)[number];
 
@@ -1507,6 +1514,11 @@ export const VALORES_REF_NOTIFICACION = [
   "USER",
   // Una fila de `VerificacionIdentidad` (PV3): el resultado de esa verificación.
   "VERIFICACION",
+  // Un método de cobro (PV4): la revisión de su titular. El método rechazado se borra, pero el aviso
+  // sigue apuntando a su id, que no se reutiliza.
+  "METODO_PAGO",
+  // Una fila de `AuditLog` (PV4): el desligado de un IBAN, que no tiene otra fila propia.
+  "AUDITORIA",
 ] as const;
 export type RefNotificacion = (typeof VALORES_REF_NOTIFICACION)[number];
 

@@ -108,6 +108,9 @@ export const DELETE_ORDER = [
   // Y el método guardado por el mismo motivo: un método que sobrevive al reset hace que el tope de
   // cinco se alcance en un caso que no guardó cinco.
   "PaymentMethod",
+  // El IBAN ligado a una cuenta (PV4): FK al User (Restrict), y uno que sobreviva al reset haría que el
+  // mismo IBAN de prueba fuera «de otra cuenta» en el caso siguiente.
+  "IbanHuella",
   // La suscripción VIP: tiene FK al User (Restrict), así que va antes. Y además, una que sobreviva
   // al reset deja a un usuario nuevo siendo VIP sin que su caso lo haya pedido.
   "Subscription",

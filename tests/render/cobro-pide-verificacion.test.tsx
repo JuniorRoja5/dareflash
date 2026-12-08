@@ -29,7 +29,13 @@ import { es } from "@/textos/es";
 afterEach(cleanup);
 beforeEach(() => mocks.post.mockReset());
 
-const METODO = { id: "m1", metodo: "BANK", pista: "1234", createdAt: new Date(0) };
+const METODO = {
+  id: "m1",
+  metodo: "BANK",
+  pista: "1234",
+  createdAt: new Date(0),
+  comprobacion: "COMPROBADO" as const,
+};
 const rechazo = (code: string, message: string) => ({
   ok: false,
   status: 403,

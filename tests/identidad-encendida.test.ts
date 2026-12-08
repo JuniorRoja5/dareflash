@@ -88,6 +88,8 @@ const { PUT: reemplazarMetodo } = await import("../src/app/api/metodos-pago/[id]
 const { POST: pedirRetirada } = await import("../src/app/api/retiradas/route");
 const { registerUser } = await import("../src/server/auth/registration");
 const { GET: estado } = await import("../src/app/api/verificacion/estado/route");
+const { cifrarNombreVerificado } = await import("../src/server/security/cifrado-pagos");
+const { serializarNombreVerificado } = await import("../src/lib/titular-coincide");
 
 const IBAN_OK = "ES9121000418450200051332";
 const IBAN_OTRO = "DE89370400440532013000";
@@ -161,7 +163,14 @@ async function aprobar(userId: string, entorno = "sandbox") {
   });
   await prisma.user.update({
     where: { id: userId },
-    data: { identidadAprobadaId: v.id, identidadAprobadaEntorno: entorno },
+    data: {
+      identidadAprobadaId: v.id,
+      identidadAprobadaEntorno: entorno,
+      // El nombre del documento, el del titular de `banco` (PV4): el alta comprueba el titular.
+      nombreVerificadoCifrado: cifrarNombreVerificado(
+        serializarNombreVerificado({ nombre: "Marta", apellidos: "Ruiz" }),
+      ),
+    },
   });
 }
 

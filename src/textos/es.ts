@@ -280,6 +280,12 @@ export const es = conMarcasConocidas({
       "Para participar en retos con premio tendrás que verificar tu identidad una vez. Te lo pediremos al entrar en tu primer reto.",
     identidadVerificada: "Tu identidad está verificada",
     identidadRechazada: "No hemos podido verificar tu identidad",
+    // El titular de una cuenta bancaria, revisado a mano (PV4): también son el asunto del correo. Y el
+    // IBAN que el equipo desliga de la cuenta (solo en la campana).
+    titularAprobado: "Tu cuenta bancaria está lista para cobrar",
+    titularRechazado: "No hemos podido aceptar tu cuenta bancaria",
+    ibanDesligado:
+      "Hemos retirado de tu monedero la cuenta bancaria terminada en {pista}. Si no lo esperabas, escríbenos.",
     /**
      * Un aviso que no se sabe pintar (un `tipo` de otra versión, `datos` incompletos): antes se
      * omitía; ahora se dice que hay algo, sin inventar qué, y se anota en el log.
@@ -1093,6 +1099,12 @@ export const es = conMarcasConocidas({
     hecho: "Solicitud registrada. El importe ya ha salido de tu saldo y el equipo la revisará.",
     enviando: "Enviando…",
     pedir: "Pedir cobro",
+    // El titular que no coincide con el documento (PV4): el método se guarda y se revisa a mano.
+    titularPendiente: "Pendiente de revisión",
+    titularPendienteExplica:
+      "El titular no coincide del todo con el nombre de tu documento, así que lo revisamos a mano. Te avisamos en cuanto esté.",
+    soloPendientes:
+      "Podrás pedir un cobro en cuanto terminemos de revisar el titular de tu cuenta bancaria.",
     /**
      * POR QUÉ SE RECHAZÓ UN COBRO, por su clave (`rechazoParaMostrar`, P5b3). El panel dice lo mismo
      * con `FRASE_RECHAZO` (no se traduce): un test exige que sean idénticas.
@@ -2198,6 +2210,11 @@ export const es = conMarcasConocidas({
     limiteVerificaciones: "Has agotado los intentos de verificación. Escríbenos y lo revisamos.",
     verificacionNoAbre: "No hemos podido abrir la verificación. Inténtalo en unos minutos.",
     yaVerificado: "Ya tienes la identidad verificada.",
+    // El titular y el IBAN de un método de cobro (PV4).
+    ibanEnOtraCuenta:
+      "Esta cuenta bancaria ya está asociada a otra cuenta de {marca}. Si crees que es un error, escríbenos.",
+    titularSinComprobar:
+      "Todavía no podemos enviar dinero a esta cuenta: estamos revisando su titular.",
     verificaTuCorreoParaVerificarte: "Verifica tu correo antes de verificar tu identidad.",
     darUnToque: "Dar un toque es de VIP Mythic. Hazte VIP para usarlo.",
     noPuedesDarte: "No puedes darte un toque a ti mismo.",
@@ -2510,5 +2527,10 @@ export const es = conMarcasConocidas({
     identidad_aprobadaCuerpo: "Ya puedes participar en retos con premio y cobrar tus premios.",
     identidad_rechazadaCuerpo:
       "Puedes intentarlo de nuevo desde tu cuenta. Usa un documento en vigor, con buena luz y sin reflejos.",
+    // El titular revisado a mano (PV4). El asunto es el aviso (`avisos.titularAprobado/Rechazado`).
+    titular_aprobadoCuerpo: "Ya puedes pedir cobros a esa cuenta desde tu monedero.",
+    titular_rechazadoCuerpo:
+      "El titular tiene que ser la misma persona que verificó su identidad. Puedes añadir otra cuenta a tu nombre.",
+    titular_cta: "Ir a mi monedero",
   },
 } as const);

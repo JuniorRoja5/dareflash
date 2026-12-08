@@ -37,6 +37,8 @@ const MENSAJE: Record<string, ClaveApi> = {
   SIN_SALDO: "retiradaSinSaldo",
   NO_ENTERO: "retiradaImporteNoValido",
   METODO_NO_EXISTE: "retiradaMetodoNoExiste",
+  // PV4: el titular del método no está comprobado contra la identidad verificada de ahora.
+  TITULAR_SIN_COMPROBAR: "titularSinComprobar",
 };
 /**
  * POST /api/retiradas — pide cobrar parte de tu saldo a un método guardado.

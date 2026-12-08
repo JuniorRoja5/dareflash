@@ -19,4 +19,7 @@ export const ETIQUETA_TIPO: Record<TipoNotificacion, string> = {
   IDENTIDAD_VERIFICADA: "Identidad verificada",
   IDENTIDAD_RECHAZADA: "Identidad no verificada",
   IDENTIDAD_NO_HABILITADA: "Identidad no habilitada (menor)",
+  TITULAR_APROBADO: "Titular bancario aprobado",
+  TITULAR_RECHAZADO: "Titular bancario rechazado",
+  IBAN_DESLIGADO: "Cuenta bancaria desligada",
 };

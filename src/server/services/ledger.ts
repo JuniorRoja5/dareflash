@@ -88,6 +88,13 @@ interface CoreParams {
    * de idempotencia). Hoy lo usan los puntos para el aviso de nivel.
    */
   trasAplicar?: (tx: Prisma.TransactionClient, antes: number, despues: number) => Promise<void>;
+  /**
+   * COMPROBACION PREVIA, en la MISMA transaccion y con el User YA BLOQUEADO, antes de tocar el saldo
+   * (y despues de la idempotencia: un reenvio no la repite). Recibe el saldo actual. Si LANZA, la
+   * transaccion se deshace y no se debita nada. La usa la RETIRADA (PV4) para decidir la identidad y el
+   * titular del metodo con el cerrojo puesto: entre la comprobacion y el debito no cabe nada.
+   */
+  antesDeAplicar?: (tx: Prisma.TransactionClient, saldo: number) => Promise<void>;
 }
 
 /**
@@ -118,6 +125,9 @@ async function applyLedgerCore(
     if (await idempotencyExists(tx)) {
       return { applied: false, balance: current };
     }
+
+    // 2b) COMPROBACION PREVIA del llamante (si la hay), con el User bloqueado. Si lanza, nada se escribe.
+    if (params.antesDeAplicar) await params.antesDeAplicar(tx, current);
 
     // (semilla de test) ensancha la ventana lectura->escritura.
     if (seams.holdMs) await sleep(seams.holdMs);
@@ -233,6 +243,8 @@ export interface WalletInput {
    * SI LANZA, LA TRANSACCION ENTERA SE DESHACE: no se debita nada.
    */
   trasAplicar?: (tx: Prisma.TransactionClient, antes: number, despues: number) => Promise<void>;
+  /** Ver `CoreParams.antesDeAplicar`: comprueba con el User bloqueado; si lanza, no se debita nada. */
+  antesDeAplicar?: (tx: Prisma.TransactionClient, saldo: number) => Promise<void>;
 }
 
 export function applyWallet(
@@ -245,6 +257,7 @@ export function applyWallet(
     {
       userId: input.userId,
       balanceColumn: "walletBalanceCents",
+      ...(input.antesDeAplicar ? { antesDeAplicar: input.antesDeAplicar } : {}),
       delta: input.amountCents,
       allowNegative: input.allowNegative ?? false,
       idempotencyExists: async (tx) =>

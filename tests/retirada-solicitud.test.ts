@@ -387,7 +387,8 @@ describe("la clave de idempotencia va por usuario", () => {
     const b = await solicitarRetirada(prisma, {
       userId: otro,
       importeCents: 6000,
-      metodoPagoId: await conMetodo(BANCO, otro),
+      // Con OTRO IBAN: el mismo ya es de la primera cuenta (PV4, «un IBAN, una cuenta»).
+      metodoPagoId: await conMetodo({ ...BANCO, iban: IBAN_OTRO }, otro),
       clave,
     });
 

@@ -22,6 +22,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { PrismaClient } from "../src/generated/prisma/client";
 import type { DecisionDidit } from "../src/server/services/didit";
 import { DiditClaveRechazada, DiditNoExiste } from "../src/server/services/didit";
+import { leerNombreVerificado } from "../src/lib/titular-coincide";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 import { clienteDiditFalso } from "./helpers/didit-falso";
@@ -115,7 +116,10 @@ describe("aplica lo que dice el GET", () => {
     const u = await usuario();
     expect(u.identidadAprobadaId).toBe(f.id);
     expect(u.identidadAprobadaEntorno).toBe("live");
-    expect(descifrarNombreVerificado(u.nombreVerificadoCifrado!)).toBe("Marta Ruiz Gómez");
+    // Nombre y apellidos por SEPARADO (PV4): el comparador del titular los necesita así.
+    expect(leerNombreVerificado(descifrarNombreVerificado(u.nombreVerificadoCifrado!))).toEqual(
+      MARTA,
+    );
     expect(await estadoDe(f.id)).toMatchObject({
       estado: "APROBADA",
       decididaEn: AHORA,
@@ -168,7 +172,10 @@ describe("aplicarAprobacion: el único escritor, y nunca baja", () => {
     expect(r.aplicada).toBe(false);
     const u = await usuario();
     expect(u.identidadAprobadaId).toBe(nueva.id);
-    expect(descifrarNombreVerificado(u.nombreVerificadoCifrado!)).toBe("Marta Ruiz Gómez");
+    // Nombre y apellidos por SEPARADO (PV4): el comparador del titular los necesita así.
+    expect(leerNombreVerificado(descifrarNombreVerificado(u.nombreVerificadoCifrado!))).toEqual(
+      MARTA,
+    );
   });
 });
 

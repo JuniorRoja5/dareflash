@@ -304,6 +304,8 @@ model User {
   empresa                 Empresa?
   /// Sus sesiones de verificación de identidad en Didit (PV), una por sesión.
   verificacionesIdentidad VerificacionIdentidad[] @relation("VerificacionesDeUsuario")
+  /// Las cuentas bancarias ligadas a esta cuenta para siempre (PV4, «un IBAN, una cuenta»).
+  ibanesLigados           IbanHuella[]            @relation("IbanesLigados")
 
   @@index([role])
   @@index([deletedAt])
@@ -981,7 +983,48 @@ model PaymentMethod {
   pista     String   @db.VarChar(16)
   createdAt DateTime @default(now())
 
+  /// ┌─ EL TITULAR CONTRA LA IDENTIDAD VERIFICADA (PV4) ──────────────────────────────────────────┐
+  /// │ Se cobra en un método SOLO si su titular se comprobó contra la aprobación de identidad que   │
+  /// │ la cuenta tiene AHORA: `verificacionId` = `User.identidadAprobadaId` y sin revisión          │
+  /// │ pendiente. Lo decide la retirada dentro de su transacción (`retirada.ts`).                   │
+  /// └──────────────────────────────────────────────────────────────────────────────────────────────┘
+  /// La aprobación contra la que se comprobó el titular. NULL = sin comprobar (pendiente, o de antes
+  /// de la PV4 y todavía sin revalidar). `SetNull`: si esa fila desapareciera, el método deja de valer
+  /// (falla cerrada), nunca apunta a nada.
+  verificacionId       String?
+  verificacion         VerificacionIdentidad? @relation("TitularesComprobados", fields: [verificacionId], references: [id], onDelete: SetNull)
+  /// NO NULO = el titular no coincide del todo con el nombre del documento y lo revisa un admin
+  /// (desde cuándo). Mientras, no se cobra con él.
+  titularRevisionDesde DateTime?
+  /// La HUELLA del IBAN (HMAC con clave propia, `huellaIban`): qué métodos usan una cuenta bancaria
+  /// sin descifrar nada. La de los métodos de antes de la PV4 la rellena el worker al arrancar
+  /// (`rellenarHuellasIban`: SQL no puede calcular un HMAC); hasta entonces es la cadena vacía.
+  ibanHuella           String                 @db.Char(64)
+
   @@index([userId, createdAt, id])
+  /// LOS TITULARES POR REVISAR del panel, por keyset: `WHERE titularRevisionDesde IS NOT NULL ORDER BY
+  /// titularRevisionDesde, id`.
+  @@index([titularRevisionDesde, id])
+  /// Qué métodos usan un IBAN (desligar, y el relleno de las huellas de antes de la PV4).
+  @@index([ibanHuella])
+}
+
+/// «UN IBAN, UNA CUENTA», PERMANENTE (PV4). Cada cuenta bancaria queda ligada a la PRIMERA cuenta de
+/// RevolFlash que la usó, también si después borra o reemplaza el método: borrar el método no borra
+/// esta fila. Otra cuenta que lo intente → `IBAN_EN_OTRA_CUENTA`. Solo un admin la desliga, desde el
+/// panel, con motivo y AuditLog.
+///
+/// La CLAVE PRIMARIA es la huella: dos altas simultáneas del mismo IBAN las resuelve el índice (la
+/// segunda choca con P2002, relee y decide). Ni el IBAN ni el titular están aquí, ni cifrados.
+model IbanHuella {
+  huella   String   @id @db.Char(64)
+  userId   String
+  user     User     @relation("IbanesLigados", fields: [userId], references: [id], onDelete: Restrict)
+  /// Los últimos caracteres, como `PaymentMethod.pista`: para que el admin reconozca la cuenta.
+  pista    String   @db.VarChar(16)
+  creadaEn DateTime @default(now())
+
+  @@index([userId])
 }
 
 /// UNA SESIÓN DE VERIFICACIÓN DE IDENTIDAD EN DIDIT (PV1). Una fila por sesión.
@@ -1020,6 +1063,10 @@ model VerificacionIdentidad {
   sincronizadaEn DateTime?
 
   aprobadaDe User? @relation("IdentidadAprobada")
+  /// Los métodos de pago cuyo titular se comprobó contra esta aprobación (PV4).
+  titularesComprobados PaymentMethod[] @relation("TitularesComprobados")
+  /// Las retiradas que se pidieron con un titular comprobado contra esta aprobación (PV4).
+  retiradasComprobadas Withdrawal[]    @relation("RetiradasComprobadas")
 
   /// La última de cada persona y sus intentos: `WHERE userId = ? ORDER BY creadaEn DESC`.
   @@index([userId, creadaEn])
@@ -1086,6 +1133,12 @@ model Withdrawal {
   /// como mensaje para la persona. Aqui o esta vacia o es texto escrito por una persona, y la
   /// validacion exige que SOLO se rellene cuando la clave es `OTRO`.
   motivoRechazoTexto String? @db.VarChar(500)
+
+  /// La aprobación de identidad contra la que estaba comprobado el titular del método AL PEDIR la
+  /// retirada (PV4): es una copia, como `datosPago`. El panel dice con ella «titular comprobado con la
+  /// identidad verificada el …». NULL en las de antes de la PV4. `SetNull`: el historial no se pierde.
+  verificacionId String?
+  verificacion   VerificacionIdentidad? @relation("RetiradasComprobadas", fields: [verificacionId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

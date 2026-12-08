@@ -55,6 +55,8 @@ import { reconciliarVideosAbandonados } from "@/server/services/video-reconcilia
 import { configDidit } from "@/server/didit-config";
 import { clienteDiditReal } from "@/server/services/didit";
 import { reconciliarVerificaciones } from "@/server/services/verificacion-sincronizar";
+import { rellenarHuellasIban } from "@/server/titular-verificado";
+import { sanearError } from "@/server/observability/sanitize-error";
 
 const LIMIT = Number(process.env["WORKER_LIMIT"] ?? "5"); // lote pequeño y secuencial
 const INTERVALO_MS = Number(process.env["WORKER_INTERVALO_MS"] ?? "5000"); // sondeo 5 s
@@ -145,6 +147,22 @@ async function main(): Promise<void> {
   const redisListo = await esperarRedisListo();
   if (getRedis() && !redisListo) {
     console.warn("[worker] Redis no conecta en el tope; las tareas que lo usan lo reintentarán.");
+  }
+
+  // LAS HUELLAS DE IBAN DE ANTES DE LA PV4: la migración deja `ibanHuella = ''` porque SQL no puede
+  // calcular el HMAC; aquí se rellenan, por lotes, hasta que no quede ninguna. Idempotente (solo toca
+  // las vacías), así que en el siguiente arranque no hace nada. NO para el worker si falla (sin
+  // PAGOS_SECRET, un dato que no descifra): lo grita con la clase del error y sigue.
+  try {
+    let total = 0;
+    for (;;) {
+      const { rellenados } = await rellenarHuellasIban(prisma, { ahora: new Date() });
+      total += rellenados;
+      if (rellenados === 0) break;
+    }
+    if (total > 0) console.log(`[worker] huellas de IBAN rellenadas: ${total}`);
+  } catch (e) {
+    console.error("[worker] no se pudieron rellenar las huellas de IBAN:", sanearError(e));
   }
 
   // EL LATIDO: desde cuándo vive ESTE proceso, y de qué commit es (el de la imagen; `null` fuera de un

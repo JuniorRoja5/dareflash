@@ -5,8 +5,13 @@ import { randomUUID } from "node:crypto";
 import { DEFAULT_CURRENCY } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { codificarCursorTiempo, decodificarCursorTiempo, dondeDesde } from "@/lib/cursor-tiempo";
-import { type MotivoIdentidad, SELECT_IDENTIDAD } from "@/lib/identidad-verificada";
-import { puedeCobrar } from "@/server/identidad-verificada";
+import {
+  FILA_SIN_IDENTIDAD,
+  type MotivoIdentidad,
+  SELECT_IDENTIDAD,
+} from "@/lib/identidad-verificada";
+import { metodoCobrable } from "@/lib/titular-coincide";
+import { configIdentidad, puedeCobrar } from "@/server/identidad-verificada";
 import {
   claveRetirada,
   evaluarImporte,
@@ -45,17 +50,25 @@ import { applyWallet, LedgerError } from "./ledger";
  * donde el dato entra en claro. Ver `metodos-pago`.
  */
 
-export type RechazoRetirada =
+export type RechazoRetiradaMotivo =
   | RechazoImporte
   | "METODO_NO_EXISTE"
   | "USUARIO_NO_EXISTE"
   /** La puerta de identidad (PV1): el motivo va en `identidad`. */
-  | "IDENTIDAD";
+  | "IDENTIDAD"
+  /**
+   * El titular del método no está comprobado contra la identidad verificada de AHORA (PV4): sin
+   * comprobar, de una aprobación antigua o pendiente de revisión.
+   */
+  | "TITULAR_SIN_COMPROBAR";
+
+/** El nombre de siempre, para quien ya lo importaba. */
+export type RechazoRetirada = RechazoRetiradaMotivo;
 
 export interface ResultadoSolicitud {
   ok: boolean;
   /** `null` si salió bien. */
-  rechazo: RechazoRetirada | null;
+  rechazo: RechazoRetiradaMotivo | null;
   /** Solo con `rechazo: "IDENTIDAD"`: por qué la puerta no deja cobrar. */
   identidad?: MotivoIdentidad;
   /** La retirada creada, o la que ya existía si el envío estaba repetido. */
@@ -78,68 +91,20 @@ export async function solicitarRetirada(
     retiradaId?: string;
   },
 ): Promise<ResultadoSolicitud> {
-  // LA AUTORIZACIÓN VA EN EL `where`, no en un `if` después de leer: un método de otra persona
-  // sencillamente no se encuentra, y se responde lo mismo que si no existiera. Nadie averigua por
-  // la respuesta si el método de otro existe.
-  const metodo = await db.paymentMethod.findFirst({
-    where: { id: input.metodoPagoId, userId: input.userId },
-    select: { metodo: true, datosPago: true, pista: true },
-  });
-  if (!metodo) {
-    return {
-      ok: false,
-      rechazo: "METODO_NO_EXISTE",
-      retiradaId: null,
-      creada: false,
-      saldoCents: 0,
-    };
-  }
-
-  // LA IDENTIDAD (PV1) viaja en el MISMO `select` que el saldo: cero consultas nuevas.
-  const usuario = await db.user.findUnique({
-    where: { id: input.userId },
-    select: { walletBalanceCents: true, ...SELECT_IDENTIDAD },
-  });
-  if (!usuario) {
-    return {
-      ok: false,
-      rechazo: "USUARIO_NO_EXISTE",
-      retiradaId: null,
-      creada: false,
-      saldoCents: 0,
-    };
-  }
-
-  // LA PUERTA DEL DINERO: la decide `puedeCobrar`, la misma función pura que la del reto. Antes del
-  // importe y del débito: quien no puede cobrar no llega a tocar su saldo.
-  const identidad = puedeCobrar(usuario);
-  if (!identidad.cobra) {
-    return {
-      ok: false,
-      rechazo: "IDENTIDAD",
-      identidad: identidad.motivo,
-      retiradaId: null,
-      creada: false,
-      saldoCents: usuario.walletBalanceCents,
-    };
-  }
-
-  // Comprobación TEMPRANA del importe, solo para dar un mensaje útil sin debitar nada. La de verdad
-  // es la del ledger, que corre con la fila bloqueada: entre esta lectura y el débito puede caber
-  // otra solicitud, y quien decide es el `FOR UPDATE`, no este `if`.
-  const importe = evaluarImporte(input.importeCents, usuario.walletBalanceCents);
-  if (!importe.ok) {
-    return {
-      ok: false,
-      rechazo: importe.motivo,
-      retiradaId: null,
-      creada: false,
-      saldoCents: usuario.walletBalanceCents,
-    };
-  }
-
   const retiradaId = input.retiradaId ?? randomUUID();
   const idempotencyKey = claveRetirada(input.userId, input.clave);
+
+  // ┌─ TODO LO QUE DECIDE, DENTRO DE LA TRANSACCIÓN DEL DÉBITO (PV4 · D) ───────────────────────────┐
+  // │ El método, la identidad y el titular se leen y se deciden en `antesDeAplicar`, con el `User`   │
+  // │ YA BLOQUEADO: el mismo cerrojo que toman la aprobación de identidad (que revalida los          │
+  // │ titulares), el panel que aprueba o rechaza un titular, el que desliga un IBAN y el que guarda  │
+  // │ un método. Comprobado fuera, entre la comprobación y el débito cabía una aprobación nueva con   │
+  // │ otro nombre, o un admin que rechaza ese titular, y se pagaría a una cuenta que ya no vale.      │
+  // │ Son las MISMAS dos lecturas de antes (el método y la fila de `User`), solo que dentro: cero    │
+  // │ consultas nuevas.                                                                              │
+  // └────────────────────────────────────────────────────────────────────────────────────────────────┘
+  let elegido: { metodo: string; datosPago: string; pista: string } | null = null;
+  let verificacionId: string | null = null;
 
   try {
     const r = await applyWallet(db, {
@@ -152,7 +117,52 @@ export async function solicitarRetirada(
       refType: "WITHDRAWAL",
       refId: retiradaId,
       idempotencyKey,
+      antesDeAplicar: async (tx, saldo) => {
+        // LA AUTORIZACIÓN VA EN EL `where`, no en un `if` después de leer: un método de otra persona
+        // sencillamente no se encuentra, y se responde lo mismo que si no existiera.
+        const metodo = await tx.paymentMethod.findFirst({
+          where: { id: input.metodoPagoId, userId: input.userId },
+          select: {
+            metodo: true,
+            datosPago: true,
+            pista: true,
+            verificacionId: true,
+            titularRevisionDesde: true,
+          },
+        });
+        if (!metodo) throw new RechazoDentro({ rechazo: "METODO_NO_EXISTE", saldoCents: 0 });
+
+        // LA IDENTIDAD (PV1), con la fila ya bloqueada.
+        const usuario = await tx.user.findUnique({
+          where: { id: input.userId },
+          select: SELECT_IDENTIDAD,
+        });
+        // LA PUERTA DEL DINERO: la decide `puedeCobrar`, la misma función pura que la del reto.
+        // Antes del importe y del débito: quien no puede cobrar no llega a tocar su saldo.
+        const identidad = puedeCobrar(usuario ?? FILA_SIN_IDENTIDAD);
+        if (!identidad.cobra) {
+          throw new RechazoDentro({
+            rechazo: "IDENTIDAD",
+            identidad: identidad.motivo,
+            saldoCents: saldo,
+          });
+        }
+
+        // EL TITULAR (PV4): comprobado contra la aprobación de AHORA y sin revisión pendiente.
+        const exigida = configIdentidad().exigida;
+        if (!metodoCobrable(metodo, usuario?.identidadAprobadaId ?? null, exigida)) {
+          throw new RechazoDentro({ rechazo: "TITULAR_SIN_COMPROBAR", saldoCents: saldo });
+        }
+
+        // EL IMPORTE, contra el saldo BLOQUEADO (el ledger lo vuelve a mirar al debitar).
+        const importe = evaluarImporte(input.importeCents, saldo);
+        if (!importe.ok) throw new RechazoDentro({ rechazo: importe.motivo, saldoCents: saldo });
+
+        elegido = { metodo: metodo.metodo, datosPago: metodo.datosPago, pista: metodo.pista };
+        verificacionId = exigida ? metodo.verificacionId : null;
+      },
       trasAplicar: async (tx) => {
+        if (!elegido) throw new Error("retirada sin método elegido");
         await tx.withdrawal.create({
           data: {
             id: retiradaId,
@@ -168,9 +178,11 @@ export async function solicitarRetirada(
             // │ encontraría una solicitud pendiente sin destino, o con otro. Lo que se pidió no  │
             // │ se puede editar después.                                                         │
             // └──────────────────────────────────────────────────────────────────────────────────┘
-            metodo: metodo.metodo,
-            datosPago: metodo.datosPago,
-            pista: metodo.pista,
+            metodo: elegido.metodo,
+            datosPago: elegido.datosPago,
+            pista: elegido.pista,
+            // Contra qué aprobación estaba comprobado el titular al pedirla (PV4): también copia.
+            verificacionId,
             idempotencyKey,
           },
         });
@@ -196,18 +208,51 @@ export async function solicitarRetirada(
 
     return { ok: true, rechazo: null, retiradaId, creada: true, saldoCents: r.balance };
   } catch (e) {
-    // El saldo lo decide la transacción, no la lectura de antes: si otra solicitud se coló en medio,
-    // el ledger lo ve y rechaza. Aquí se traduce a algo que la persona entiende.
-    if (e instanceof LedgerError && e.code === "INSUFFICIENT_BALANCE") {
+    if (e instanceof RechazoDentro) {
       return {
         ok: false,
-        rechazo: "SIN_SALDO",
+        rechazo: e.rechazo,
+        ...(e.identidad ? { identidad: e.identidad } : {}),
         retiradaId: null,
         creada: false,
-        saldoCents: usuario.walletBalanceCents,
+        saldoCents: e.saldoCents,
       };
     }
+    if (e instanceof LedgerError && e.code === "USER_NOT_FOUND") {
+      return {
+        ok: false,
+        rechazo: "USUARIO_NO_EXISTE",
+        retiradaId: null,
+        creada: false,
+        saldoCents: 0,
+      };
+    }
+    // El saldo lo decide la transacción: si otra solicitud se coló en medio, el ledger lo ve y
+    // rechaza. Aquí se traduce a algo que la persona entiende.
+    if (e instanceof LedgerError && e.code === "INSUFFICIENT_BALANCE") {
+      return { ok: false, rechazo: "SIN_SALDO", retiradaId: null, creada: false, saldoCents: 0 };
+    }
     throw e;
+  }
+}
+
+/**
+ * UN RECHAZO DECIDIDO DENTRO DE LA TRANSACCIÓN. Lanza para que la transacción se deshaga (no se ha
+ * escrito nada todavía: `antesDeAplicar` va antes del débito) y lleva el motivo fuera.
+ */
+class RechazoDentro extends Error {
+  readonly rechazo: RechazoRetiradaMotivo;
+  readonly identidad: MotivoIdentidad | undefined;
+  readonly saldoCents: number;
+  constructor(d: {
+    rechazo: RechazoRetiradaMotivo;
+    identidad?: MotivoIdentidad;
+    saldoCents: number;
+  }) {
+    super(`retirada rechazada: ${d.rechazo}`);
+    this.rechazo = d.rechazo;
+    this.identidad = d.identidad;
+    this.saldoCents = d.saldoCents;
   }
 }
 

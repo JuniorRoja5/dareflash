@@ -218,6 +218,10 @@ export const en = conMarcasConocidas({
       "To take part in prize challenges you'll need to verify your identity once. We'll ask you when you enter your first challenge.",
     identidadVerificada: "Your identity is verified",
     identidadRechazada: "We couldn't verify your identity",
+    titularAprobado: "Your bank account is ready for payouts",
+    titularRechazado: "We couldn't accept your bank account",
+    ibanDesligado:
+      "We've removed the bank account ending in {pista} from your wallet. If you didn't expect this, get in touch.",
     generico: "You have a new notification.",
   },
   reinicioDiario: {
@@ -905,6 +909,11 @@ export const en = conMarcasConocidas({
       "Request registered. The amount has already left your balance and the team will review it.",
     enviando: "Sending…",
     pedir: "Request payout",
+    titularPendiente: "Under review",
+    titularPendienteExplica:
+      "The account holder doesn't fully match the name on your ID, so we're checking it by hand. We'll let you know as soon as it's done.",
+    soloPendientes:
+      "You'll be able to request a payout as soon as we finish checking your bank account's holder.",
     rechazo_DATOS_BANCARIOS:
       "We couldn't complete the transfer with those bank details. Check the IBAN and the account holder, and save the method again.",
     rechazo_CUENTA_NO_VERIFICADA:
@@ -1871,6 +1880,10 @@ export const en = conMarcasConocidas({
       "You've used up your verification attempts. Contact us and we'll look into it.",
     verificacionNoAbre: "We couldn't start the verification. Please try again in a few minutes.",
     yaVerificado: "Your identity is already verified.",
+    ibanEnOtraCuenta:
+      "This bank account is already linked to another {marca} account. If you think this is a mistake, get in touch.",
+    titularSinComprobar:
+      "We can't send money to this account yet: we're checking its account holder.",
     verificaTuCorreoParaVerificarte: "Verify your email before verifying your identity.",
     darUnToque: "Nudging is a VIP Mythic feature. Go VIP to use it.",
     noPuedesDarte: "You can't nudge yourself.",
@@ -2160,5 +2173,9 @@ export const en = conMarcasConocidas({
     identidad_aprobadaCuerpo: "You can now take part in prize challenges and get paid your prizes.",
     identidad_rechazadaCuerpo:
       "You can try again from your account. Use a valid document, in good light and without glare.",
+    titular_aprobadoCuerpo: "You can now request payouts to that account from your wallet.",
+    titular_rechazadoCuerpo:
+      "The account holder has to be the same person who verified their identity. You can add another account in your name.",
+    titular_cta: "Go to my wallet",
   },
 } as const satisfies Diccionario<typeof es>);

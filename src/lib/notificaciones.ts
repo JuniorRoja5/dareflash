@@ -145,6 +145,28 @@ export const AvisoSchema = z.discriminatedUnion("tipo", [
     refId: Id,
     datos: z.object({}).strict(),
   }),
+  // El titular de una cuenta bancaria (PV4), revisado a mano. VACÍOS: ni el nombre verificado (decisión
+  // 4: la persona nunca lo ve) ni el titular. Apuntan al MÉTODO.
+  z.object({
+    tipo: z.literal("TITULAR_APROBADO"),
+    refType: z.literal("METODO_PAGO"),
+    refId: Id,
+    datos: z.object({}).strict(),
+  }),
+  z.object({
+    tipo: z.literal("TITULAR_RECHAZADO"),
+    refType: z.literal("METODO_PAGO"),
+    refId: Id,
+    datos: z.object({}).strict(),
+  }),
+  // El admin desligó un IBAN de esta cuenta (PV4 · F2). Lleva SOLO la pista (los últimos dígitos, la
+  // misma que ya enseña el monedero): nunca el IBAN, que no se guarda en ninguna parte.
+  z.object({
+    tipo: z.literal("IBAN_DESLIGADO"),
+    refType: z.literal("AUDITORIA"),
+    refId: Id,
+    datos: z.object({ pista: z.string().min(1).max(16) }).strict(),
+  }),
 ]);
 export type Aviso = z.infer<typeof AvisoSchema>;
 
@@ -305,6 +327,19 @@ export function avisoResultadoIdentidad(
   };
 }
 
+/** EL TITULAR DE UN MÉTODO, REVISADO A MANO (PV4). Uno por método y resultado. */
+export function avisoTitularRevisado(metodoId: string, resultado: "APROBADO" | "RECHAZADO"): Aviso {
+  return { tipo: `TITULAR_${resultado}`, refType: "METODO_PAGO", refId: metodoId, datos: {} };
+}
+
+/**
+ * EL ADMIN HA DESLIGADO UN IBAN DE TU CUENTA (PV4 · F2). La clave es la fila de `AuditLog` del
+ * desligado: el mismo IBAN puede volver a ligarse y volver a desligarse, y cada vez es un hecho.
+ */
+export function avisoIbanDesligado(auditoriaId: string, pista: string): Aviso {
+  return { tipo: "IBAN_DESLIGADO", refType: "AUDITORIA", refId: auditoriaId, datos: { pista } };
+}
+
 export function avisoContenidoAutoOculto(input: {
   targetType: "VIDEO" | "COMMENT";
   targetId: string;
@@ -398,6 +433,16 @@ export function datosDeAviso(
       return ok({ espacio: "avisos", clave: "identidadRechazada" }, "/verificacion");
     case "IDENTIDAD_NO_HABILITADA":
       return ok({ espacio: "api", clave: "identidadNoHabilitada" }, "/verificacion");
+    // El titular y el IBAN (PV4): los tres llevan al monedero, donde están los métodos.
+    case "TITULAR_APROBADO":
+      return ok({ espacio: "avisos", clave: "titularAprobado" }, "/wallet");
+    case "TITULAR_RECHAZADO":
+      return ok({ espacio: "avisos", clave: "titularRechazado" }, "/wallet");
+    case "IBAN_DESLIGADO":
+      return ok(
+        { espacio: "avisos", clave: "ibanDesligado", params: { pista: a.datos.pista } },
+        "/wallet",
+      );
     case "VIDEO_FALLIDO":
       return ok(fraseFallo(a.datos.motivo), "/crear");
     case "VOTO_RECIBIDO":

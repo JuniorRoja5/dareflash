@@ -97,7 +97,7 @@ export default async function WalletPage({
   const paginas = leerPaginasMonedero(await searchParams);
 
   const [metodos, historial, movimientos, porEstado] = await Promise.all([
-    misMetodosPago(prisma, userId),
+    misMetodosPago(prisma, userId, usuario.identidadAprobadaId),
     // UNA PÁGINA del histórico, la que dice la URL, por keyset. Se REEMPLAZA al pasar de página,
     // no se acumula: traerlo entero —o ir sumando— es una pantalla cada vez más lenta.
     misRetiradas(prisma, userId, {

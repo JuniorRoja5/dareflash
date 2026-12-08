@@ -25,6 +25,8 @@ import {
   avisoSubisteNivel,
   avisoToque,
   avisoResultadoIdentidad,
+  avisoTitularRevisado,
+  avisoIbanDesligado,
   avisoVerificacionRegistro,
   avisoTop20,
   avisoVideoFallido,
@@ -84,6 +86,9 @@ const UNO_DE_CADA: Aviso[] = [
   avisoResultadoIdentidad("vf1", "VERIFICADA"),
   avisoResultadoIdentidad("vf1", "RECHAZADA"),
   avisoResultadoIdentidad("vf1", "NO_HABILITADA"),
+  avisoTitularRevisado("pm1", "APROBADO"),
+  avisoTitularRevisado("pm1", "RECHAZADO"),
+  avisoIbanDesligado("al1", "1332"),
 ];
 /** El texto de los anuncios vive en `Announcement`: se une por refId al pintar. */
 const TEXTOS_ANUNCIO = new Map([["a1", "Mantenimiento programado el sábado por la mañana."]]);
@@ -183,6 +188,10 @@ describe("la unión de tipos", () => {
         "IDENTIDAD_VERIFICADA",
         "IDENTIDAD_RECHAZADA",
         "IDENTIDAD_NO_HABILITADA",
+        // El titular bancario revisado a mano y el IBAN desligado por el equipo (PV4).
+        "TITULAR_APROBADO",
+        "TITULAR_RECHAZADO",
+        "IBAN_DESLIGADO",
       ].sort(),
     );
     const inventado = { tipo: "COMENTARIO_RECIBIDO", refType: "ANUNCIO", refId: "x", datos: {} };

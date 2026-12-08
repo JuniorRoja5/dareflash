@@ -88,6 +88,15 @@ export function serializarDestino(destino: DestinoRetirada): string {
   });
 }
 
+/**
+ * EL IBAN NORMALIZADO para su HUELLA (PV4): mayúsculas, sin espacios ni guiones. «es12 3456-…» y
+ * «ES123456…» son la misma cuenta y tienen que dar la misma huella; si no, «un IBAN, una cuenta» se
+ * saltaría escribiéndolo con otro formato.
+ */
+export function normalizarIban(iban: string): string {
+  return iban.replace(/[\s-]+/g, "").toUpperCase();
+}
+
 /** Lo que se enseña sin descifrar nada: los últimos caracteres del IBAN. */
 export function colaDelDestino(destino: DestinoRetirada): string {
   return destino.iban.replace(/\s+/g, "");

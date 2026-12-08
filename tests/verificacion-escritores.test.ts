@@ -117,7 +117,9 @@ function censar(): { escrituras: Sitio[]; payloads: { fichero: string; claves: s
         ts.isTemplateExpression(n) ||
         ts.isStringLiteral(n)
       ) {
-        const t = n.getText(sf);
+        // `SELECT … FOR UPDATE` BLOQUEA, no escribe (PV4: guardar un método lee la identidad en la misma
+        // lectura que bloquea el User): se quita antes de buscar la escritura.
+        const t = n.getText(sf).replace(/\bFOR\s+UPDATE\b/gi, "");
         for (const campo of CAMPOS) {
           if (/\b(UPDATE|INSERT)\b/i.test(t) && t.includes(campo)) {
             escrituras.push({ fichero, funcion: funcionDe(n), campo });
