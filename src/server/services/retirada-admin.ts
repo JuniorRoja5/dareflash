@@ -11,7 +11,8 @@ import {
   validarMotivoRechazo,
   type EstadoRetirada,
 } from "@/lib/retirada";
-import { descifrarDatoDePago } from "@/server/security/cifrado-pagos";
+import { nombreVerificadoEnUnaLinea } from "@/lib/titular-coincide";
+import { descifrarDatoDePago, descifrarNombreVerificado } from "@/server/security/cifrado-pagos";
 
 import { applyWallet } from "./ledger";
 
@@ -180,6 +181,13 @@ export interface RetiradaPanel {
   destino: Record<string, string>;
   /** A dónde se puede ir desde aquí, para pintar SOLO los botones que existen. */
   siguientes: readonly EstadoRetirada[];
+  /**
+   * EL TITULAR COMPROBADO (PV4): contra qué verificación de identidad se comprobó al pedirla, cuándo se
+   * decidió esa verificación y el nombre del documento. `nombre` solo si esa verificación sigue siendo
+   * la aprobada de la cuenta (es el único nombre que guardamos); `null` si es de una anterior. Toda la
+   * propiedad es `null` si se pidió sin comprobar (la puerta apagada, o antes de la PV4).
+   */
+  titular: { verificadaEn: Date; nombre: string | null } | null;
 }
 
 export interface PaginaRetiradasPanel {
@@ -237,6 +245,8 @@ export async function listarRetiradas(
       metodo: true,
       datosPago: true,
       createdAt: true,
+      verificacionId: true,
+      verificacion: { select: { decididaEn: true, estadoEn: true } },
     },
   });
 
@@ -246,9 +256,25 @@ export async function listarRetiradas(
 
   const usuarios = await db.user.findMany({
     where: { id: { in: pagina.map((f) => f.userId) } },
-    select: { id: true, username: true, displayName: true },
+    select: {
+      id: true,
+      username: true,
+      displayName: true,
+      identidadAprobadaId: true,
+      nombreVerificadoCifrado: true,
+    },
   });
   const porId = new Map(usuarios.map((u) => [u.id, u]));
+  // El nombre del documento, solo para el admin (uno de los tres sitios que lo descifran, ver
+  // `tests/titular-censo`); sin él o sin poder descifrarlo, no se inventa.
+  const nombreDe = (cifrado: string | null): string | null => {
+    if (!cifrado) return null;
+    try {
+      return nombreVerificadoEnUnaLinea(descifrarNombreVerificado(cifrado));
+    } catch {
+      return null;
+    }
+  };
 
   const items = pagina.map((f) => {
     let destino: Record<string, string>;
@@ -271,6 +297,16 @@ export async function listarRetiradas(
       createdAt: f.createdAt,
       destino,
       siguientes: siguientesEstados(f.status as EstadoRetirada),
+      titular:
+        f.verificacionId && f.verificacion
+          ? {
+              verificadaEn: f.verificacion.decididaEn ?? f.verificacion.estadoEn,
+              nombre:
+                u?.identidadAprobadaId === f.verificacionId
+                  ? nombreDe(u.nombreVerificadoCifrado)
+                  : null,
+            }
+          : null,
     };
   });
 

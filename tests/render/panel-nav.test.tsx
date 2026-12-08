@@ -22,6 +22,7 @@ const NADA = {
   publicidad: 0,
   verificacionesEnRevision: 0,
   verificacionesIncidencias: 0,
+  titularesPorRevisar: 0,
 };
 
 const enlaces = (): string[] =>

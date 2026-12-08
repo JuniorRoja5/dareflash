@@ -95,7 +95,14 @@ const pagina = async (sp: Record<string, string> = {}) =>
   render(<>{await resolverServidor(await WalletPage({ searchParams: Promise.resolve(sp) }))}</>)
     .container;
 
-const metodo = (id: string, pista: string) => ({ id, metodo: "BANK", pista, createdAt: T0 });
+// Con el titular COMPROBADO (PV4): es el monedero de antes, el que fijan estos snapshots.
+const metodo = (id: string, pista: string) => ({
+  id,
+  metodo: "BANK",
+  pista,
+  createdAt: T0,
+  comprobacion: "COMPROBADO" as const,
+});
 const retirada = (
   id: string,
   status: string,

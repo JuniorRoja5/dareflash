@@ -254,9 +254,10 @@ describe("la configuración del cobro NO depende del saldo", () => {
   it("y la puerta del saldo sigue puesta en PEDIR EL COBRO", () => {
     // La otra mitad: aflojar la de arriba no puede aflojar esta. Sin método no hay a dónde mandar
     // el dinero, y por debajo del mínimo no se pide. Desde la PV3b, además, con el cobro cerrado por
-    // la identidad tampoco (lo fija `render/entradas-identidad`).
+    // la identidad tampoco (lo fija `render/entradas-identidad`). Y desde la PV4, solo con métodos
+    // de titular COMPROBADO (`cobrables`), que son también los únicos que se le ofrecen.
     expect(pagina).toMatch(
-      /\{llegaAlMinimo && metodos\.length > 0 && !cobroCerrado \?\s*\(?\s*<PedirCobro/,
+      /\{llegaAlMinimo && cobrables\.length > 0 && !cobroCerrado \?\s*\(?\s*<PedirCobro saldoCents=\{saldo\} metodos=\{cobrables\}/,
     );
   });
 });

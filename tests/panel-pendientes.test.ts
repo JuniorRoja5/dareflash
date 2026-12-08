@@ -137,6 +137,8 @@ describe("solo cuenta lo que quien mira puede atender", () => {
       publicidad: 4,
       verificacionesEnRevision: 1,
       verificacionesIncidencias: 2,
+      // PV4: los titulares por revisar, del admin, en el monedero.
+      titularesPorRevisar: 5,
     };
     expect(pendientesVisibles(p, "ADMIN")).toEqual(p);
     expect(pendientesVisibles(p, "MODERATOR")).toEqual({
@@ -145,8 +147,10 @@ describe("solo cuenta lo que quien mira puede atender", () => {
       publicidad: 0,
       verificacionesEnRevision: 0,
       verificacionesIncidencias: 0,
+      titularesPorRevisar: 0,
     });
-    expect(totalPendientes(p, "ADMIN")).toBe(12);
+    expect(totalPendientes(p, "ADMIN")).toBe(17);
+    expect(pendientesDeSeccion("/panel/monedero", p, "ADMIN")).toBe(5);
     expect(pendientesDeSeccion("/panel/verificaciones", p, "ADMIN")).toBe(3);
     expect(pendientesDeSeccion("/panel/publicidad", p, "ADMIN")).toBe(4);
     expect(pendientesDeSeccion("/panel/retos", p, "ADMIN")).toBe(0);

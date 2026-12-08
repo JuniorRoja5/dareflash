@@ -33,7 +33,13 @@ const H = vi.hoisted(() => ({
   lecturasPerfil: [] as unknown[],
   lecturasMonedero: [] as unknown[],
   saldo: 0,
-  metodos: [] as { id: string; metodo: string; pista: string; createdAt: Date }[],
+  metodos: [] as {
+    id: string;
+    metodo: string;
+    pista: string;
+    createdAt: Date;
+    comprobacion: "COMPROBADO" | "PENDIENTE" | "SIN_COMPROBAR";
+  }[],
 }));
 
 vi.mock("next/navigation", () => ({
@@ -119,7 +125,15 @@ beforeEach(() => {
 /** Con saldo de sobra y un método guardado: el caso en que, sin puerta, se puede pedir el cobro. */
 function conSaldoYMetodo() {
   H.saldo = 10_000;
-  H.metodos = [{ id: "m1", metodo: "BANK", pista: "4321", createdAt: new Date("2026-11-01") }];
+  H.metodos = [
+    {
+      id: "m1",
+      metodo: "BANK",
+      pista: "4321",
+      createdAt: new Date("2026-11-01"),
+      comprobacion: "COMPROBADO",
+    },
+  ];
 }
 
 const perfil = async () =>
@@ -322,5 +336,51 @@ describe("el monedero, con la puerta encendida", () => {
         identidadMenorEn: true,
       },
     });
+  });
+});
+
+describe("el titular en el monedero (PV4)", () => {
+  const metodo = (id: string, pista: string, comprobacion: "COMPROBADO" | "PENDIENTE") => ({
+    id,
+    metodo: "BANK",
+    pista,
+    createdAt: new Date("2026-11-01"),
+    comprobacion,
+  });
+  const etiquetas = (c: HTMLElement) => [...c.querySelectorAll("[data-titular-pendiente]")];
+
+  it("solo pendientes → la etiqueta y su explicación, sin pedir cobro y con la frase de por qué", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    H.identidad = APROBADA_SANDBOX;
+    H.saldo = 10_000;
+    H.metodos = [metodo("m1", "4321", "PENDIENTE")];
+    const c = await monedero();
+    expect(formPedirCobro(c)).toBeNull();
+    expect(c.querySelector("[data-solo-pendientes]")?.textContent).toBe(es.cobros.soloPendientes);
+    expect(etiquetas(c)).toHaveLength(1);
+    expect(etiquetas(c)[0]!.textContent).toContain(es.cobros.titularPendiente);
+    expect(etiquetas(c)[0]!.textContent).toContain(es.cobros.titularPendienteExplica);
+  });
+
+  it("uno comprobado y uno pendiente → pedir cobro ofrece SOLO el comprobado", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    H.identidad = APROBADA_SANDBOX;
+    H.saldo = 10_000;
+    H.metodos = [metodo("m1", "4321", "COMPROBADO"), metodo("m2", "9876", "PENDIENTE")];
+    const c = await monedero();
+    const opciones = [...formPedirCobro(c)!.querySelectorAll("option")].map((o) => o.value);
+    expect(opciones).toEqual(["m1"]);
+    expect(c.querySelector("[data-solo-pendientes]")).toBeNull();
+    expect(etiquetas(c)).toHaveLength(1);
+  });
+
+  it("comprobado → ni etiqueta ni frase (el monedero de siempre)", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    H.identidad = APROBADA_SANDBOX;
+    conSaldoYMetodo();
+    const c = await monedero();
+    expect(formPedirCobro(c)).not.toBeNull();
+    expect(etiquetas(c)).toHaveLength(0);
+    expect(c.querySelector("[data-solo-pendientes]")).toBeNull();
   });
 });

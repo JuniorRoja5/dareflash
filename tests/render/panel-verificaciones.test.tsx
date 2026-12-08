@@ -48,6 +48,7 @@ vi.mock("@/server/services/pendientes-panel", () => ({
     publicidad: 0,
     verificacionesEnRevision: 2,
     verificacionesIncidencias: 7,
+    titularesPorRevisar: 0,
   }),
 }));
 

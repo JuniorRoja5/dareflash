@@ -16,6 +16,7 @@ import { requireSeccion } from "../panel-guard";
 
 import { AccionesRetirada } from "./acciones-retirada";
 import { AjustarSaldo } from "./ajustar-saldo";
+import { BuscarIban } from "./buscar-iban";
 import { ExportarCsv } from "./exportar-csv";
 import { IDIOMA_PANEL, fechaPanel } from "@/app/panel/formato-panel";
 
@@ -101,8 +102,9 @@ export default async function Pagina({
   const { listarRetiradas } = await import("@/server/services/retirada-admin");
   const { fichaMonedero } = await import("@/server/services/monedero-admin");
   const { buscarUsuarios } = await import("@/server/services/buscar");
+  const { contarTitularesPorRevisar } = await import("@/server/services/titulares-panel");
 
-  const [pagina, pendientes, resultados, ficha] = await Promise.all([
+  const [pagina, pendientes, resultados, ficha, titulares] = await Promise.all([
     listarRetiradas(prisma, { ...(estado ? { estado } : {}), cursor: aqui.cursor }),
     // EL RECUENTO DE PENDIENTES ES SU PROPIA CONSULTA desde que la lista está paginada: contarlas
     // sobre la página visible daría "3 pendientes" cuando hay treinta, y esa cifra es justo la que
@@ -110,6 +112,8 @@ export default async function Pagina({
     prisma.withdrawal.count({ where: { status: "PENDING" } }),
     q.length >= 2 ? buscarUsuarios(prisma, q, null, 10) : Promise.resolve(null),
     u ? fichaMonedero(prisma, u) : Promise.resolve(null),
+    // PV4: los titulares que no coinciden con el documento, con la MISMA cuenta que su lista.
+    contarTitularesPorRevisar(prisma),
   ]);
   const retiradas = pagina.items;
   /** El filtro viaja con la posición: sin esto, "Siguiente" salta a la lista sin filtrar. */
@@ -133,6 +137,18 @@ export default async function Pagina({
             ? "No hay ninguna solicitud pendiente de revisar."
             : `${pendientes} pendiente${pendientes === 1 ? "" : "s"} de revisar`}
         </p>
+        {titulares > 0 ? (
+          <p className="mt-1 text-sm">
+            <Link
+              href="/panel/monedero/titulares"
+              data-enlace-titulares
+              className="text-text underline underline-offset-2"
+            >
+              {titulares} titular{titulares === 1 ? "" : "es"} por revisar
+            </Link>
+            <span className="text-text-dim"> · no pueden cobrar hasta que los mires</span>
+          </p>
+        ) : null}
       </header>
 
       {/* EL FILTRO, ARRIBA: lo que el admin viene a hacer es despachar PENDIENTES, y en una cola
@@ -203,6 +219,25 @@ export default async function Pagina({
                     <dd className="font-mono break-all text-text">{valor}</dd>
                   </div>
                 ))}
+                {/* PV4: contra qué identidad se comprobó el titular al pedirla. El nombre del
+                    documento solo lo ve el admin, y solo aquí y en la lista de titulares. */}
+                <div data-titular-retirada className="mt-2 border-t border-line pt-2">
+                  {r.titular ? (
+                    <>
+                      <p className="text-text">
+                        Titular comprobado con la identidad verificada el{" "}
+                        {fechaPanel(r.titular.verificadaEn, "diaFijoMesAno")}
+                      </p>
+                      <p className="mt-0.5 text-text-dim">
+                        {r.titular.nombre
+                          ? `Nombre verificado: ${r.titular.nombre}`
+                          : "Con una verificación anterior a la que tiene ahora la cuenta."}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-text-dim">Titular sin comprobar al pedirla.</p>
+                  )}
+                </div>
               </dl>
 
               <AccionesRetirada
@@ -308,6 +343,19 @@ export default async function Pagina({
             />
           </div>
         ) : null}
+      </section>
+
+      {/* PV4 · F2: «un IBAN, una cuenta» es para siempre; esta es la única forma de soltarlo. */}
+      <section id="iban" aria-labelledby="iban-titulo" className="border-t border-line pt-8">
+        <h2 id="iban-titulo" className="text-sm font-semibold text-text">
+          Buscar IBAN
+        </h2>
+        <p className="mt-1 max-w-prose text-sm text-text-dim">
+          Cada cuenta bancaria queda ligada a la primera cuenta que la usó, aunque luego la borre.
+          Busca un IBAN para ver a quién está ligado y, si hace falta, desligarlo para que otra
+          cuenta pueda añadirlo. El IBAN que escribes no se guarda ni aparece en la auditoría.
+        </p>
+        <BuscarIban />
       </section>
 
       <section className="border-t border-line pt-8">

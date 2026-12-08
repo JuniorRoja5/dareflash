@@ -128,9 +128,16 @@ export default async function WalletPage({
   // LA MISMA FUNCIÓN PURA QUE DEFINE LA REGLA, no una comparación escrita otra vez aquí: así la
   // vista y el servidor no pueden discrepar sobre dónde está el mínimo.
   const llegaAlMinimo = puedePedirCobro(saldo);
-  const [t, tapi, textosCobros] = await Promise.all([
+  // EL TITULAR (PV4): solo se cobra con un método COMPROBADO contra la identidad. Los pendientes de
+  // revisión se ven en «Dónde cobrar» con su etiqueta, pero no se ofrecen para pedir el cobro (el
+  // servidor los rechazaría con TITULAR_SIN_COMPROBAR).
+  const cobrables = metodos.filter((m) => m.comprobacion === "COMPROBADO");
+  const soloPendientes =
+    cobrables.length === 0 && metodos.some((m) => m.comprobacion === "PENDIENTE");
+  const [t, tapi, tcobros, textosCobros] = await Promise.all([
     textos("monedero"),
     textos("api"),
+    textos("cobros"),
     textosClienteDeLaPeticion(["cobros", "verificacion"] as const),
   ]);
 
@@ -156,8 +163,17 @@ export default async function WalletPage({
           {/* PEDIR EL COBRO: al llegar al mínimo Y con algún método guardado. Sin método no hay a dónde
             mandarlo, así que el formulario diría "elige uno" sobre una lista vacía. Va pegado al
             saldo: es la acción de la pantalla. */}
-          {llegaAlMinimo && metodos.length > 0 && !cobroCerrado ? (
-            <PedirCobro saldoCents={saldo} metodos={metodos} />
+          {llegaAlMinimo && cobrables.length > 0 && !cobroCerrado ? (
+            <PedirCobro saldoCents={saldo} metodos={cobrables} />
+          ) : null}
+          {llegaAlMinimo && soloPendientes && !cobroCerrado ? (
+            <p
+              data-solo-pendientes
+              role="status"
+              className="rounded-sm border border-line bg-surface/60 p-5 text-sm text-text backdrop-blur-md"
+            >
+              {tcobros("soloPendientes")}
+            </p>
           ) : null}
 
           {/* EL AVISO PREVIO (PV3b): ocupa el sitio de pedir el cobro y de escribir un IBAN. La misma

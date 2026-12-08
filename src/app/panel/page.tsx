@@ -108,6 +108,13 @@ export default async function ResumenPage() {
             nota="Atascadas, sin borrar en Didit o de menores"
             href="/panel/verificaciones?filtro=INCIDENCIAS"
           />
+          {/* PV4: un titular que no coincide con el documento no cobra hasta que alguien lo mire. */}
+          <TarjetaMetrica
+            valor={pendientes.titularesPorRevisar}
+            etiqueta="Titulares por revisar"
+            nota="No coinciden con el nombre del documento"
+            href="/panel/monedero/titulares"
+          />
           <TarjetaMetrica
             valor={dinero.retiradasPendientes}
             etiqueta="Retiradas por revisar"

@@ -182,6 +182,10 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/verificacion.ts#prepararSesion": "la propia sesión",
   "src/server/services/verificacion.ts#estadoDeVerificacion": "la propia sesión",
   "src/server/services/verificacion-sincronizar.ts#aplicarAprobacion": "interno (job de Didit)",
+  // PV4 · F1/F2: el panel de titulares por revisar y el de desligar un IBAN (cerrojo de la cuenta).
+  "src/server/services/titulares-panel.ts#listarTitularesPorRevisar": "panel",
+  "src/server/services/titulares-panel.ts#revisarTitular": "panel",
+  "src/server/services/iban-panel.ts#desligarIban": "panel",
   // PV4: el relleno de las huellas de IBAN de antes de la PV4, al arrancar el worker.
   "src/server/titular-verificado.ts#rellenarHuellasIban": "interno (worker al arrancar)",
   // PV3: el aviso del resultado lee correo e idioma de la dueña de la fila, para escribirle a ella.

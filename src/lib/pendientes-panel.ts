@@ -28,6 +28,8 @@ export interface PendientesPanel {
   verificacionesEnRevision: number;
   /** Verificaciones atascadas, sin borrar en Didit o de cuentas menores (PV3b). */
   verificacionesIncidencias: number;
+  /** Métodos de cobro con el titular en revisión: no coincide con el nombre del documento (PV4). */
+  titularesPorRevisar: number;
 }
 
 /** De qué sección es cada cifra, y qué rol hace falta para atenderla. */
@@ -40,6 +42,7 @@ export const SECCION_DE_PENDIENTE: Record<
   publicidad: { href: "/panel/publicidad", rol: "ADMIN" },
   verificacionesEnRevision: { href: "/panel/verificaciones", rol: "ADMIN" },
   verificacionesIncidencias: { href: "/panel/verificaciones", rol: "ADMIN" },
+  titularesPorRevisar: { href: "/panel/monedero", rol: "ADMIN" },
 };
 
 /**

@@ -22,6 +22,7 @@ import type { Db } from "@/server/db/types";
 import { contarEmpresas } from "./empresas";
 import { contarPublicidadEnRevision } from "./publicidad-moderacion";
 import { contarSolicitudesReto } from "./retos-empresa";
+import { contarTitularesPorRevisar } from "./titulares-panel";
 import { contarVerificaciones } from "./verificaciones-panel";
 
 export async function pendientesPanel(
@@ -32,21 +33,30 @@ export async function pendientesPanel(
   ahora: Date = new Date(),
 ): Promise<PendientesPanel> {
   const puede = (k: keyof PendientesPanel) => alcanzaRol(rol, SECCION_DE_PENDIENTE[k].rol);
-  const [empresas, propuestas, publicidad, verificacionesEnRevision, verificacionesIncidencias] =
-    await Promise.all([
-      puede("empresas") ? contarEmpresas(db, "PENDIENTE") : 0,
-      puede("propuestas") ? contarSolicitudesReto(db, "PENDIENTE") : 0,
-      // Fase 9 · P8: las campañas en revisión, con el MISMO filtro que la lista «En revisión».
-      puede("publicidad") ? contarPublicidadEnRevision(db) : 0,
-      // PV3b: con el MISMO filtro que las pestañas «En revisión» e «Incidencias» de la lista.
-      puede("verificacionesEnRevision") ? contarVerificaciones(db, "REVISION", ahora) : 0,
-      puede("verificacionesIncidencias") ? contarVerificaciones(db, "INCIDENCIAS", ahora) : 0,
-    ]);
+  const [
+    empresas,
+    propuestas,
+    publicidad,
+    verificacionesEnRevision,
+    verificacionesIncidencias,
+    titularesPorRevisar,
+  ] = await Promise.all([
+    puede("empresas") ? contarEmpresas(db, "PENDIENTE") : 0,
+    puede("propuestas") ? contarSolicitudesReto(db, "PENDIENTE") : 0,
+    // Fase 9 · P8: las campañas en revisión, con el MISMO filtro que la lista «En revisión».
+    puede("publicidad") ? contarPublicidadEnRevision(db) : 0,
+    // PV3b: con el MISMO filtro que las pestañas «En revisión» e «Incidencias» de la lista.
+    puede("verificacionesEnRevision") ? contarVerificaciones(db, "REVISION", ahora) : 0,
+    puede("verificacionesIncidencias") ? contarVerificaciones(db, "INCIDENCIAS", ahora) : 0,
+    // PV4: con la MISMA condición que la lista de titulares por revisar.
+    puede("titularesPorRevisar") ? contarTitularesPorRevisar(db) : 0,
+  ]);
   return {
     empresas,
     propuestas,
     publicidad,
     verificacionesEnRevision,
     verificacionesIncidencias,
+    titularesPorRevisar,
   };
 }
