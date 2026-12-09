@@ -34,6 +34,7 @@ import {
 } from "../src/server/services/patrocinios";
 import { generarPublicCode } from "../src/server/services/reto-codigo";
 
+import { sinCheck } from "./helpers/checks";
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 
 let prisma: PrismaClient;
@@ -268,25 +269,15 @@ describe("el total general", () => {
 /**
  * DOS MONEDAS YA NO CABEN EN LA BD (PMO: CHECK `Challenge_prizeCurrency_catalogo`, hoy solo USD). Esta
  * defensa sigue en el código para el día que el catálogo crezca, así que para probarla se levanta el
- * CHECK SOLO durante el caso y se repone con el SQL de SU migración (el mismo texto, no una copia). Las
- * BD de test se recrean en cada ejecución, así que ni un fallo a medias lo deja quitado más allá de ella.
+ * CHECK SOLO durante el caso y se repone con el SQL de SU migración (`sinCheck`, helpers/checks).
  */
-const SQL_CHECK_MONEDA = readFileSync(
-  join(__dirname, "..", "prisma", "migrations", "20261209120000_moneda_premio", "migration.sql"),
-  "utf8",
-).match(/^ALTER TABLE `Challenge` ADD CONSTRAINT .*;$/m)![0];
-
-async function conOtraMonedaPosible(caso: () => Promise<void>): Promise<void> {
-  await prisma.$executeRawUnsafe(
-    "ALTER TABLE `Challenge` DROP CONSTRAINT `Challenge_prizeCurrency_catalogo`",
+const conOtraMonedaPosible = (caso: () => Promise<void>) =>
+  sinCheck(
+    prisma,
+    "Challenge_prizeCurrency_catalogo",
+    ["UPDATE `Challenge` SET `prizeCurrency` = 'USD'"],
+    caso,
   );
-  try {
-    await caso();
-  } finally {
-    await prisma.$executeRawUnsafe("UPDATE `Challenge` SET `prizeCurrency` = 'USD'");
-    await prisma.$executeRawUnsafe(SQL_CHECK_MONEDA);
-  }
-}
 
 describe("la moneda del total", () => {
   it("con una sola moneda, el total la DICE", async () => {

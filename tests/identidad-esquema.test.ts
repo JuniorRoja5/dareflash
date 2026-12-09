@@ -15,15 +15,16 @@
  * Para romperlo: añadir `numeroDocumento` (o `fotoUrl`, `fechaNacimientoDocumento`…) a cualquiera de los
  * dos modelos (rojo 1); añadir un estado a la constante sin su CHECK, o al revés (rojo 2).
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import { VALORES_ENTORNO_DIDIT, VALORES_ESTADO_VERIFICACION } from "../src/config/constants";
 
+import { valoresDelCheck } from "./helpers/checks";
+
 const ESQUEMA = readFileSync(path.join(process.cwd(), "prisma/schema.prisma"), "utf8");
-const MIGRACIONES = path.join(process.cwd(), "prisma/migrations");
 
 const PROHIBIDO =
   /document|dni|passport|pasaporte|numero|number|image|imagen|foto|photo|selfie|portrait|url|birth|nacimiento|dob|nationality|nacionalidad|gender|sexo|expir/i;
@@ -83,24 +84,8 @@ describe("ni un dato del documento en el esquema", () => {
   });
 });
 
-/** Los valores de un CHECK `col IN (...)` de las migraciones, por su nombre. */
-function valoresDelCheck(nombre: string): string[] {
-  for (const dir of readdirSync(MIGRACIONES)) {
-    let sql: string;
-    try {
-      sql = readFileSync(path.join(MIGRACIONES, dir, "migration.sql"), "utf8");
-    } catch {
-      continue;
-    }
-    const m = new RegExp(`CONSTRAINT \`${nombre}\` CHECK \\(([^;]*)\\);`).exec(sql);
-    if (m) {
-      const lista = /IN \(([^)]*)\)/.exec(m[1]!);
-      return lista ? [...lista[1]!.matchAll(/'([^']*)'/g)].map((x) => x[1]!) : [];
-    }
-  }
-  throw new Error(`no hay ningún CHECK ${nombre} en las migraciones`);
-}
-
+// `valoresDelCheck` lee el CHECK EN VIGOR: la ÚLTIMA migración que lo añade (la PCK rehízo estos tres
+// con `COLLATE utf8mb4_bin`). Antes cogía el primero que encontraba, que ya no es el que manda.
 describe("los catálogos de la base de datos dicen lo mismo que las constantes", () => {
   it("el estado de una verificación", () => {
     expect(valoresDelCheck("VerificacionIdentidad_estado_catalogo")).toEqual([

@@ -187,7 +187,8 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/titulares-panel.ts#revisarTitular": "panel",
   "src/server/services/iban-panel.ts#desligarIban": "panel",
   // PV4: el relleno de las huellas de IBAN de antes de la PV4, al arrancar el worker.
-  "src/server/titular-verificado.ts#rellenarHuellasIban": "interno (worker al arrancar)",
+  "src/server/titular-verificado.ts#rellenarUno":
+    "interno (worker al arrancar, un método de rellenarHuellasIban)",
   // PV3: el aviso del resultado lee correo e idioma de la dueña de la fila, para escribirle a ella.
   "src/server/services/verificacion-resultado.ts#avisarResultadoIdentidad":
     "interno (job de Didit)",

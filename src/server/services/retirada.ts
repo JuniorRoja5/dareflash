@@ -128,6 +128,7 @@ export async function solicitarRetirada(
             pista: true,
             verificacionId: true,
             titularRevisionDesde: true,
+            ibanHuella: true,
           },
         });
         if (!metodo) throw new RechazoDentro({ rechazo: "METODO_NO_EXISTE", saldoCents: 0 });

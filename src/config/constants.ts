@@ -1024,6 +1024,15 @@ export const VALORES_ENTORNO_DIDIT = ["live", "sandbox"] as const;
 export type EntornoDidit = (typeof VALORES_ENTORNO_DIDIT)[number];
 
 /**
+ * UN MÉTODO DE COBRO ILEGIBLE (PCK): sin huella del IBAN (`ibanHuella = ''`) y creado hace más de esto.
+ * El worker rellena las huellas al arrancar; un método que sigue vacío pasado este margen es uno que no
+ * se pudo descifrar o leer (o un arranque que aún no ha llegado a él). No se cobra con él, y el panel lo
+ * cuenta en lo pendiente para que alguien lo mire. El margen deja fuera el hueco entre desplegar una
+ * migración y que el worker arranque.
+ */
+export const MARGEN_METODO_ILEGIBLE_MS = 60 * 60 * 1000;
+
+/**
  * ┌─ LOS INTENTOS DE VERIFICACIÓN (PV2), EN LA BD ──────────────────────────────────────────────────┐
  * │ Cada verificación que TERMINA le cuesta dinero a la plataforma (Didit cobra la que acaba en      │
  * │ aprobada, rechazada o en revisión). El tope es estructural: se cuenta en la BD, con `User`        │

@@ -242,13 +242,15 @@ export async function misMetodosPago(
       createdAt: true,
       verificacionId: true,
       titularRevisionDesde: true,
+      // Solo para decidir el estado (sin huella no se cobra, PCK); no sale en el DTO.
+      ibanHuella: true,
     },
   });
   const exigida = configIdentidad().exigida;
-  return filas.map(({ verificacionId, titularRevisionDesde, ...m }) => ({
+  return filas.map(({ verificacionId, titularRevisionDesde, ibanHuella, ...m }) => ({
     ...m,
     comprobacion: estadoTitularVisible(
-      { verificacionId, titularRevisionDesde },
+      { verificacionId, titularRevisionDesde, ibanHuella },
       identidadAprobadaId,
       exigida,
     ),

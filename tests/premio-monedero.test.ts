@@ -34,6 +34,7 @@ import {
 } from "../src/server/services/cierre-reto";
 import { generarPublicCode } from "../src/server/services/reto-codigo";
 
+import { sinCheck } from "./helpers/checks";
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 
 let prisma: PrismaClient;
@@ -222,43 +223,50 @@ describe("la auditoría del pago", () => {
 });
 
 describe("la moneda se comprueba ANTES del importe", () => {
-  it("un premio congelado en otra moneda no se acredita", async () => {
-    // `User.walletBalanceCents` es UN número: da por hecho que todos los movimientos de una persona
-    // van en la misma moneda. Convertir "a ojo" o acreditar igual daría un saldo que parece dinero y
-    // no lo es. Se deja sin pagar, y sin `premiadosEn` el barrido lo seguirá intentando — que es lo
-    // que hace que alguien se entere.
-    //
-    // DESDE LA PMO un RETO no puede estar en otra moneda (CHECK `Challenge_prizeCurrency_catalogo`),
-    // pero el cierre lee la moneda del RESULTADO congelado, que no tiene CHECK: es la defensa en
-    // profundidad que se prueba aquí. El estado se construye como lo dejaría un cierre que hubiera
-    // congelado otra moneda: reto cerrado sin `premiadosEn` y su resultado en EUR. El barrido lo
-    // retoma (paso 2) y tiene que negarse a pagarlo.
-    const reto = await crearReto({ premio: 5000 });
-    const g = await participar(reto.id, 3);
-    await prisma.challenge.update({
-      where: { id: reto.id },
-      data: { status: "CLOSED", closedAt: new Date(), motivoCierre: "CON_GANADORES" },
-    });
-    await prisma.challengeResult.create({
-      data: {
-        challengeId: reto.id,
-        userId: g.userId,
-        submissionId: g.submissionId,
-        rank: 1,
-        prizeAmountCents: 5000,
-        currency: "EUR",
+  // `User.walletBalanceCents` es UN número: da por hecho que todos los movimientos de una persona van en
+  // la misma moneda. Convertir "a ojo" o acreditar igual daría un saldo que parece dinero y no lo es. Se
+  // deja sin pagar, y sin `premiadosEn` el barrido lo seguirá intentando — que es lo que hace que alguien
+  // se entere.
+  //
+  // DESDE LA PMO un RETO no puede estar en otra moneda (CHECK `Challenge_prizeCurrency_catalogo`), y
+  // desde la PCK tampoco su RESULTADO (`ChallengeResult_currency_catalogo`). El cierre sigue leyendo la
+  // moneda del resultado congelado y negándose: es la defensa en profundidad que se prueba aquí, con el
+  // CHECK del resultado levantado solo durante el caso (`sinCheck`). El estado se construye como lo
+  // dejaría un cierre que hubiera congelado otra moneda: reto cerrado sin `premiadosEn` y su resultado en
+  // EUR. El barrido lo retoma (paso 2) y tiene que negarse a pagarlo.
+  it("un premio congelado en otra moneda no se acredita", () =>
+    sinCheck(
+      prisma,
+      "ChallengeResult_currency_catalogo",
+      ["DELETE FROM `ChallengeResult` WHERE `currency` COLLATE utf8mb4_bin <> 'USD'"],
+      async () => {
+        const reto = await crearReto({ premio: 5000 });
+        const g = await participar(reto.id, 3);
+        await prisma.challenge.update({
+          where: { id: reto.id },
+          data: { status: "CLOSED", closedAt: new Date(), motivoCierre: "CON_GANADORES" },
+        });
+        await prisma.challengeResult.create({
+          data: {
+            challengeId: reto.id,
+            userId: g.userId,
+            submissionId: g.submissionId,
+            rank: 1,
+            prizeAmountCents: 5000,
+            currency: "EUR",
+          },
+        });
+
+        await cerrarRetoVencido(prisma, reto.id);
+
+        expect(await monederoDe(g.userId)).toEqual([]);
+        expect(await saldoDe(g.userId)).toBe(0);
+        expect(
+          (await prisma.challenge.findUniqueOrThrow({ where: { id: reto.id } })).premiadosEn,
+          "el cierre se dio por bueno con un premio sin pagar",
+        ).toBeNull();
       },
-    });
-
-    await cerrarRetoVencido(prisma, reto.id);
-
-    expect(await monederoDe(g.userId)).toEqual([]);
-    expect(await saldoDe(g.userId)).toBe(0);
-    expect(
-      (await prisma.challenge.findUniqueOrThrow({ where: { id: reto.id } })).premiadosEn,
-      "el cierre se dio por bueno con un premio sin pagar",
-    ).toBeNull();
-  });
+    ));
 });
 
 /**

@@ -115,6 +115,12 @@ export default async function ResumenPage() {
             nota="No coinciden con el nombre del documento"
             href="/panel/monedero/titulares"
           />
+          {/* PCK: un método que el worker no pudo descifrar no cobra; si nadie lo cuenta, nadie se entera. */}
+          <TarjetaMetrica
+            valor={pendientes.metodosIlegibles}
+            etiqueta="Métodos de cobro ilegibles"
+            nota="No se pueden descifrar; no se cobra con ellos"
+          />
           <TarjetaMetrica
             valor={dinero.retiradasPendientes}
             etiqueta="Retiradas por revisar"

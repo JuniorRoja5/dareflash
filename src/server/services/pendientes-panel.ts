@@ -22,7 +22,7 @@ import type { Db } from "@/server/db/types";
 import { contarEmpresas } from "./empresas";
 import { contarPublicidadEnRevision } from "./publicidad-moderacion";
 import { contarSolicitudesReto } from "./retos-empresa";
-import { contarTitularesPorRevisar } from "./titulares-panel";
+import { contarMetodosIlegibles, contarTitularesPorRevisar } from "./titulares-panel";
 import { contarVerificaciones } from "./verificaciones-panel";
 
 export async function pendientesPanel(
@@ -40,6 +40,7 @@ export async function pendientesPanel(
     verificacionesEnRevision,
     verificacionesIncidencias,
     titularesPorRevisar,
+    metodosIlegibles,
   ] = await Promise.all([
     puede("empresas") ? contarEmpresas(db, "PENDIENTE") : 0,
     puede("propuestas") ? contarSolicitudesReto(db, "PENDIENTE") : 0,
@@ -50,6 +51,8 @@ export async function pendientesPanel(
     puede("verificacionesIncidencias") ? contarVerificaciones(db, "INCIDENCIAS", ahora) : 0,
     // PV4: con la MISMA condición que la lista de titulares por revisar.
     puede("titularesPorRevisar") ? contarTitularesPorRevisar(db) : 0,
+    // PCK: los métodos de cobro que el worker no pudo leer (sin huella pasado el margen).
+    puede("metodosIlegibles") ? contarMetodosIlegibles(db, ahora) : 0,
   ]);
   return {
     empresas,
@@ -58,5 +61,6 @@ export async function pendientesPanel(
     verificacionesEnRevision,
     verificacionesIncidencias,
     titularesPorRevisar,
+    metodosIlegibles,
   };
 }

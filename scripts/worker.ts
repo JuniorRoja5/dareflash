@@ -150,17 +150,19 @@ async function main(): Promise<void> {
   }
 
   // LAS HUELLAS DE IBAN DE ANTES DE LA PV4: la migración deja `ibanHuella = ''` porque SQL no puede
-  // calcular el HMAC; aquí se rellenan, por lotes, hasta que no quede ninguna. Idempotente (solo toca
-  // las vacías), así que en el siguiente arranque no hace nada. NO para el worker si falla (sin
-  // PAGOS_SECRET, un dato que no descifra): lo grita con la clase del error y sigue.
+  // calcular el HMAC; aquí se rellenan. UNA llamada recorre todas las vacías por keyset y termina cuando
+  // no encuentra más (PCK: antes el bucle paraba al rellenar cero, y un lote de ilegibles tapaba a los
+  // de detrás). Un método ilegible se apunta por su id y se salta; los demás siguen. Idempotente (solo
+  // toca las vacías). NO para el worker si falla algo más (la base de datos): lo grita con la clase del
+  // error y sigue.
   try {
-    let total = 0;
-    for (;;) {
-      const { rellenados } = await rellenarHuellasIban(prisma, { ahora: new Date() });
-      total += rellenados;
-      if (rellenados === 0) break;
+    const { rellenados, fallidos } = await rellenarHuellasIban(prisma, { ahora: new Date() });
+    if (rellenados > 0) console.log(`[worker] huellas de IBAN rellenadas: ${rellenados}`);
+    if (fallidos > 0) {
+      console.error(
+        `[worker] métodos de cobro ilegibles, sin huella: ${fallidos} (ver el panel; no se cobra con ellos)`,
+      );
     }
-    if (total > 0) console.log(`[worker] huellas de IBAN rellenadas: ${total}`);
   } catch (e) {
     console.error("[worker] no se pudieron rellenar las huellas de IBAN:", sanearError(e));
   }

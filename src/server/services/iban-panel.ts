@@ -89,6 +89,7 @@ export async function buscarIbanLigado(db: PrismaClient, iban: string): Promise<
         createdAt: true,
         verificacionId: true,
         titularRevisionDesde: true,
+        ibanHuella: true,
       },
     }),
     retiradasEnCursoA(db, fila.user.id, huella),

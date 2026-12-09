@@ -22,6 +22,7 @@ import {
   type ResultadoTitular,
 } from "@/lib/titular-coincide";
 import { configIdentidad } from "@/server/identidad-verificada";
+import { sanearError } from "@/server/observability/sanitize-error";
 import {
   descifrarDatoDePago,
   descifrarNombreVerificado,
@@ -106,13 +107,18 @@ export function datosDeComprobacion(
  *  - no coincide → sin comprobar y a revisión desde `ahora`.
  * Un método que ya estaba en revisión y sigue sin coincidir conserva su fecha (no se le «reinicia» la
  * cola). Idempotente: repetirla con el mismo nombre deja lo mismo.
+ *
+ * LOS DE HUELLA VACÍA NO SE TOCAN (PCK): son de antes de la PV4 y los compara `rellenarHuellasIban`
+ * al ponerles la huella (con el nombre de ese momento, que ya será este). Y si son ILEGIBLES, descifrarlos
+ * aquí lanzaría y tumbaría la aprobación entera de la persona, en cada reintento. Se quedan como están:
+ * sin comprobar, y por tanto sin cobrarse.
  */
 export async function revalidarTitulares(
   tx: Prisma.TransactionClient,
   entrada: { userId: string; verificacionId: string; nombre: NombreVerificado; ahora: Date },
 ): Promise<void> {
   const metodos = await tx.paymentMethod.findMany({
-    where: { userId: entrada.userId },
+    where: { userId: entrada.userId, ibanHuella: { not: "" } },
     select: { id: true, datosPago: true, titularRevisionDesde: true, ibanHuella: true },
   });
   if (metodos.length === 0) return;
@@ -148,41 +154,91 @@ export async function revalidarTitulares(
  *
  * IDEMPOTENTE: solo toca filas con la huella vacía, y la escribe en la misma transacción. Dos workers a
  * la vez no hacen daño (el `updateMany` condicionado y el `INSERT IGNORE` de la huella lo resuelven).
+ *
+ * UN MÉTODO ILEGIBLE NO PARA A LOS DEMÁS (PCK). Uno que no se descifra (otra clave, un dato roto) o
+ * cuyo contenido no es un destino con IBAN se apunta en el log —su id y la CLASE del error, nunca el
+ * dato— y se salta. Antes lanzaba y cortaba el lote entero en cada arranque; y como la consulta cogía
+ * siempre los mismos `ibanHuella = ''` por fecha, 500 ilegibles al principio dejaban sin huella a todos
+ * los de detrás para siempre. Por eso se avanza por KEYSET (`createdAt`, `id`) desde el último visto:
+ * dentro de una ejecución, un ilegible se lee una vez y no vuelve a tapar a nadie. Se termina cuando una
+ * pasada no encuentra filas, no cuando rellena cero (una pasada entera de ilegibles rellena cero y aún
+ * puede haber buenos detrás).
+ *
+ * El ilegible se queda con la huella vacía y sin comprobar (`verificacionId` nulo): no se cobra con él
+ * (`metodoCobrable`), no lo toca una revalidación (`revalidarTitulares`) y el panel lo cuenta
+ * («Métodos de cobro ilegibles», `contarMetodosIlegibles`). El siguiente arranque lo vuelve a intentar.
  */
 export async function rellenarHuellasIban(
   db: PrismaClient,
   opciones: { ahora: Date; lote?: number },
-): Promise<{ rellenados: number }> {
-  const pendientes = await db.paymentMethod.findMany({
-    where: { ibanHuella: "" },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: opciones.lote ?? 500,
-    select: { id: true, userId: true, datosPago: true },
-  });
+): Promise<{ rellenados: number; fallidos: number }> {
+  const lote = opciones.lote ?? 500;
   let rellenados = 0;
-  for (const m of pendientes) {
-    const huella = huellaIban(ibanDe(m.datosPago));
-    const titular = titularDe(m.datosPago);
-    const pista = pistaDeDestino(ibanDe(m.datosPago));
-    const hecho = await db.$transaction(async (tx) => {
-      const [u] = await tx.$queryRaw<
-        Array<{ identidadAprobadaId: string | null; nombreVerificadoCifrado: string | null }>
-      >`SELECT \`identidadAprobadaId\`, \`nombreVerificadoCifrado\` FROM \`User\` WHERE \`id\` = ${m.userId} FOR UPDATE`;
-      await tx.$executeRaw`INSERT IGNORE INTO \`IbanHuella\` (\`huella\`, \`userId\`, \`pista\`, \`creadaEn\`) VALUES (${huella}, ${m.userId}, ${pista}, ${opciones.ahora})`;
-      const [ligado] = await tx.$queryRaw<
-        Array<{ userId: string }>
-      >`SELECT \`userId\` FROM \`IbanHuella\` WHERE \`huella\` = ${huella} LOCK IN SHARE MODE`;
-      const deOtra = ligado !== undefined && ligado.userId !== m.userId;
-      const datos = deOtra
-        ? datosDeComprobacion("REVISION", null, opciones.ahora)
-        : comprobarTitular(u ?? null, titular, opciones.ahora).datos;
-      const r = await tx.paymentMethod.updateMany({
-        where: { id: m.id, ibanHuella: "" },
-        data: { ibanHuella: huella, ...datos },
+  let fallidos = 0;
+  let desde: { createdAt: Date; id: string } | null = null;
+  for (;;) {
+    const pendientes: Array<{ id: string; userId: string; datosPago: string; createdAt: Date }> =
+      await db.paymentMethod.findMany({
+        where: {
+          ibanHuella: "",
+          ...(desde && {
+            OR: [
+              { createdAt: { gt: desde.createdAt } },
+              { createdAt: desde.createdAt, id: { gt: desde.id } },
+            ],
+          }),
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: lote,
+        select: { id: true, userId: true, datosPago: true, createdAt: true },
       });
-      return r.count > 0;
-    });
-    if (hecho) rellenados += 1;
+    if (pendientes.length === 0) break;
+    for (const m of pendientes) {
+      try {
+        if (await rellenarUno(db, m, opciones.ahora)) rellenados += 1;
+      } catch (e) {
+        fallidos += 1;
+        console.error(`[huellas-iban] método ${m.id} sin rellenar:`, sanearError(e));
+      }
+    }
+    const ultimo = pendientes[pendientes.length - 1]!;
+    desde = { createdAt: ultimo.createdAt, id: ultimo.id };
   }
-  return { rellenados };
+  return { rellenados, fallidos };
+}
+
+/** Un destino que se descifra y se lee, pero no trae IBAN: ilegible igual (no hay huella que calcular). */
+class MetodoSinIban extends Error {
+  override name = "MetodoSinIban";
+}
+
+/** UN método de antes de la PV4, en su transacción. `true` si lo rellenó esta llamada. */
+async function rellenarUno(
+  db: PrismaClient,
+  m: { id: string; userId: string; datosPago: string },
+  ahora: Date,
+): Promise<boolean> {
+  const iban = ibanDe(m.datosPago);
+  if (!iban) throw new MetodoSinIban();
+  const huella = huellaIban(iban);
+  const titular = titularDe(m.datosPago);
+  const pista = pistaDeDestino(iban);
+  return db.$transaction(async (tx) => {
+    const [u] = await tx.$queryRaw<
+      Array<{ identidadAprobadaId: string | null; nombreVerificadoCifrado: string | null }>
+    >`SELECT \`identidadAprobadaId\`, \`nombreVerificadoCifrado\` FROM \`User\` WHERE \`id\` = ${m.userId} FOR UPDATE`;
+    await tx.$executeRaw`INSERT IGNORE INTO \`IbanHuella\` (\`huella\`, \`userId\`, \`pista\`, \`creadaEn\`) VALUES (${huella}, ${m.userId}, ${pista}, ${ahora})`;
+    const [ligado] = await tx.$queryRaw<
+      Array<{ userId: string }>
+    >`SELECT \`userId\` FROM \`IbanHuella\` WHERE \`huella\` = ${huella} LOCK IN SHARE MODE`;
+    const deOtra = ligado !== undefined && ligado.userId !== m.userId;
+    const datos = deOtra
+      ? datosDeComprobacion("REVISION", null, ahora)
+      : comprobarTitular(u ?? null, titular, ahora).datos;
+    const r = await tx.paymentMethod.updateMany({
+      where: { id: m.id, ibanHuella: "" },
+      data: { ibanHuella: huella, ...datos },
+    });
+    return r.count > 0;
+  });
 }

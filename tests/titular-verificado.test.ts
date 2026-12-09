@@ -11,11 +11,16 @@
  *     TITULAR_SIN_COMPROBAR sin tocar el saldo; y la comprobación va DENTRO de la transacción.
  *  5. LA REVALIDACIÓN: una aprobación nueva con otro nombre manda a revisión lo que ya no coincide.
  *  6. EL RELLENO del worker: los métodos de antes de la PV4 toman su huella, una vez.
+ *  7. UN MÉTODO ILEGIBLE (PCK) no para a los demás: se salta y se apunta por id; 501 ilegibles delante
+ *     no tapan al bueno de detrás; no se cobra con él (tampoco con la puerta apagada), una aprobación
+ *     nueva no se cae por él, y el panel lo cuenta.
  *
  * Para romperlo a propósito: firmar la huella con el dominio de los pagos (rojo 1); quitar el
  * `ligarIban` o borrar la fila de `IbanHuella` al borrar el método (rojo 2); devolver en vez de lanzar
  * `Deshacer` en el tope (rojo 2: la huella queda ligada); quitar `metodoCobrable` de la retirada o leer
- * el método con `db` fuera de la transacción (rojo 4); quitar `revalidarTitulares` (rojo 5).
+ * el método con `db` fuera de la transacción (rojo 4); quitar `revalidarTitulares` (rojo 5); quitar el try/catch por método, volver a
+ * pedir siempre desde el principio en vez de por keyset, quitar el `ibanHuella === ""` de
+ * `metodoCobrable` o el `ibanHuella: { not: "" }` de `revalidarTitulares` (rojo 7).
  */
 import { createHmac, randomUUID } from "node:crypto";
 
@@ -60,6 +65,9 @@ const { solicitarRetirada } = await import("../src/server/services/retirada");
 const { applyWallet } = await import("../src/server/services/ledger");
 const { aplicarAprobacion } = await import("../src/server/services/verificacion-sincronizar");
 const { rellenarHuellasIban } = await import("../src/server/titular-verificado");
+const { pendientesPanel } = await import("../src/server/services/pendientes-panel");
+const { metodoCobrable } = await import("../src/lib/titular-coincide");
+const { MARGEN_METODO_ILEGIBLE_MS } = await import("../src/config/constants");
 const { DEFAULT_CURRENCY } = await import("../src/config/constants");
 
 const IBAN_A = "ES9121000418450200051332";
@@ -371,7 +379,7 @@ describe("6 · el relleno de las huellas de antes de la PV4", () => {
     const deBea = await viejo(bea, new Date(Date.now() - 86_400_000));
 
     const ahora = new Date();
-    expect(await rellenarHuellasIban(prisma, { ahora })).toEqual({ rellenados: 2 });
+    expect(await rellenarHuellasIban(prisma, { ahora })).toEqual({ rellenados: 2, fallidos: 0 });
     const a = await prisma.paymentMethod.findUniqueOrThrow({ where: { id: deAna.id } });
     const b = await prisma.paymentMethod.findUniqueOrThrow({ where: { id: deBea.id } });
     expect(a.ibanHuella).toBe(huellaIban(IBAN_A));
@@ -385,6 +393,152 @@ describe("6 · el relleno de las huellas de antes de la PV4", () => {
     ).toBe(ana);
 
     // Idempotente: la segunda pasada no encuentra nada.
-    expect(await rellenarHuellasIban(prisma, { ahora })).toEqual({ rellenados: 0 });
+    expect(await rellenarHuellasIban(prisma, { ahora })).toEqual({ rellenados: 0, fallidos: 0 });
+  });
+});
+
+describe("7 · un método ilegible no para a los demás (PCK)", () => {
+  /** Un método de antes de la PV4 (huella vacía), con el `datosPago` que se le dé. */
+  const viejo = (datosPago: string, createdAt: Date, userId = ana) =>
+    prisma.paymentMethod.create({
+      data: { userId, metodo: "BANK", datosPago, pista: "0000", ibanHuella: "", createdAt },
+      select: { id: true },
+    });
+  const legible = (iban: string) =>
+    cifrarDatoDePago(JSON.stringify({ iban, titular: "Marta Ruiz" }));
+  /** No se descifra: el formato está, el contenido no (como un dato de otra clave). */
+  const CORRUPTO = "v1:AAAAAAAAAAAAAAAA:BBBBBBBBBBBBBBBBBBBBBA==:CCCC";
+  const hace = (ms: number) => new Date(Date.now() - ms);
+
+  it("3 métodos, el del medio corrupto → los otros 2 rellenados y el corrupto en el log por su id", async () => {
+    await aprobar(ana);
+    const a = await viejo(legible(IBAN_A), hace(3_000));
+    const b = await viejo(CORRUPTO, hace(2_000));
+    const c = await viejo(legible(IBAN_B), hace(1_000));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await rellenarHuellasIban(prisma, { ahora: new Date() })).toEqual({
+        rellenados: 2,
+        fallidos: 1,
+      });
+      const lineas = log.mock.calls.map((c) => c.map(String).join(" "));
+      expect(lineas).toHaveLength(1);
+      expect(lineas[0]).toContain(b.id);
+      // Solo el id y la clase del error: ni el dato ni el mensaje crudo.
+      expect(lineas[0]).not.toContain(CORRUPTO);
+      expect(lineas[0]).not.toMatch(/authenticate|Unsupported state/i);
+    } finally {
+      log.mockRestore();
+    }
+    const huella = async (id: string) =>
+      (await prisma.paymentMethod.findUniqueOrThrow({ where: { id } })).ibanHuella;
+    expect(await huella(a.id)).toBe(huellaIban(IBAN_A));
+    expect(await huella(b.id)).toBe("");
+    expect(await huella(c.id)).toBe(huellaIban(IBAN_B));
+  });
+
+  it("también un destino que se descifra pero no es JSON, o no trae IBAN", async () => {
+    await viejo(cifrarDatoDePago("esto no es json"), hace(3_000));
+    await viejo(cifrarDatoDePago(JSON.stringify({ titular: "Marta Ruiz" })), hace(2_000));
+    const bueno = await viejo(legible(IBAN_C), hace(1_000));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await rellenarHuellasIban(prisma, { ahora: new Date() })).toEqual({
+        rellenados: 1,
+        fallidos: 2,
+      });
+      const lineas = log.mock.calls.map((c) => c.map(String).join(" "));
+      expect(lineas.some((l) => l.includes("SyntaxError"))).toBe(true);
+      expect(lineas.some((l) => l.includes("MetodoSinIban"))).toBe(true);
+    } finally {
+      log.mockRestore();
+    }
+    expect(
+      (await prisma.paymentMethod.findUniqueOrThrow({ where: { id: bueno.id } })).ibanHuella,
+    ).toBe(huellaIban(IBAN_C));
+  });
+
+  it("501 corruptos delante y 1 bueno detrás → el bueno se rellena en la MISMA ejecución", async () => {
+    const base = Date.now() - 1_000_000;
+    await prisma.paymentMethod.createMany({
+      data: Array.from({ length: 501 }, (_, i) => ({
+        userId: ana,
+        metodo: "BANK",
+        datosPago: CORRUPTO,
+        pista: "0000",
+        ibanHuella: "",
+        createdAt: new Date(base + i),
+      })),
+    });
+    const bueno = await viejo(legible(IBAN_A), new Date(base + 10_000));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await rellenarHuellasIban(prisma, { ahora: new Date() })).toEqual({
+        rellenados: 1,
+        fallidos: 501,
+      });
+    } finally {
+      log.mockRestore();
+    }
+    expect(
+      (await prisma.paymentMethod.findUniqueOrThrow({ where: { id: bueno.id } })).ibanHuella,
+    ).toBe(huellaIban(IBAN_A));
+  }, 60_000);
+
+  it("con el corrupto NO se cobra, y el panel lo cuenta pasado el margen", async () => {
+    await aprobar(ana);
+    await conSaldo(ana, 20_000);
+    const creado = hace(2 * MARGEN_METODO_ILEGIBLE_MS);
+    const m = await viejo(CORRUPTO, creado);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await rellenarHuellasIban(prisma, { ahora: new Date() });
+    } finally {
+      log.mockRestore();
+    }
+
+    expect((await pedir(ana, m.id)).rechazo).toBe("TITULAR_SIN_COMPROBAR");
+    expect(await saldo(ana)).toBe(20_000);
+    expect(await prisma.withdrawal.count()).toBe(0);
+
+    const ahora = new Date();
+    expect((await pendientesPanel(prisma, "ADMIN", ahora)).metodosIlegibles).toBe(1);
+    // Dentro del margen (recién desplegado, el worker aún no ha pasado) no cuenta.
+    const reciente = new Date(creado.getTime() + MARGEN_METODO_ILEGIBLE_MS / 2);
+    expect((await pendientesPanel(prisma, "ADMIN", reciente)).metodosIlegibles).toBe(0);
+    // Y es del admin: a un moderador no se le cuenta.
+    expect((await pendientesPanel(prisma, "MODERATOR", ahora)).metodosIlegibles).toBe(0);
+  });
+
+  it("sin huella no se cobra ni con la puerta de identidad apagada", () => {
+    const sinHuella = { verificacionId: null, titularRevisionDesde: null, ibanHuella: "" };
+    expect(metodoCobrable(sinHuella, null, false)).toBe(false);
+    // Control: con huella y la puerta apagada, sí (no se le exige el titular a nadie).
+    expect(metodoCobrable({ ...sinHuella, ibanHuella: "a".repeat(64) }, null, false)).toBe(true);
+  });
+
+  it("una aprobación NUEVA no se cae por un método ilegible, y no lo da por comprobado", async () => {
+    await aprobar(ana, undefined, hace(2 * 86_400_000));
+    const bueno = await guardado(ana, banco(IBAN_A));
+    const corrupto = await viejo(CORRUPTO, hace(86_400_000));
+    const otra = await prisma.verificacionIdentidad.create({
+      data: { userId: ana, diditSessionId: randomUUID(), entorno: "live", estado: "EN_CURSO" },
+    });
+    await aplicarAprobacion(prisma, {
+      verificacionId: otra.id,
+      userId: ana,
+      nombre: { nombre: "Marta", apellidos: "Ruiz" },
+      appUrl: "https://x.test",
+      ahora: new Date(),
+    });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: ana } })).identidadAprobadaId).toBe(
+      otra.id,
+    );
+    expect(
+      (await prisma.paymentMethod.findUniqueOrThrow({ where: { id: bueno } })).verificacionId,
+    ).toBe(otra.id);
+    const c = await prisma.paymentMethod.findUniqueOrThrow({ where: { id: corrupto.id } });
+    expect(c.verificacionId).toBeNull();
+    expect(c.ibanHuella).toBe("");
   });
 });

@@ -158,6 +158,8 @@ export function leerNombreVerificado(texto: string): NombreVerificado | null {
 export interface TitularDelMetodo {
   verificacionId: string | null;
   titularRevisionDesde: Date | null;
+  /** La huella del IBAN; `""` = sin rellenar todavía, o ilegible (PCK). */
+  ibanHuella: string;
 }
 
 /**
@@ -166,12 +168,17 @@ export interface TitularDelMetodo {
  * revisión. Una aprobación ANTIGUA no vale: si la persona se volvió a verificar, el método se revalidó
  * contra el nombre nuevo (`revalidarTitulares`) o está pendiente. Con la puerta apagada, sí (no hay
  * nada con qué comprobarlo, y no se le exige a nadie).
+ *
+ * SIN HUELLA, NUNCA (PCK), con la puerta como esté: «un IBAN, una cuenta» es antifraude, no identidad, y
+ * un método sin huella no ha pasado por ella. O es de antes de la PV4 y el worker aún no lo ha rellenado,
+ * o es ILEGIBLE (no se descifra): ahí ni el admin podría pagar al destino que la retirada copiaría.
  */
 export function metodoCobrable(
   metodo: TitularDelMetodo,
   identidadAprobadaId: string | null,
   exigida: boolean,
 ): boolean {
+  if (metodo.ibanHuella === "") return false;
   if (!exigida) return true;
   return (
     metodo.titularRevisionDesde === null &&

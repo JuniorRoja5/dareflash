@@ -23,6 +23,7 @@ const NADA = {
   verificacionesEnRevision: 0,
   verificacionesIncidencias: 0,
   titularesPorRevisar: 0,
+  metodosIlegibles: 0,
 };
 
 const enlaces = (): string[] =>

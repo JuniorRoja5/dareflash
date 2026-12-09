@@ -21,7 +21,7 @@
  */
 import "server-only";
 
-import { AJUSTE_NOTA_MAX } from "@/config/constants";
+import { AJUSTE_NOTA_MAX, MARGEN_METODO_ILEGIBLE_MS } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { Idioma } from "@/lib/formato";
 import { avisoTitularRevisado } from "@/lib/notificaciones";
@@ -40,6 +40,20 @@ const LIMITE = 25;
 /** EL CONTADOR del panel: la misma condición que la lista (índice `[titularRevisionDesde, id]`). */
 export function contarTitularesPorRevisar(db: Db): Promise<number> {
   return db.paymentMethod.count({ where: { titularRevisionDesde: { not: null } } });
+}
+
+/**
+ * LOS MÉTODOS DE COBRO ILEGIBLES (PCK): sin huella del IBAN pasado el margen. El relleno del worker los
+ * salta y los apunta en el log por id; aquí se CUENTAN para que no se queden en el log. No se cobra con
+ * ellos (`metodoCobrable`). Va por el índice de `ibanHuella`: la cadena vacía es un rango corto.
+ */
+export function contarMetodosIlegibles(db: Db, ahora: Date): Promise<number> {
+  return db.paymentMethod.count({
+    where: {
+      ibanHuella: "",
+      createdAt: { lt: new Date(ahora.getTime() - MARGEN_METODO_ILEGIBLE_MS) },
+    },
+  });
 }
 
 export interface TitularPorRevisar {

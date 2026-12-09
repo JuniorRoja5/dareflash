@@ -792,7 +792,7 @@ model ChallengeResult {
   submissionId     String // participacion ganadora (columna suelta, sin FK)
   rank             Int // posicion: 1 = ganador, 2, 3...
   prizeAmountCents Int      @default(0) // premio OTORGADO (se congela aqui aunque cambie el del reto)
-  currency         String   @db.Char(3)
+  currency         String   @db.Char(3) // CHECK `ChallengeResult_currency_catalogo` (MONEDAS_PREMIO, PCK)
   createdAt        DateTime @default(now())
 
   challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Restrict)
@@ -947,7 +947,7 @@ model WalletLedger {
   id             String   @id @default(cuid())
   userId         String
   amountCents    Int // +/- en centimos
-  currency       String   @db.Char(3) // la fija la app desde DEFAULT_CURRENCY
+  currency       String   @db.Char(3) // la fija la app desde DEFAULT_CURRENCY; CHECK `WalletLedger_currency_catalogo` (PCK)
   entryType      String // CREDIT, DEBIT (union en constants)
   status         String   @default("COMPLETED") // PENDING, APPROVED, PAID, REJECTED, COMPLETED (union en constants)
   idempotencyKey String   @unique
@@ -980,7 +980,7 @@ model WalletLedger {
 model PaymentMethod {
   id        String   @id @default(cuid())
   userId    String
-  metodo    String // BANK, el unico (union en constants; la cripto se retiro en la Fase 11 · PC)
+  metodo    String // BANK, el unico (union en constants; la cripto se retiro en la Fase 11 · PC); CHECK `PaymentMethod_metodo_catalogo` (PCK)
   datosPago String   @db.Text // cifrado, formato `v1:iv:tag:dato`
   pista     String   @db.VarChar(16)
   createdAt DateTime @default(now())
@@ -1102,9 +1102,9 @@ model Withdrawal {
   id          String @id @default(cuid())
   userId      String
   amountCents Int // SIEMPRE positivo: lo solicitado. El DEBIT del ledger lleva el signo.
-  currency    String @db.Char(3)
+  currency    String @db.Char(3) // CHECK `Withdrawal_currency_catalogo` (PCK)
   status      String @default("PENDING") // union en constants (WalletStatusSchema)
-  metodo      String // BANK, el unico (union en constants)
+  metodo      String // BANK, el unico (union en constants); CHECK `Withdrawal_metodo_catalogo` (PCK)
 
   /// PII financiera CIFRADA. Formato versionado (`v1:iv:tag:dato`) para poder rotar.
   datosPago String @db.Text
