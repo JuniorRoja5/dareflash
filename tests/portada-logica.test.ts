@@ -54,10 +54,10 @@ describe("las cifras del hero", () => {
   });
 
   it("el premio corto: entero bajo mil dólares, en miles desde mil (sin «.0»)", () => {
-    expect(premioCorto(25_000)).toBe("$250");
-    expect(premioCorto(840_000)).toBe("$8.4k");
-    expect(premioCorto(1_200_000)).toBe("$12k");
-    expect(premioCorto(0)).toBe("$0");
+    expect(premioCorto(25_000, "USD")).toBe("$250");
+    expect(premioCorto(840_000, "USD")).toBe("$8.4k");
+    expect(premioCorto(1_200_000, "USD")).toBe("$12k");
+    expect(premioCorto(0, "USD")).toBe("$0");
   });
 });
 

@@ -114,6 +114,7 @@ export async function HeroDestacado({
                       <Marcador
                         idioma={idioma}
                         cents={reto.premioCents}
+                        currency={reto.prizeCurrency}
                         deadlineMs={reto.deadlineMs}
                         tamano="tarjeta"
                         textoAbreEn={tmar("abreEn")}

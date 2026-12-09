@@ -304,6 +304,8 @@ describe("proponer", () => {
         "deadline",
         "description",
         "prizeAmountCents",
+        // PMO: la moneda va en los campos compartidos (solo las de `MONEDAS_PREMIO`; ausente, USD).
+        "prizeCurrency",
         "rules",
         "startsAt",
         "title",

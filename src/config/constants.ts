@@ -67,6 +67,16 @@ export const MARIADB_MAX_CONNECTIONS_DEFECTO = 151;
  */
 export const DEFAULT_CURRENCY = "USD";
 
+/**
+ * LAS MONEDAS EN QUE PUEDE IR EL PREMIO DE UN RETO (PMO, decisión de Junior del 9 dic 2026): SOLO USD,
+ * que es la única que el cierre sabe pagar. FUENTE ÚNICA de tres candados: el esquema de creación
+ * (`camposDeReto`, admin y propuesta de empresa), el CHECK `Challenge_prizeCurrency_catalogo` de la BD
+ * (su migración, atada a esta lista por `tests/moneda-premio.test.ts`) y el test que exige que
+ * `DEFAULT_CURRENCY` esté aquí. Añadir una moneda es cambiar el cierre, esta lista y el CHECK en su
+ * migración: no basta con escribirla aquí.
+ */
+export const MONEDAS_PREMIO = ["USD"] as const;
+
 // ============================================================================
 // RETIRADAS (Fase 7) — sacar el dinero del monedero
 // ============================================================================

@@ -302,8 +302,8 @@ describe("la información que hay que leer antes de cobrar", () => {
 
   it("y las cifras del ejemplo de comisiones salen del formateador, no escritas a mano", () => {
     // "$50.00" escrito en el texto se queda clavado el día que cambie la moneda o el formato.
-    expect(info).toMatch(/importeConMoneda\(5000, idioma\)/);
-    expect(info).toMatch(/importeConMoneda\(4890, idioma\)/);
+    expect(info).toMatch(/importeConMoneda\(5000, idioma, DEFAULT_CURRENCY\)/);
+    expect(info).toMatch(/importeConMoneda\(4890, idioma, DEFAULT_CURRENCY\)/);
     expect(plano, "el importe del ejemplo está escrito a mano").not.toMatch(/\$\s?50\.00/);
     expect(es.monedero.comisionesTexto, "el importe del ejemplo está escrito a mano").not.toMatch(
       /\$\s?50\.00|\d/,

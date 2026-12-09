@@ -2289,6 +2289,7 @@ export const es = conMarcasConocidas({
     retoPremioNumero: "El premio debe ser un número.",
     retoPremioEntero: "El premio debe ser un número entero de céntimos.",
     retoPremioNegativo: "El premio no puede ser negativo.",
+    retoMoneda: "Por ahora el premio solo puede ser en dólares (USD).",
     retoAperturaNoValida: "La fecha de apertura no es válida.",
     retoCierreNoValido: "La fecha de cierre no es válida.",
     retoGanadoresNumero: "El número de ganadores debe ser un número.",

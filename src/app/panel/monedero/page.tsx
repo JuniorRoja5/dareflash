@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@/config/constants";
 import Link from "next/link";
 
 import { Avatar } from "@/components/ui/avatar";
@@ -329,7 +330,7 @@ export default async function Pagina({
             <p className="mb-3 text-sm text-text-dim">
               @{ficha.username} tiene ahora mismo{" "}
               <span className="tabular-nums text-text">
-                {importeConMoneda(ficha.saldoCents, IDIOMA_PANEL)}
+                {importeConMoneda(ficha.saldoCents, IDIOMA_PANEL, DEFAULT_CURRENCY)}
               </span>
               .
             </p>

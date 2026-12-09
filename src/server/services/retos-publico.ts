@@ -32,6 +32,12 @@ export interface RetoPublicoVista {
   titulo: string;
   categoria: string;
   premioCents: number;
+  /**
+   * LA MONEDA DEL PREMIO (PMO). Viaja con el importe porque es parte de él: la tarjeta, el destacado y
+   * el detalle la pasan al `Marcador`, que ya no tiene una por defecto. Hoy todo es USD (`MONEDAS_PREMIO`
+   * y el CHECK de la BD), pero quien pinta el premio no lo supone.
+   */
+  prizeCurrency: string;
   /** Cierre ABSOLUTO en ms (deadline.getTime()); el cliente pinta la cuenta atrás. */
   deadlineMs: number;
   /**
@@ -75,7 +81,6 @@ export interface RetoPublicoDetalle extends RetoPublicoVista {
   descripcion: string | null;
   reglas: string | null;
   winnersCount: number;
-  prizeCurrency: string;
   status: string;
   /* `startsAtMs` ya viene de `RetoPublicoVista`: estaba declarado AQUI porque al principio solo lo
      necesitaba el detalle (para decidir si admite votos con la MISMA regla que el servidor). Ahora
@@ -91,6 +96,7 @@ export const SELECT_VISTA = {
   title: true,
   category: true,
   prizeAmountCents: true,
+  prizeCurrency: true,
   startsAt: true,
   deadline: true,
   coverImage: true,
@@ -108,6 +114,7 @@ type FilaVista = {
   title: string;
   category: string;
   prizeAmountCents: number;
+  prizeCurrency: string;
   startsAt: Date;
   deadline: Date;
   coverImage: string | null;
@@ -124,6 +131,7 @@ export function aVista(f: FilaVista): RetoPublicoVista {
     titulo: f.title,
     categoria: f.category,
     premioCents: f.prizeAmountCents,
+    prizeCurrency: f.prizeCurrency,
     deadlineMs: f.deadline.getTime(),
     startsAtMs: f.startsAt.getTime(),
     coverImage: f.coverImage,
@@ -303,7 +311,6 @@ export async function retoPublicoPorCode(
     select: {
       ...SELECT_VISTA,
       id: true,
-      prizeCurrency: true,
       description: true,
       rules: true,
       winnersCount: true,
@@ -319,7 +326,6 @@ export async function retoPublicoPorCode(
     descripcion: f.description,
     reglas: f.rules,
     winnersCount: f.winnersCount,
-    prizeCurrency: f.prizeCurrency,
     status: f.status,
     startsAtMs: f.startsAt.getTime(),
     nivelMinimo: f.nivelMinimo,

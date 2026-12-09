@@ -325,9 +325,9 @@ describe("5 · lo que se ve en español es EXACTAMENTE lo de antes", () => {
   });
 
   it("importes en céntimos, USD, «$1,250.00» (invariante 5)", () => {
-    expect(formatearImporte(125000, "es")).toBe("$1,250.00");
+    expect(formatearImporte(125000, "es", "USD")).toBe("$1,250.00");
     expect(
-      partesDeImporte(125000, "es")
+      partesDeImporte(125000, "es", "USD")
         .map((p) => p.value)
         .join(""),
     ).toBe("$1,250.00");

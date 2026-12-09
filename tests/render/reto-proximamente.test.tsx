@@ -37,6 +37,7 @@ const BASE: RetoPublicoVista = {
   titulo: "Reto de prueba",
   categoria: "fitness",
   premioCents: 50_000,
+  prizeCurrency: "USD",
   startsAtMs: Date.now() - DIA,
   deadlineMs: Date.now() + DIA,
   coverImage: null,
@@ -130,6 +131,7 @@ describe("la cuenta a la apertura no es una alarma", () => {
       <Marcador
         idioma="es"
         cents={1000}
+        currency="USD"
         deadlineMs={Date.now() + DIA}
         hacia="apertura"
         textoAbreEn={es.marcador.abreEn}
@@ -139,6 +141,7 @@ describe("la cuenta a la apertura no es una alarma", () => {
       <Marcador
         idioma="es"
         cents={1000}
+        currency="USD"
         deadlineMs={Date.now() + DIA}
         textoAbreEn={es.marcador.abreEn}
       />,

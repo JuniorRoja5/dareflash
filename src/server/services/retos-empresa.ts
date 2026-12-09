@@ -536,6 +536,9 @@ export async function aprobarSolicitudReto(
           category: s.category,
           status: "DRAFT",
           prizeAmountCents: s.prizeAmountCents,
+          // La propuesta no guarda moneda: su esquema (`camposDeReto`) solo admite las de
+          // `MONEDAS_PREMIO`, hoy solo USD = `DEFAULT_CURRENCY`. Si el catálogo crece, la propuesta
+          // necesitará su columna antes de aceptar otra; el CHECK de la BD lo para mientras tanto.
           prizeCurrency: DEFAULT_CURRENCY,
           startsAt: s.startsAt,
           deadline: s.deadline,

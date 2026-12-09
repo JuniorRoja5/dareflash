@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@/config/constants";
 import Link from "next/link";
 
 import { PasosKeyset } from "@/components/ui/pasos-keyset";
@@ -91,7 +92,7 @@ export default async function Pagina({
                       className={`text-base font-medium tabular-nums ${entra ? "text-money" : "text-text"}`}
                     >
                       {entra ? "+" : "−"}
-                      {importeConMoneda(Math.abs(a.deltaCents), IDIOMA_PANEL)}
+                      {importeConMoneda(Math.abs(a.deltaCents), IDIOMA_PANEL, DEFAULT_CURRENCY)}
                     </span>
                     <span className="ml-2 text-sm text-text-dim">
                       a @{a.usuarioUsername ?? "(cuenta borrada)"}
@@ -107,8 +108,8 @@ export default async function Pagina({
                     sin ellos hay que recomponer el ledger entero para saber sobre qué se aplicó. */}
                 {a.antesCents !== null && a.despuesCents !== null ? (
                   <p className="text-xs tabular-nums text-text-dim">
-                    {importeConMoneda(a.antesCents, IDIOMA_PANEL)} →{" "}
-                    {importeConMoneda(a.despuesCents, IDIOMA_PANEL)}
+                    {importeConMoneda(a.antesCents, IDIOMA_PANEL, DEFAULT_CURRENCY)} →{" "}
+                    {importeConMoneda(a.despuesCents, IDIOMA_PANEL, DEFAULT_CURRENCY)}
                   </p>
                 ) : null}
 

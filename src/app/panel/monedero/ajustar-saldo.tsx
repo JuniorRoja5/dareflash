@@ -3,7 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { AJUSTE_NOTA_MAX, AJUSTE_NOTA_MIN, AJUSTE_SALDO_CENTS_MAX } from "@/config/constants";
+import {
+  AJUSTE_NOTA_MAX,
+  AJUSTE_NOTA_MIN,
+  AJUSTE_SALDO_CENTS_MAX,
+  DEFAULT_CURRENCY,
+} from "@/config/constants";
 import { mensajeDe, postJsonCsrf } from "@/lib/cliente-http";
 import { importeACentimos, importeConMoneda } from "@/lib/dinero";
 import { IDIOMA_PANEL } from "@/app/panel/formato-panel";
@@ -85,7 +90,7 @@ export function AjustarSaldo({
         setAviso({
           tipo: "ok",
           texto: r.data.aplicado
-            ? `Hecho: @${username} tiene ahora ${importeConMoneda(r.data.saldoCents ?? quedaria, IDIOMA_PANEL)}.`
+            ? `Hecho: @${username} tiene ahora ${importeConMoneda(r.data.saldoCents ?? quedaria, IDIOMA_PANEL, DEFAULT_CURRENCY)}.`
             : "Ese ajuste ya estaba aplicado: no se ha repetido.",
         });
         setImporte("");
@@ -149,8 +154,8 @@ export function AjustarSaldo({
       {deltaValido ? (
         <p className="mt-2 text-2xs tabular-nums text-text-dim">
           {negativo
-            ? `No puede quedar en negativo: tiene ${importeConMoneda(saldoCents, IDIOMA_PANEL)}.`
-            : `Quedaría en ${importeConMoneda(quedaria, IDIOMA_PANEL)}`}
+            ? `No puede quedar en negativo: tiene ${importeConMoneda(saldoCents, IDIOMA_PANEL, DEFAULT_CURRENCY)}.`
+            : `Quedaría en ${importeConMoneda(quedaria, IDIOMA_PANEL, DEFAULT_CURRENCY)}`}
         </p>
       ) : null}
 
@@ -171,8 +176,8 @@ export function AjustarSaldo({
         >
           <span className="text-text">
             ¿{(delta ?? 0) > 0 ? "Acreditar" : "Descontar"}{" "}
-            {importeConMoneda(Math.abs(delta ?? 0), IDIOMA_PANEL)} a @{username}? Motivo: «
-            {notaLimpia}»
+            {importeConMoneda(Math.abs(delta ?? 0), IDIOMA_PANEL, DEFAULT_CURRENCY)} a @{username}?
+            Motivo: «{notaLimpia}»
           </span>
           <button
             type="button"

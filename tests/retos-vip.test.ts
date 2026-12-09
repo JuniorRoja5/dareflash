@@ -305,6 +305,7 @@ describe("el admin lo guarda de verdad: crear y editar", () => {
     rules: null,
     category: "fitness" as const,
     prizeAmountCents: 50_000,
+    prizeCurrency: "USD" as const,
     startsAt: new Date(AHORA.getTime() + DIA),
     deadline: new Date(AHORA.getTime() + 30 * DIA),
     winnersCount: 1,

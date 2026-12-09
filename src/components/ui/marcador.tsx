@@ -20,7 +20,7 @@ export type TamanoMarcador = keyof typeof TAMANOS;
 export function Marcador({
   cents,
   idioma,
-  currency = "USD",
+  currency,
   deadlineMs,
   tamano = "tarjeta",
   hacia = "cierre",
@@ -31,7 +31,8 @@ export function Marcador({
   cents: number;
   /** El de quien mira (Fase 11): el importe sale de `lib/formato`. */
   idioma: Idioma;
-  currency?: string;
+  /** La del reto (`prizeCurrency`). Obligatoria: sin ella no compila (PMO). */
+  currency: string;
   /** El instante al que se cuenta. En un reto que aún no abre es su APERTURA (ver `hacia`). */
   deadlineMs: number | null;
   tamano?: TamanoMarcador;

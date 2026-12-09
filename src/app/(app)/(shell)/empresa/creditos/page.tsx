@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@/config/constants";
 import { PasosKeyset } from "@/components/ui/pasos-keyset";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import { TarjetaMetrica } from "@/components/ui/tarjeta-metrica";
@@ -91,7 +92,7 @@ export default async function PaginaCreditos({
     creditos: p.creditos,
     precioCents: p.precioCents,
     // El precio por crédito se escribe AQUÍ: Intl en el servidor, para que no difiera al hidratar.
-    porCredito: formatearImporte(p.porCreditoCents, idioma),
+    porCredito: formatearImporte(p.porCreditoCents, idioma, DEFAULT_CURRENCY),
     mejorPrecio: p.mejorPrecio,
   }));
   const clave = claveAviso(texto(sp["compra"]) || texto(sp["recibo"]));

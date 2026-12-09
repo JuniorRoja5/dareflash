@@ -4,6 +4,8 @@
  */
 import { REJILLA_CIERRE_PRONTO_MS } from "@/config/constants";
 
+import { formatearImporteCorto } from "./formato";
+
 export interface CifrasPortada {
   /** Categorías con al menos un reto abierto (no las del catálogo: esas no dicen nada de hoy). */
   categorias: number;
@@ -35,15 +37,11 @@ export function cifrasVisibles(c: CifrasPortada): CifraVisible[] {
 }
 
 /**
- * UN PREMIO CORTO para una cifra de hero: «$250», «$8.4k», «$12k». Por debajo de mil dólares, entero;
- * desde mil, en miles con un decimal (y sin «.0»). En inglés de EE. UU., como el resto del dinero del
- * producto (`formatearImporte`): el mismo «$» en todas partes.
+ * UN PREMIO CORTO para una cifra de hero: «$250», «$8.4k», «$12k». La forma vive en
+ * `formatearImporteCorto`; aquí solo se exige la MONEDA (PMO): sin ella no compila.
  */
-export function premioCorto(cents: number): string {
-  const dolares = cents / 100;
-  if (dolares < 1000) return `$${Math.round(dolares)}`;
-  const miles = Math.round(dolares / 100) / 10;
-  return `$${Number.isInteger(miles) ? miles.toFixed(0) : miles.toFixed(1)}k`;
+export function premioCorto(cents: number, moneda: string): string {
+  return formatearImporteCorto(cents, moneda);
 }
 
 /**

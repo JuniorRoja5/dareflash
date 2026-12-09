@@ -5,7 +5,7 @@ import { type FormEvent, useMemo, useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
-import { RETIRADA_MINIMA_CENTS } from "@/config/constants";
+import { DEFAULT_CURRENCY, RETIRADA_MINIMA_CENTS } from "@/config/constants";
 import { codigoDe, mensajeDe, postJsonCsrf } from "@/lib/cliente-http";
 import { importeACentimos, importeConMoneda } from "@/lib/dinero";
 import { evaluarImporte } from "@/lib/retirada";
@@ -101,8 +101,8 @@ export function PedirCobro({
         />
         <p className="mt-1.5 text-xs text-text-dim">
           {t("minimoDisponible", {
-            minimo: importeConMoneda(RETIRADA_MINIMA_CENTS, idioma),
-            disponible: importeConMoneda(saldoCents, idioma),
+            minimo: importeConMoneda(RETIRADA_MINIMA_CENTS, idioma, DEFAULT_CURRENCY),
+            disponible: importeConMoneda(saldoCents, idioma, DEFAULT_CURRENCY),
           })}
         </p>
       </div>

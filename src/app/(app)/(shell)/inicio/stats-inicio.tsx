@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_CURRENCY } from "@/config/constants";
 import { useEffect, useState } from "react";
 
 import { Imagen3d } from "@/components/ui/imagen-3d";
@@ -54,7 +55,7 @@ function Cifra({ c, tema, quieto }: { c: CifraVisible; tema: Tema; quieto: boole
           className={`text-2xl tabular-nums ${esDinero ? "text-money" : "text-text"}`}
           style={{ fontFamily: "var(--font-display)", fontVariationSettings: '"wght" 780' }}
         >
-          {esDinero ? premioCorto(v) : formatearMarcador(Math.round(v), idioma)}
+          {esDinero ? premioCorto(v, DEFAULT_CURRENCY) : formatearMarcador(Math.round(v), idioma)}
         </p>
         <p className="mt-0.5 text-2xs tracking-widest text-text-dim uppercase">
           {c.clave === "retos" ? t("cifra_retos", { n: c.valor }) : t(`cifra_${c.clave}`)}

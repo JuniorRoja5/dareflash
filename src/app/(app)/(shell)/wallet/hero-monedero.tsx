@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 import { ImportePremio } from "@/components/ui/importe-premio";
-import { RETIRADA_MINIMA_CENTS } from "@/config/constants";
+import { DEFAULT_CURRENCY, RETIRADA_MINIMA_CENTS } from "@/config/constants";
 import { importeConMoneda } from "@/lib/dinero";
 import type { Idioma } from "@/lib/formato";
 import { textos } from "@/textos/servidor";
@@ -62,7 +62,13 @@ export async function HeroMonedero({
         </p>
         <h1 id="mi-saldo" className="mt-1 leading-none">
           <span className="sr-only">{t("saldoOculto")} </span>
-          <ImportePremio idioma={idioma} cents={saldoCents} tamano="heroe" className="block" />
+          <ImportePremio
+            idioma={idioma}
+            cents={saldoCents}
+            currency={DEFAULT_CURRENCY}
+            tamano="heroe"
+            className="block"
+          />
         </h1>
 
         <p className="mt-3 max-w-prose text-sm text-text-dim">{t("intro")}</p>
@@ -72,19 +78,27 @@ export async function HeroMonedero({
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
           <span className="inline-flex items-center rounded-full border border-line px-3 py-1 text-text-dim">
             {llegaAlMinimo
-              ? t("puedesCobrar", { importe: importeConMoneda(RETIRADA_MINIMA_CENTS, idioma) })
+              ? t("puedesCobrar", {
+                  importe: importeConMoneda(RETIRADA_MINIMA_CENTS, idioma, DEFAULT_CURRENCY),
+                })
               : t("faltanMinimo", {
-                  importe: importeConMoneda(RETIRADA_MINIMA_CENTS - saldoCents, idioma),
+                  importe: importeConMoneda(
+                    RETIRADA_MINIMA_CENTS - saldoCents,
+                    idioma,
+                    DEFAULT_CURRENCY,
+                  ),
                 })}
           </span>
           {enRevisionCents > 0 ? (
             <span className="inline-flex items-center rounded-full border border-line px-3 py-1 text-text-dim">
-              {t("enCurso", { importe: importeConMoneda(enRevisionCents, idioma) })}
+              {t("enCurso", {
+                importe: importeConMoneda(enRevisionCents, idioma, DEFAULT_CURRENCY),
+              })}
             </span>
           ) : null}
           {cobradoCents > 0 ? (
             <span className="inline-flex items-center rounded-full border border-line px-3 py-1 text-text-dim">
-              {t("cobrados", { importe: importeConMoneda(cobradoCents, idioma) })}
+              {t("cobrados", { importe: importeConMoneda(cobradoCents, idioma, DEFAULT_CURRENCY) })}
             </span>
           ) : null}
         </div>

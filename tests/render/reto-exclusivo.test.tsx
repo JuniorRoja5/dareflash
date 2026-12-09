@@ -35,6 +35,7 @@ const BASE: RetoPublicoVista = {
   titulo: "Reto de prueba",
   categoria: "fitness",
   premioCents: 50_000,
+  prizeCurrency: "USD",
   // ABIERTO: apertura en el pasado y cierre en el futuro. Es lo que estos casos dan por hecho —
   // hablan del marco y de la chapa, no de la ventana— y desde que la tarjeta distingue la fase,
   // dejarlo sin decir la pintaría como "próximamente" y añadiría una chapa que nadie espera.

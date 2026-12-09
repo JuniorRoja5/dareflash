@@ -2005,6 +2005,7 @@ export const de = conMarcasConocidas({
     retoPremioNumero: "Der Preis muss eine Zahl sein.",
     retoPremioEntero: "Der Preis muss eine ganze Zahl in Cent sein.",
     retoPremioNegativo: "Der Preis darf nicht negativ sein.",
+    retoMoneda: "Der Preis kann vorerst nur in US-Dollar (USD) sein.",
     retoAperturaNoValida: "Das Startdatum ist ungültig.",
     retoCierreNoValido: "Das Enddatum ist ungültig.",
     retoGanadoresNumero: "Die Anzahl der Gewinner muss eine Zahl sein.",

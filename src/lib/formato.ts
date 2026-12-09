@@ -212,20 +212,43 @@ export function formatearMarcador(n: number, idioma: Idioma): string {
 }
 
 /**
- * Un importe en CÉNTIMOS, con su moneda («$1,250.00»). La moneda es un dato del importe (todo es USD
- * hoy, `DEFAULT_CURRENCY`); el idioma, de quien mira.
+ * Un importe en CÉNTIMOS, con su moneda («$1,250.00»). La moneda es un dato del importe; el idioma, de
+ * quien mira. OBLIGATORIA, sin valor por defecto (PMO): con un defecto, un importe en otra moneda que se
+ * olvidara de pasarla saldría con «$» sin que nada fallara. Quien la omite no compila.
  */
-export function formatearImporte(centimos: number, idioma: Idioma, moneda = "USD"): string {
+export function formatearImporte(centimos: number, idioma: Idioma, moneda: string): string {
   return formatoNumero(LOCALE_IMPORTE[idioma], { style: "currency", currency: moneda }).format(
     centimos / 100,
   );
 }
 
-/** El importe en PARTES (símbolo, entero, decimales), para la primitiva que las pinta a tamaños distintos. */
+/**
+ * UN PREMIO CORTO para una cifra de hero: «$250», «$8.4k», «$12k». Por debajo de mil unidades, entero y
+ * sin separador de miles; desde mil, en miles con un decimal (sin «.0») y una «k». Siempre en inglés de
+ * EE. UU.: es la forma que la portada enseña en todos los idiomas desde la P14, y la PMO no la cambia.
+ * Lo que sí cambia es que el SÍMBOLO lo pone `Intl` con la moneda que se le da (antes era un «$»
+ * escrito a mano: un premio en otra moneda habría salido en dólares sin que nada fallara).
+ */
+export function formatearImporteCorto(centimos: number, moneda: string): string {
+  const unidades = centimos / 100;
+  const opciones = { style: "currency", currency: moneda, useGrouping: false } as const;
+  if (unidades < 1000) {
+    return formatoNumero("en-US", { ...opciones, maximumFractionDigits: 0 }).format(
+      Math.round(unidades),
+    );
+  }
+  const miles = Math.round(unidades / 100) / 10;
+  return `${formatoNumero("en-US", { ...opciones, minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(miles)}k`;
+}
+
+/**
+ * El importe en PARTES (símbolo, entero, decimales), para la primitiva que las pinta a tamaños
+ * distintos. La moneda, obligatoria como en `formatearImporte`.
+ */
 export function partesDeImporte(
   centimos: number,
   idioma: Idioma,
-  moneda = "USD",
+  moneda: string,
 ): Intl.NumberFormatPart[] {
   return formatoNumero(LOCALE_IMPORTE[idioma], {
     style: "currency",

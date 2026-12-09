@@ -196,6 +196,7 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
                 <Marcador
                   idioma={idioma}
                   cents={reto.premioCents}
+                  currency={reto.prizeCurrency}
                   deadlineMs={cuenta.objetivoMs}
                   hacia={cuenta.fase === "proximamente" ? "apertura" : "cierre"}
                   textoAbreEn={tmar("abreEn")}

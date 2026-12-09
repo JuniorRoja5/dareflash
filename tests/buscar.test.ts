@@ -68,7 +68,7 @@ async function crearReto(
       category: "fitness",
       status: o.status ?? "PUBLISHED",
       prizeAmountCents: o.prize ?? 0,
-      prizeCurrency: "EUR",
+      prizeCurrency: "USD",
       startsAt: new Date("2026-01-01T00:00:00Z"),
       deadline: o.deadline ?? new Date("2026-12-01T00:00:00Z"),
       createdById: creador,

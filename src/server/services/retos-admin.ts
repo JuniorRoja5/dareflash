@@ -20,6 +20,7 @@ import {
   type CategoryKey,
   COMISION_SPONSOR_BPS_DEFECTO,
   DEFAULT_CURRENCY,
+  MONEDAS_PREMIO,
   SPONSOR_NOMBRE_MAX,
 } from "@/config/constants";
 import { BPS } from "@/lib/comision";
@@ -98,6 +99,13 @@ export function camposDeReto(m: MensajeDeEsquema = enCastellano) {
       .number({ message: m("retoPremioNumero") })
       .int(m("retoPremioEntero"))
       .min(0, m("retoPremioNegativo")),
+    /**
+     * LA MONEDA DEL PREMIO (PMO): solo una de `MONEDAS_PREMIO` —hoy USD, la única que el cierre sabe
+     * pagar—. Ausente = `DEFAULT_CURRENCY`: ningún formulario la manda, y así sigue sin mandarla. Va
+     * en los campos COMPARTIDOS para que admin y propuesta de empresa no puedan discrepar; la BD repite
+     * la regla con un CHECK.
+     */
+    prizeCurrency: z.enum(MONEDAS_PREMIO, { message: m("retoMoneda") }).default(DEFAULT_CURRENCY),
     startsAt: z.coerce.date({ message: m("retoAperturaNoValida") }),
     deadline: z.coerce.date({ message: m("retoCierreNoValido") }),
     winnersCount: z.coerce
@@ -236,7 +244,7 @@ export async function crearRetoAdmin(
         category: datos.category,
         status: "DRAFT",
         prizeAmountCents: datos.prizeAmountCents,
-        prizeCurrency: DEFAULT_CURRENCY,
+        prizeCurrency: datos.prizeCurrency,
         startsAt: datos.startsAt,
         deadline: datos.deadline,
         winnersCount: datos.winnersCount,

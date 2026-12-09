@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@/config/constants";
 import { importeConMoneda } from "@/lib/dinero";
 import { type Idioma } from "@/lib/formato";
 import { textos } from "@/textos/servidor";
@@ -46,8 +47,8 @@ export async function InformacionCobro({ idioma }: { idioma: Idioma }) {
             <h3 className="font-medium text-text">{t("comisiones")}</h3>
             <p className="mt-1.5 max-w-prose leading-relaxed">
               {t("comisionesTexto", {
-                pides: importeConMoneda(5000, idioma),
-                llegan: importeConMoneda(4890, idioma),
+                pides: importeConMoneda(5000, idioma, DEFAULT_CURRENCY),
+                llegan: importeConMoneda(4890, idioma, DEFAULT_CURRENCY),
               })}
             </p>
           </div>

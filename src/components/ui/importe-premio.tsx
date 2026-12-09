@@ -15,14 +15,15 @@ export type TamanoImporte = keyof typeof TAMANO_PX;
 export function ImportePremio({
   cents,
   idioma,
-  currency = "USD",
+  currency,
   tamano = "tarjeta",
   className = "",
 }: {
   cents: number;
   /** El de quien mira (Fase 11): el formato sale de `lib/formato`, como el de todo importe. */
   idioma: Idioma;
-  currency?: string;
+  /** La del importe (la del reto, si hay reto). Obligatoria: sin ella no compila (PMO). */
+  currency: string;
   tamano?: TamanoImporte;
   className?: string;
 }) {

@@ -1958,6 +1958,7 @@ export const en = conMarcasConocidas({
     retoPremioNumero: "The prize must be a number.",
     retoPremioEntero: "The prize must be a whole number of cents.",
     retoPremioNegativo: "The prize can't be negative.",
+    retoMoneda: "For now the prize can only be in US dollars (USD).",
     retoAperturaNoValida: "The opening date isn't valid.",
     retoCierreNoValido: "The closing date isn't valid.",
     retoGanadoresNumero: "The number of winners must be a number.",

@@ -651,7 +651,9 @@ model Challenge {
 
   // Premio en enteros (centimos) desde el dia 1: si entrara mas tarde, alguien lo
   // meteria como decimal. 0 = aun sin premio. La moneda la fija la app desde
-  // DEFAULT_CURRENCY (constants); no se incrusta como default del esquema.
+  // DEFAULT_CURRENCY (constants); no se incrusta como default del esquema. Solo
+  // puede ser una de MONEDAS_PREMIO: lo exige el CHECK Challenge_prizeCurrency_catalogo
+  // (migracion moneda_premio; Prisma no modela los CHECK).
   prizeAmountCents Int    @default(0)
   prizeCurrency    String @db.Char(3)
 

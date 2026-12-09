@@ -24,7 +24,7 @@ export function importeACentimos(entrada: string): number | null {
  * la pantalla (Archivo Expanded, `--df-money`, el entero mandando). Esto es para cuando el importe
  * va DENTRO de una frase —"el mínimo son $50.00"— y poner ahí la primitiva rompería el renglón.
  */
-export function importeConMoneda(centimos: number, idioma: Idioma, currency = "USD"): string {
+export function importeConMoneda(centimos: number, idioma: Idioma, currency: string): string {
   // El formato sale del módulo único (Fase 11): «$50.00», el de siempre.
   return formatearImporte(centimos, idioma, currency);
 }

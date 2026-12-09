@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@/config/constants";
 import Link from "next/link";
 
 import { ImportePremio } from "@/components/ui/importe-premio";
@@ -87,7 +88,13 @@ export function TarjetaDinero({
 }) {
   return (
     <div className="rounded-sm border border-line bg-surface/60 p-5 shadow-[var(--df-shadow-md)]">
-      <ImportePremio idioma={IDIOMA_PANEL} cents={cents} tamano="tarjeta" className="block" />
+      <ImportePremio
+        idioma={IDIOMA_PANEL}
+        cents={cents}
+        currency={DEFAULT_CURRENCY}
+        tamano="tarjeta"
+        className="block"
+      />
       <p className="mt-2 text-2xs font-semibold tracking-widest text-text-dim uppercase">
         {etiqueta}
       </p>

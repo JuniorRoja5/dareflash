@@ -265,6 +265,29 @@ describe("el total general", () => {
  * │ pantalla se calla el total en vez de inventarse un cambio.                                    │
  * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  */
+/**
+ * DOS MONEDAS YA NO CABEN EN LA BD (PMO: CHECK `Challenge_prizeCurrency_catalogo`, hoy solo USD). Esta
+ * defensa sigue en el código para el día que el catálogo crezca, así que para probarla se levanta el
+ * CHECK SOLO durante el caso y se repone con el SQL de SU migración (el mismo texto, no una copia). Las
+ * BD de test se recrean en cada ejecución, así que ni un fallo a medias lo deja quitado más allá de ella.
+ */
+const SQL_CHECK_MONEDA = readFileSync(
+  join(__dirname, "..", "prisma", "migrations", "20261209120000_moneda_premio", "migration.sql"),
+  "utf8",
+).match(/^ALTER TABLE `Challenge` ADD CONSTRAINT .*;$/m)![0];
+
+async function conOtraMonedaPosible(caso: () => Promise<void>): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    "ALTER TABLE `Challenge` DROP CONSTRAINT `Challenge_prizeCurrency_catalogo`",
+  );
+  try {
+    await caso();
+  } finally {
+    await prisma.$executeRawUnsafe("UPDATE `Challenge` SET `prizeCurrency` = 'USD'");
+    await prisma.$executeRawUnsafe(SQL_CHECK_MONEDA);
+  }
+}
+
 describe("la moneda del total", () => {
   it("con una sola moneda, el total la DICE", async () => {
     await crearReto({ premio: 10_000, patrocinado: true, bps: 2500 });
@@ -277,27 +300,29 @@ describe("la moneda del total", () => {
     expect(t.totalCents).toBe(37_500);
   });
 
-  it("con dos monedas NO hay total: `moneda` se queda en `null`", async () => {
-    await crearReto({ premio: 10_000, patrocinado: true, bps: 2500 });
-    await crearReto({ premio: 20_000, patrocinado: true, bps: 2500, moneda: "EUR" });
+  it("con dos monedas NO hay total: `moneda` se queda en `null`", () =>
+    conOtraMonedaPosible(async () => {
+      await crearReto({ premio: 10_000, patrocinado: true, bps: 2500 });
+      await crearReto({ premio: 20_000, patrocinado: true, bps: 2500, moneda: "EUR" });
 
-    const t = await totalesPatrocinios(prisma, TODAS_LAS_MARCAS);
+      const t = await totalesPatrocinios(prisma, TODAS_LAS_MARCAS);
 
-    expect(t.monedas, "el agregado no se ha enterado de que hay dos monedas").toBe(2);
-    expect(t.moneda, "con dos monedas, elegir una sería etiquetar mal la suma").toBeNull();
-    // La suma SE CALCULA igual (no se puede devolver `null` sin inventar otro contrato), y por eso
-    // quien la pinta tiene que mirar `monedas` antes. Lo fija el test de la pantalla, abajo.
-    expect(t.retos).toBe(2);
-  });
+      expect(t.monedas, "el agregado no se ha enterado de que hay dos monedas").toBe(2);
+      expect(t.moneda, "con dos monedas, elegir una sería etiquetar mal la suma").toBeNull();
+      // La suma SE CALCULA igual (no se puede devolver `null` sin inventar otro contrato), y por eso
+      // quien la pinta tiene que mirar `monedas` antes. Lo fija el test de la pantalla, abajo.
+      expect(t.retos).toBe(2);
+    }));
 
-  it("y la moneda del total es la MISMA que la de las filas", async () => {
-    await crearReto({ premio: 10_000, patrocinado: true, bps: 2500, moneda: "EUR" });
+  it("y la moneda del total es la MISMA que la de las filas", () =>
+    conOtraMonedaPosible(async () => {
+      await crearReto({ premio: 10_000, patrocinado: true, bps: 2500, moneda: "EUR" });
 
-    const t = await totalesPatrocinios(prisma, TODAS_LAS_MARCAS);
-    const fila = (await listarPatrocinios(prisma, TODAS_LAS_MARCAS)).filas[0]!;
+      const t = await totalesPatrocinios(prisma, TODAS_LAS_MARCAS);
+      const fila = (await listarPatrocinios(prisma, TODAS_LAS_MARCAS)).filas[0]!;
 
-    expect(t.moneda).toBe(fila.moneda);
-  });
+      expect(t.moneda).toBe(fila.moneda);
+    }));
 });
 
 /**

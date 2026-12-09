@@ -92,6 +92,7 @@ export async function TarjetaVertical({
                     <Marcador
                       idioma={idioma}
                       cents={reto.premioCents}
+                      currency={reto.prizeCurrency}
                       deadlineMs={reto.deadlineMs}
                       tamano="lista"
                       textoAbreEn={tmar("abreEn")}

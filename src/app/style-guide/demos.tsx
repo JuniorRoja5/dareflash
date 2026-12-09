@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_CURRENCY } from "@/config/constants";
 import { useEffect, useState } from "react";
 
 import { ContadorVotos } from "@/components/ui/contador-votos";
@@ -53,6 +54,7 @@ export function MarcadorEnVivo({
     <Marcador
       idioma={idioma}
       cents={cents}
+      currency={DEFAULT_CURRENCY}
       deadlineMs={deadlineMs}
       tamano={tamano}
       textoAbreEn={t("abreEn")}

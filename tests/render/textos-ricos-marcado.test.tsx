@@ -45,6 +45,7 @@ const RETO: RetoPortada = {
   participantes: 2,
   votos: 5,
   premioCents: 5000,
+  prizeCurrency: "USD",
   deadlineMs: Date.now() + 5 * 86_400_000,
   startsAtMs: Date.now() - 86_400_000,
   soloVip: false,

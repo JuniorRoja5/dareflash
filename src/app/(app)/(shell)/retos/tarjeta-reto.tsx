@@ -143,6 +143,7 @@ export function TarjetaReto({
             <Marcador
               idioma={idioma}
               cents={reto.premioCents}
+              currency={reto.prizeCurrency}
               deadlineMs={cuenta.objetivoMs}
               hacia={cuenta.fase === "proximamente" ? "apertura" : "cierre"}
               tamano="lista"

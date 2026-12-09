@@ -227,8 +227,28 @@ describe("la moneda se comprueba ANTES del importe", () => {
     // van en la misma moneda. Convertir "a ojo" o acreditar igual daría un saldo que parece dinero y
     // no lo es. Se deja sin pagar, y sin `premiadosEn` el barrido lo seguirá intentando — que es lo
     // que hace que alguien se entere.
-    const reto = await crearReto({ premio: 5000, moneda: "EUR" });
+    //
+    // DESDE LA PMO un RETO no puede estar en otra moneda (CHECK `Challenge_prizeCurrency_catalogo`),
+    // pero el cierre lee la moneda del RESULTADO congelado, que no tiene CHECK: es la defensa en
+    // profundidad que se prueba aquí. El estado se construye como lo dejaría un cierre que hubiera
+    // congelado otra moneda: reto cerrado sin `premiadosEn` y su resultado en EUR. El barrido lo
+    // retoma (paso 2) y tiene que negarse a pagarlo.
+    const reto = await crearReto({ premio: 5000 });
     const g = await participar(reto.id, 3);
+    await prisma.challenge.update({
+      where: { id: reto.id },
+      data: { status: "CLOSED", closedAt: new Date(), motivoCierre: "CON_GANADORES" },
+    });
+    await prisma.challengeResult.create({
+      data: {
+        challengeId: reto.id,
+        userId: g.userId,
+        submissionId: g.submissionId,
+        rank: 1,
+        prizeAmountCents: 5000,
+        currency: "EUR",
+      },
+    });
 
     await cerrarRetoVencido(prisma, reto.id);
 

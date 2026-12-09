@@ -218,7 +218,7 @@ describe("perfil público contra la BD real", () => {
         slug: "reto",
         publicCode: generarPublicCode(),
         category: "fitness",
-        prizeCurrency: "EUR",
+        prizeCurrency: "USD",
         startsAt: new Date(),
         deadline: new Date(Date.now() + 1000),
         createdById: u.id,
@@ -231,7 +231,7 @@ describe("perfil público contra la BD real", () => {
         userId: u.id,
         submissionId: "sub-libre",
         rank: 1,
-        currency: "EUR",
+        currency: "USD",
       },
     });
 

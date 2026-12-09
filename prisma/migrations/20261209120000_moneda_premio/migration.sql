@@ -1,0 +1,12 @@
+-- PMO · LA MONEDA DEL PREMIO, SOLO DEL CATÁLOGO (decisión de Junior, 9 dic 2026).
+--
+-- El cierre solo sabe pagar USD: un premio en otra moneda quedaría congelado sin acreditarse. Este
+-- CHECK repite en la BD el catálogo `MONEDAS_PREMIO` de `src/config/constants.ts` (y
+-- `tests/moneda-premio.test.ts` falla si dejan de coincidir): una moneda fuera de él no entra ni por la
+-- app (`camposDeReto`) ni por un INSERT o UPDATE a mano. Prisma no modela los CHECK, así que no lo ve
+-- ni lo cuenta como deriva. Si el catálogo crece, el CHECK se cambia en SU migración.
+--
+-- Aditiva: no toca ninguna fila. Si quedara un reto con otra moneda, el ALTER FALLA (MariaDB comprueba
+-- las filas existentes al añadir el CHECK) y la migración no se aplica: antes de desplegar se mira con
+-- la SELECT del informe.
+ALTER TABLE `Challenge` ADD CONSTRAINT `Challenge_prizeCurrency_catalogo` CHECK (`prizeCurrency` IN ('USD'));

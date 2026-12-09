@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@/config/constants";
 import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import { TextosProvider } from "@/components/textos-provider";
@@ -422,7 +423,12 @@ export default async function StyleGuide() {
             {(["lista", "tarjeta", "heroe"] as const).map((t, i) => (
               <div key={t}>
                 <p className="mb-2 text-2xs uppercase tracking-widest text-text-dim">{t}</p>
-                <ImportePremio idioma={idioma} cents={[2000, 25000, 125000][i]!} tamano={t} />
+                <ImportePremio
+                  idioma={idioma}
+                  cents={[2000, 25000, 125000][i]!}
+                  currency={DEFAULT_CURRENCY}
+                  tamano={t}
+                />
               </div>
             ))}
           </div>
