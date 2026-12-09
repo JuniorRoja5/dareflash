@@ -6,7 +6,11 @@
 -- app (`camposDeReto`) ni por un INSERT o UPDATE a mano. Prisma no modela los CHECK, así que no lo ve
 -- ni lo cuenta como deriva. Si el catálogo crece, el CHECK se cambia en SU migración.
 --
--- Aditiva: no toca ninguna fila. Si quedara un reto con otra moneda, el ALTER FALLA (MariaDB comprueba
--- las filas existentes al añadir el CHECK) y la migración no se aplica: antes de desplegar se mira con
--- la SELECT del informe.
-ALTER TABLE `Challenge` ADD CONSTRAINT `Challenge_prizeCurrency_catalogo` CHECK (`prizeCurrency` IN ('USD'));
+-- LA COMPARACIÓN ES BINARIA (`COLLATE utf8mb4_bin`): la columna está en `utf8mb4_unicode_ci`, que no
+-- distingue mayúsculas, así que un `IN ('USD')` a secas dejaba entrar 'usd'. Y el cierre compara
+-- exacto (`!== DEFAULT_CURRENCY`): ese premio se habría quedado sin pagar.
+--
+-- Aditiva: no toca ninguna fila. Si quedara un reto con otra moneda (o en minúsculas), el ALTER FALLA
+-- (MariaDB comprueba las filas existentes al añadir el CHECK) y la migración no se aplica: antes de
+-- desplegar se mira con la SELECT del informe.
+ALTER TABLE `Challenge` ADD CONSTRAINT `Challenge_prizeCurrency_catalogo` CHECK (`prizeCurrency` COLLATE utf8mb4_bin IN ('USD'));

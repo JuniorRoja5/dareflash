@@ -289,7 +289,7 @@ describe("3 · solo las monedas de MONEDAS_PREMIO", () => {
     // ANCLADO al principio de la línea (`^`, con `m`): sin el ancla, la sentencia comentada
     // (`-- ALTER TABLE …`) también casaba y el test seguía verde con el CHECK quitado.
     const m = sql.match(
-      /^ALTER TABLE `Challenge` ADD CONSTRAINT `Challenge_prizeCurrency_catalogo` CHECK \(`prizeCurrency` IN \(([^)]*)\)\);$/m,
+      /^ALTER TABLE `Challenge` ADD CONSTRAINT `Challenge_prizeCurrency_catalogo` CHECK \(`prizeCurrency` COLLATE utf8mb4_bin IN \(([^)]*)\)\);$/m,
     );
     expect(m, "no está el CHECK de la moneda").not.toBeNull();
     const enLaMigracion = m![1]!.split(",").map((s) => s.trim().replace(/^'|'$/g, ""));
@@ -345,6 +345,14 @@ describe("3 · solo las monedas de MONEDAS_PREMIO", () => {
       ).rejects.toThrow(/Challenge_prizeCurrency_catalogo|CONSTRAINT/);
       const fila = await prisma.challenge.findUniqueOrThrow({ where: { id } });
       expect(fila.prizeCurrency).toBe("USD");
+    });
+
+    it("y en minúsculas tampoco: la columna no distingue mayúsculas, el CHECK sí", async () => {
+      // `utf8mb4_unicode_ci` da 'usd' = 'USD'; el cierre compara exacto y no pagaría ese premio.
+      await expect(reto("mon00003", "usd")).rejects.toThrow(
+        /Challenge_prizeCurrency_catalogo|CONSTRAINT/,
+      );
+      expect(await prisma.challenge.count()).toBe(0);
     });
   });
 });
