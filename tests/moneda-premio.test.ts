@@ -286,8 +286,10 @@ describe("3 · solo las monedas de MONEDAS_PREMIO", () => {
       path.join(RAIZ, "prisma/migrations/20261209120000_moneda_premio/migration.sql"),
       "utf8",
     );
+    // ANCLADO al principio de la línea (`^`, con `m`): sin el ancla, la sentencia comentada
+    // (`-- ALTER TABLE …`) también casaba y el test seguía verde con el CHECK quitado.
     const m = sql.match(
-      /ADD CONSTRAINT `Challenge_prizeCurrency_catalogo` CHECK \(`prizeCurrency` IN \(([^)]*)\)\)/,
+      /^ALTER TABLE `Challenge` ADD CONSTRAINT `Challenge_prizeCurrency_catalogo` CHECK \(`prizeCurrency` IN \(([^)]*)\)\);$/m,
     );
     expect(m, "no está el CHECK de la moneda").not.toBeNull();
     const enLaMigracion = m![1]!.split(",").map((s) => s.trim().replace(/^'|'$/g, ""));
