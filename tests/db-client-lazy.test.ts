@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const savedEnv = { ...process.env };
 
 function limpiarSingleton() {
-  delete (globalThis as unknown as { prisma?: unknown }).prisma;
+  Reflect.deleteProperty(globalThis, "prisma");
 }
 
 describe("prisma Proxy: pereza", () => {

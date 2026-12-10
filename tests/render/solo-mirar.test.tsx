@@ -47,16 +47,22 @@ beforeAll(() => {
     observe(): void {}
     disconnect(): void {}
   }
-  (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = IO;
+  vi.stubGlobal("IntersectionObserver", IO);
   // Los comentarios se piden al montar: una lista vacía basta (aquí se prueba la caja, no la lista).
-  globalThis.fetch = vi.fn(
-    async () =>
-      new Response(JSON.stringify({ items: [], nextCursor: null }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
-  ) as unknown as typeof fetch;
-  window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ items: [], nextCursor: null }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    ),
+  );
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: false })),
+  );
 });
 
 /** Un vídeo que ES participación de un reto abierto: lleva todos los controles posibles. */

@@ -115,7 +115,7 @@ function clienteQueCuenta(): { db: Db; ops: string[] } {
         },
       },
     },
-  }) as unknown as Db;
+  }) as Db;
   return { db, ops };
 }
 

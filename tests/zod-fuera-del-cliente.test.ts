@@ -101,7 +101,7 @@ describe("un catálogo se escribe UNA vez, en constants.ts", () => {
   it("cada esquema acepta EXACTAMENTE su lista (mismo nombre, mismos valores, mismo orden)", () => {
     const snake = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
     const tabla = constantes as unknown as Record<string, readonly string[]>;
-    const tablaEsquemas = esquemas as unknown as Record<string, { options: readonly string[] }>;
+    const tablaEsquemas = esquemas as Record<string, { options: readonly string[] }>;
     for (const [, nombre] of llamadas) {
       const lista = tabla[`VALORES_${snake(nombre!)}`];
       expect(lista, `falta VALORES_${snake(nombre!)} en constants`).toBeDefined();
@@ -141,7 +141,7 @@ describe("esUnoDe dice lo mismo que el z.enum del servidor", () => {
   ];
 
   it("en los 40 catálogos, con cada valor, sus variantes y entradas que no son texto", () => {
-    const tablaEsquemas = esquemas as unknown as Record<
+    const tablaEsquemas = esquemas as Record<
       string,
       { options: readonly string[]; safeParse: (v: unknown) => { success: boolean } }
     >;

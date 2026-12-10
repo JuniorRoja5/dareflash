@@ -62,7 +62,7 @@ vi.mock("@/textos/servidor", async () => {
 });
 
 if (!window.matchMedia) {
-  window.matchMedia = ((consulta: string) => ({
+  window.matchMedia = (consulta: string): MediaQueryList => ({
     matches: false, // por defecto ESCRITORIO; un test que quiera móvil lo sobrescribe explícitamente
     media: consulta,
     onchange: null,
@@ -71,5 +71,5 @@ if (!window.matchMedia) {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
-  })) as unknown as typeof window.matchMedia;
+  });
 }

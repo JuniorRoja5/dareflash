@@ -72,7 +72,7 @@ const FICHEROS = [
   "src/config/constants.ts",
 ].sort();
 
-const C = constantes as unknown as Record<string, unknown>;
+const C = constantes as Record<string, unknown>;
 const API = (es as unknown as Record<string, Record<string, unknown> | undefined>)["api"] ?? {};
 const resolutores = {
   constante: (n: string) => (typeof C[n] === "string" ? (C[n] as string) : undefined),

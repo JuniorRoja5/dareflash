@@ -52,7 +52,7 @@ beforeAll(() => {
     observe(): void {}
     disconnect(): void {}
   }
-  (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = IO;
+  vi.stubGlobal("IntersectionObserver", IO);
 });
 
 async function montar(puntos: number) {

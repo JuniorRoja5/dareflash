@@ -57,7 +57,7 @@ type Proyecto = {
     sequence?: { groupOrder?: number };
   };
 };
-const proyectos = (config as unknown as { test: { projects: Proyecto[] } }).test.projects;
+const proyectos = (config as { test: { projects: Proyecto[] } }).test.projects;
 const proyecto = (nombre: string) => {
   const p = proyectos.find((x) => x.test.name === nombre);
   if (!p) throw new Error(`no hay proyecto «${nombre}» en vitest.config.ts`);

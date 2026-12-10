@@ -111,17 +111,19 @@ describe("puerta encendida: primero la identidad", () => {
   it("la pregunta falla (sin red, o la API responde con error) → la subida (decide la API)", async () => {
     // Sin red: el `getJson` DE VERDAD, sobre un `fetch` que rechaza.
     const real = await vi.importActual<typeof import("@/lib/cliente-http")>("@/lib/cliente-http");
-    const fetchOriginal = globalThis.fetch;
-    globalThis.fetch = vi.fn(async () => {
-      throw new TypeError("sin red");
-    }) as unknown as typeof fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("sin red");
+      }),
+    );
     mocks.getJson.mockImplementation((url: string) => real.getJson(url));
     try {
       render(<BotonParticipar {...props} frasesIdentidad={FRASES} />);
       await pulsar();
       expect(screen.getByTestId("modal-subida")).toBeTruthy();
     } finally {
-      globalThis.fetch = fetchOriginal;
+      vi.unstubAllGlobals();
     }
     cleanup();
 

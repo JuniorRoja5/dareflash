@@ -393,24 +393,23 @@ describe("/crear y la ventana de subir", () => {
     Object.defineProperty(f, "size", { value: bytes });
     return f;
   };
-  /** jsdom no carga vídeo: un `<video>` falso que «lee» la duración que se le diga. */
+  /**
+   * jsdom no carga vídeo: un `<video>` DE VERDAD de jsdom al que se le fija la duración y que, al
+   * recibir `src`, dispara `loadedmetadata`. Antes era un objeto suelto pasado por `as unknown as
+   * HTMLElement`, que dejaba de parecerse a un `<video>` sin que nada lo notara.
+   */
   const conDuracion = (segundos: number) => {
     const crear = document.createElement.bind(document);
     vi.spyOn(document, "createElement").mockImplementation(
       (tag: string, o?: ElementCreationOptions) => {
-        if (tag !== "video") return crear(tag, o);
-        const falso = {
-          preload: "",
-          duration: segundos,
-          onloadedmetadata: null as null | (() => void),
-          onerror: null,
-          removeAttribute() {},
-          load() {},
-          set src(_v: string) {
-            setTimeout(() => falso.onloadedmetadata?.(), 0);
-          },
-        };
-        return falso as unknown as HTMLElement;
+        const el = crear(tag, o);
+        if (!(el instanceof HTMLVideoElement)) return el;
+        Object.defineProperty(el, "duration", { value: segundos });
+        Object.defineProperty(el, "load", { value: () => {} });
+        Object.defineProperty(el, "src", {
+          set: () => setTimeout(() => el.dispatchEvent(new Event("loadedmetadata")), 0),
+        });
+        return el;
       },
     );
   };

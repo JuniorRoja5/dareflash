@@ -392,7 +392,7 @@ describe("2 · el script", () => {
           return query(args);
         },
       },
-    }) as unknown as PrismaClient;
+    }) as PrismaClient;
     const r = await rotarPagosSecret(conCarrera, { modo: "REAL", log: () => {} });
     expect(r.PaymentMethod.cambiadas).toBe(1);
     const m = await prisma.paymentMethod.findUniqueOrThrow({ where: { id: metodos[0]! } });
@@ -500,7 +500,7 @@ describe("5 · la tabla de consultas de guardar un método", () => {
           return query(args);
         },
       },
-    }) as unknown as PrismaClient;
+    }) as PrismaClient;
     H.env = env;
     const r = await guardarMetodoPago(contado, {
       userId: pedro,

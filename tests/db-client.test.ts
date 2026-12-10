@@ -38,7 +38,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await prisma.$disconnect();
-  delete (globalThis as unknown as { prisma?: unknown }).prisma;
+  Reflect.deleteProperty(globalThis, "prisma");
   process.env = { ...savedEnv };
 });
 

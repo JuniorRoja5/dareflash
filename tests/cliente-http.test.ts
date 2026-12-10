@@ -12,10 +12,14 @@ import { delCsrf, patchJsonCsrf, postJson, postJsonCsrf } from "../src/lib/clien
 
 type Handler = (url: string, init?: RequestInit) => Promise<unknown>;
 
+/** El `fetch` falso de la prueba en curso, con su tipo: de aquí se leen las llamadas. */
+let fetchFalso = vi.fn<(url: string | URL | Request, init?: RequestInit) => Promise<unknown>>();
+
 function mockFetch(handler: Handler): void {
-  global.fetch = vi.fn((url: string | URL | Request, init?: RequestInit) =>
+  fetchFalso = vi.fn((url: string | URL | Request, init?: RequestInit) =>
     handler(String(url), init),
-  ) as unknown as typeof fetch;
+  );
+  vi.stubGlobal("fetch", fetchFalso);
 }
 
 function res(status: number, body: unknown, parsea = true): unknown {
@@ -31,9 +35,7 @@ function res(status: number, body: unknown, parsea = true): unknown {
 
 /** Devuelve el `init` de la n-esima llamada a fetch. */
 function initDe(n: number): RequestInit {
-  const calls = (global.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock
-    .calls;
-  return calls[n]![1];
+  return fetchFalso.mock.calls[n]![1] ?? {};
 }
 function cab(init: RequestInit): Record<string, string> {
   return (init.headers ?? {}) as Record<string, string>;
@@ -41,6 +43,7 @@ function cab(init: RequestInit): Record<string, string> {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("cliente-http", () => {

@@ -56,7 +56,7 @@ function marcas(t: Texto): Record<string, number> {
   return c;
 }
 
-const ES = claves(es as unknown as Dic);
+const ES = claves(es as Dic);
 
 /**
  * Los parámetros que rellena la PLANTILLA sin que nadie los pase (`valoresDe`): la marca y la edad mínima
@@ -64,8 +64,8 @@ const ES = claves(es as unknown as Dic);
  */
 const GLOBALES = ["marca", "edad"];
 const TRADUCCIONES = [
-  ["en", claves(en as unknown as Dic), en.__idioma],
-  ["de", claves(de as unknown as Dic), de.__idioma],
+  ["en", claves(en as Dic), en.__idioma],
+  ["de", claves(de as Dic), de.__idioma],
 ] as const;
 
 /**

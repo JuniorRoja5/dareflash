@@ -77,7 +77,7 @@ beforeAll(() => {
         return query(args);
       },
     },
-  }) as unknown as PrismaClient;
+  }) as PrismaClient;
   H.prisma = db;
 });
 afterAll(async () => {

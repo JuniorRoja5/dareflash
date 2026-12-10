@@ -67,6 +67,11 @@ function naceHaceMenosUnDia(anios: number): string {
   return f.toISOString().slice(0, 10);
 }
 
+/** La forma de la respuesta de la API (`{ error: { code, message } }` si falla). */
+interface RespuestaApi {
+  error?: { code?: string; message?: string };
+}
+
 async function alta(cuerpo: Record<string, unknown>) {
   const res = await registerPOST(
     new Request("http://test/api/auth/register", {
@@ -75,7 +80,7 @@ async function alta(cuerpo: Record<string, unknown>) {
       body: JSON.stringify(cuerpo),
     }),
   );
-  return { status: res.status, body: (await res.json()) as Record<string, never> };
+  return { status: res.status, body: (await res.json()) as RespuestaApi };
 }
 
 const bueno = (extra: Record<string, unknown> = {}) => ({
@@ -103,7 +108,7 @@ describe("la frontera", () => {
 
   it("y el copy es humano, no un código ni un número suelto", async () => {
     const { body } = await alta(bueno({ birthDate: naceHaceMenosUnDia(EDAD_MIN_USO) }));
-    const msg = (body as unknown as { error: { message: string } }).error.message;
+    const msg = body.error?.message ?? "";
     expect(msg).toMatch(/mayor de edad/i);
     // Y NO promete ni sugiere que haya una verificación detrás.
     expect(msg).not.toMatch(/verific/i);

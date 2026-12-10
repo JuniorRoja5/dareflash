@@ -293,7 +293,7 @@ describe("el aviso del fichero de IP", () => {
     const adapter = {
       name: "test",
       send: async (m: EmailMessage) => void enviados.push(m),
-    } as unknown as EmailAdapter;
+    } as EmailAdapter;
     let fecha: number | null = AHORA.getTime() - 61 * DIA;
     const revisar = () =>
       revisarFicheroGeoIp(prisma, {
