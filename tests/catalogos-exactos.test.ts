@@ -28,6 +28,7 @@ import type { PrismaClient } from "../src/generated/prisma/client";
 import { IDIOMAS } from "../src/lib/formato";
 import { generarPublicCode } from "../src/server/services/reto-codigo";
 
+import { CATALOGOS_PCK2, FORMAS } from "./helpers/catalogos-bd";
 import { valoresDelCheck } from "./helpers/checks";
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 
@@ -76,6 +77,10 @@ describe("1 · todo CHECK que compara texto lo hace en binario", () => {
     // Control: la consulta ve los CHECK de catálogo (si mirara otra base de datos, saldría vacía y verde).
     const nombres = filas.map((f) => f.CONSTRAINT_NAME);
     for (const n of Object.keys(CATALOGOS)) expect(nombres).toContain(n);
+    // Y los de la PCK2 (catálogos y formas): el detector los mira igual que a los de la PCK.
+    for (const n of [...Object.keys(CATALOGOS_PCK2), ...Object.keys(FORMAS)]) {
+      expect(nombres).toContain(n);
+    }
     expect(nombres).toContain("PaymentMethod_ibanHuella_forma");
     expect(nombres).toContain("IbanHuella_huella_forma");
 

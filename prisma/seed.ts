@@ -100,7 +100,9 @@ async function main() {
     },
   });
 
-  // --- Reto de ejemplo con emoji en titulo y categoria. ---
+  // --- Reto de ejemplo con emoji en el titulo (verifica utf8mb4). La categoria es una CLAVE de
+  // `CATEGORIES`: antes llevaba la etiqueta con su emoji ("🎭 Humor"), que ninguna pantalla reconocia y
+  // que el CHECK `Challenge_category_catalogo` (PCK2) ya no deja entrar. ---
   const existente = await prisma.challenge.findFirst({
     where: { title: "🏋️ Reto de ejemplo" },
   });
@@ -111,7 +113,7 @@ async function main() {
         slug: slugDesdeTitulo("🏋️ Reto de ejemplo") || "reto-de-ejemplo",
         publicCode: generarPublicCode(),
         description: "Reto de desarrollo con emoji para verificar utf8mb4.",
-        category: "🎭 Humor",
+        category: "humor",
         status: "PUBLISHED",
         prizeAmountCents: 2000, // $20.00 en centimos
         prizeCurrency: DEFAULT_CURRENCY,

@@ -20,6 +20,7 @@ import { DAREUP_HISTORIAL_PAGINA, RAZON_BOOST_COMPRA } from "../src/config/const
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { boostsComprados, miHistorialBoosts } from "../src/server/services/boost-historial";
 
+import { sinCheck } from "./helpers/checks";
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 
 let prisma: PrismaClient;
@@ -111,9 +112,24 @@ describe("lo que el dueño ve de cada movimiento", () => {
 });
 
 describe("la moneda llega normalizada, o no llega", () => {
+  /**
+   * Desde la PCK2 la base de datos ya no deja escribir otra moneda que 'USD' (`BoostLedger_currency_
+   * catalogo`); la normalización de la lectura sigue siendo la defensa si una fila vieja o escrita a mano
+   * se cuela, así que se prueba sin el CHECK (y se repone con el SQL de su migración).
+   */
+  const sinElCheck = (caso: () => Promise<void>) =>
+    sinCheck(
+      prisma,
+      "BoostLedger_currency_catalogo",
+      ["DELETE FROM `BoostLedger` WHERE `currency` COLLATE utf8mb4_bin <> 'USD'"],
+      caso,
+    );
+
   it("en minúsculas sube a mayúsculas", async () => {
-    await movimiento({ currency: "usd" });
-    expect((await miHistorialBoosts(prisma, userId)).items[0]?.moneda).toBe("USD");
+    await sinElCheck(async () => {
+      await movimiento({ currency: "usd" });
+      expect((await miHistorialBoosts(prisma, userId)).items[0]?.moneda).toBe("USD");
+    });
   });
 
   it.each(["", "US", "12 ", "€"])(
@@ -121,11 +137,13 @@ describe("la moneda llega normalizada, o no llega", () => {
     async (currency) => {
       // Si esto llegara tal cual, `Intl.NumberFormat` LANZARÍA al pintarlo: un 500 en el render del
       // servidor por una sola fila rara.
-      await movimiento({ currency });
-      const [m] = (await miHistorialBoosts(prisma, userId)).items;
-      expect(m?.moneda).toBeNull();
-      // El importe sigue ahí: es la VISTA la que decide no pintar una cifra sin su moneda.
-      expect(m?.importeCents).toBe(1500);
+      await sinElCheck(async () => {
+        await movimiento({ currency });
+        const [m] = (await miHistorialBoosts(prisma, userId)).items;
+        expect(m?.moneda).toBeNull();
+        // El importe sigue ahí: es la VISTA la que decide no pintar una cifra sin su moneda.
+        expect(m?.importeCents).toBe(1500);
+      });
     },
   );
 });

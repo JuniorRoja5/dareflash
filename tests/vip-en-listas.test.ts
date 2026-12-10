@@ -28,6 +28,7 @@ import { feedPublicado } from "../src/server/services/feed";
 import { rankingMensual } from "../src/server/services/ranking";
 import { registrarSuscripcion } from "../src/server/services/vip";
 
+import { sinCheck } from "./helpers/checks";
 import { crearUsuario, createTestPrisma, nombreBdWorker, resetDb, urlBdTest } from "./helpers/db";
 
 let prisma: PrismaClient;
@@ -95,6 +96,19 @@ async function consultasDe(fn: (db: PrismaClient) => Promise<unknown>): Promise<
 
 const deSuscripcion = (consultas: string[]): string[] =>
   consultas.filter((q) => /Subscription/i.test(q));
+
+/**
+ * Desde la PCK2 la base de datos no deja escribir un color fuera del catálogo (`User_colorNombre_catalogo`).
+ * La defensa de la lectura sigue siendo la segunda capa (si el CHECK se quita o se cuela una fila de
+ * antes), así que el caso que la prueba corre sin el CHECK y lo repone al acabar.
+ */
+const sinElCatalogo = (caso: () => Promise<void>) =>
+  sinCheck(
+    prisma,
+    "User_colorNombre_catalogo",
+    ["UPDATE `User` SET `colorNombre` = NULL WHERE `colorNombre` = 'oro'"],
+    caso,
+  );
 
 describe("SIN N+1: una consulta de VIP por página, no una por fila", () => {
   it("CINCO autores, todos VIP: UNA consulta a Subscription", async () => {
@@ -291,20 +305,21 @@ describe("el color viaja con la fila, y es la CLAVE", () => {
     expect(items[0]!.colorNombre).not.toMatch(/^#/);
   });
 
-  it("una clave RETIRADA viaja igual, y es el componente quien no la pinta", async () => {
-    // La columna es texto libre a ojos de la BD, así que puede traer una clave de un set anterior
-    // —"oro" salió del catálogo— o cualquier cosa escrita a mano. El servicio NO la limpia: la
-    // limpieza en el servicio sería una segunda verdad sobre qué colores existen, y la verdad
-    // vive en el catálogo. Quien la descarta es `colorDeNombre`, al pintar.
-    const quien = await crearUsuario(prisma, { username: "clave_retirada" });
-    await prisma.user.update({ where: { id: quien }, data: { colorNombre: "oro" } });
-    await suscribir(quien, { vigente: true });
-    await publicar(quien, 1);
+  it("una clave RETIRADA viaja igual, y es el componente quien no la pinta", () =>
+    sinElCatalogo(async () => {
+      // Una clave de un set anterior —"oro" salió del catálogo— o cualquier cosa escrita a mano (sin
+      // el CHECK, que es como corre este caso). El servicio NO la limpia: la
+      // limpieza en el servicio sería una segunda verdad sobre qué colores existen, y la verdad
+      // vive en el catálogo. Quien la descarta es `colorDeNombre`, al pintar.
+      const quien = await crearUsuario(prisma, { username: "clave_retirada" });
+      await prisma.user.update({ where: { id: quien }, data: { colorNombre: "oro" } });
+      await suscribir(quien, { vigente: true });
+      await publicar(quien, 1);
 
-    const { items } = await feedPublicado(prisma, { firmar, ahora: AHORA });
-    expect(items[0]!.autorVip).toBe(true);
-    expect(items[0]!.colorNombre).toBe("oro");
-  });
+      const { items } = await feedPublicado(prisma, { firmar, ahora: AHORA });
+      expect(items[0]!.autorVip).toBe(true);
+      expect(items[0]!.colorNombre).toBe("oro");
+    }));
 
   it("y viaja aunque la suscripción esté vencida: lo que caduca es verla, no la elección", async () => {
     // Si el servicio borrara el color al no ser VIP, volver a suscribirse perdería la elección de

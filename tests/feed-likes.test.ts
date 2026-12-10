@@ -48,7 +48,7 @@ async function crearVideo(): Promise<string> {
       userId: autor,
       bunnyVideoId: `bunny-fl-${n}-${Date.now()}`,
       status: "PUBLISHED",
-      category: "RETOS",
+      category: "retos",
       title: `video ${n}`,
     },
     select: { id: true },

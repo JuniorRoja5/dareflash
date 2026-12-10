@@ -43,7 +43,7 @@ async function videoConComentario(): Promise<{ videoId: string; commentId: strin
       userId: autor,
       bunnyVideoId: `bunny-aviso-${Date.now()}`,
       status: "PUBLISHED",
-      category: "RETOS",
+      category: "retos",
     },
     select: { id: true },
   });

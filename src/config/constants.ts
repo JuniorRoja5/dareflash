@@ -1807,6 +1807,9 @@ export const VALORES_JOB_TYPE = [
   // aplica lo que diga EN ESE MOMENTO (nunca el evento que la encoló) y borra la sesión en Didit.
   // Idempotente de verdad (GET + escritura condicional + DELETE con el 404 como hecho) -> REQUEUE.
   "VERIFICACION_SINCRONIZAR",
+  // El regalo semanal de Boost a los VIP (Fase 8): el registro lo tenía y esta unión no (PCK2, lo vio
+  // el censo de escrituras de `Job.type`).
+  "VIP_BOOST_SEMANAL",
 ] as const;
 export type JobType = (typeof VALORES_JOB_TYPE)[number];
 
@@ -2346,6 +2349,89 @@ export const VALORES_AUDIT_ACCION_RETO_SOLICITUD = [
   "RETO_PAGO_RECIBIDO",
 ] as const;
 export type AuditAccionRetoSolicitud = (typeof VALORES_AUDIT_ACCION_RETO_SOLICITUD)[number];
+
+/**
+ * ┌─ LAS COLUMNAS QUE CRECEN CON CADA FUNCIÓN, SIN CHECK Y CON CENSO (PCK2) ───────────────────────────┐
+ * │ `AuditLog.action` y `targetType`, `Job.type` y los `refType` de los ledgers no llevan CHECK en la   │
+ * │ base de datos a propósito: cada acción, cada job y cada referencia nuevos obligarían a una          │
+ * │ migración. Su red es `tests/catalogos-sin-check`: cada sitio que los escribe se localiza por AST y  │
+ * │ el comprobador de tipos dice qué valores puede llevar; tienen que ser literales de ESTA unión. Un   │
+ * │ `string` suelto (un parámetro sin tipar) es rojo con su fichero y su línea, aunque hoy valga bien.  │
+ * │ Un valor nuevo entra aquí, en la misma pieza que lo escribe.                                        │
+ * └────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ */
+export const VALORES_AUDIT_ACCION = [
+  ...VALORES_AUDIT_ACCION_CUENTA,
+  ...VALORES_AUDIT_ACCION_EMPRESA,
+  ...VALORES_AUDIT_ACCION_RETO_SOLICITUD,
+  // Los scripts de administración (crear el primer admin, restablecer su contraseña).
+  "ADMIN_BOOTSTRAP",
+  "ADMIN_PASSWORD_RESET",
+  // Moderación y vídeo.
+  "AUTO_OCULTO_UMBRAL",
+  "VIDEO_OBJETO_INEXISTENTE",
+  "PUBLICIDAD_RETIRADA",
+  "PUBLICIDAD_ABSUELTA",
+  // Dinero.
+  "WALLET_PRIZE_CREDIT",
+  "WALLET_ADJUST",
+  "WALLET_EXPORT",
+  "WITHDRAWAL_TRANSITION",
+  "SPONSOR_EXPORT",
+  // El titular y el IBAN (PV4).
+  "TITULAR_APROBADO",
+  "TITULAR_RECHAZADO",
+  "IBAN_DESLIGADO",
+  // Retos y portada.
+  "CHALLENGE_REOPEN",
+  "PORTADA_DESTACADO_MARCADO",
+  "PORTADA_DESTACADO_QUITADO",
+] as const;
+export type AuditAccion = (typeof VALORES_AUDIT_ACCION)[number];
+
+/** A qué apunta una fila de `AuditLog` (`targetType`). */
+export const VALORES_AUDIT_TARGET = [
+  "USER",
+  "EMPRESA",
+  "VIDEO",
+  "COMMENT",
+  "PUBLICIDAD",
+  "RETO_SOLICITUD",
+  "CHALLENGE",
+  "PAYMENT_METHOD",
+  "WITHDRAWAL",
+  // Una exportación (CSV del monedero o de patrocinios): no apunta a una fila, sino a la descarga.
+  "EXPORT",
+] as const;
+export type AuditTarget = (typeof VALORES_AUDIT_TARGET)[number];
+
+/** `PointsLedger.refType`: a qué apunta un movimiento de puntos. */
+export const VALORES_REF_PUNTOS = ["USER", "CHALLENGE", "VIDEO", "ADMIN"] as const;
+/** `WalletLedger.refType`. `ADMIN` es `REF_WALLET_AJUSTE_ADMIN`. */
+export const VALORES_REF_WALLET = [
+  "CHALLENGE",
+  "ADMIN",
+  "WITHDRAWAL",
+  "WITHDRAWAL_REFUND",
+] as const;
+/** `BoostLedger.refType`: `REF_BOOST_STRIPE`, `REF_BOOST_ACTIVACION`, `REF_BOOST_VIP` y el ajuste. */
+export const VALORES_REF_BOOST = [
+  "STRIPE_PAYMENT",
+  "BOOST_ACTIVATION",
+  "VIP_SUBSCRIPTION",
+  "ADMIN",
+] as const;
+/** `CreditoLedger.refType`. `STRIPE_CHECKOUT` es `REF_CREDITOS_STRIPE`. */
+export const VALORES_REF_CREDITO = ["EMPRESA", "ADMIN", "PUBLICIDAD", "STRIPE_CHECKOUT"] as const;
+
+/**
+ * LA MONEDA DE UN MOVIMIENTO DE BOOST (`BoostLedger.currency`, PCK2). Solo la lleva la COMPRA (los demás
+ * movimientos no mueven dinero: NULL). Y NO es la moneda tal como la manda Stripe, que va en minúsculas
+ * (`"usd"`): `boost-compra` contrasta la de Stripe contra la del catálogo ANTES del importe y, si cuadra,
+ * escribe la del catálogo (`DEFAULT_CURRENCY`). Así ha sido desde la primera compra (c043cf1), así que el
+ * CHECK es en mayúsculas. Si un día se guardara la de Stripe, cambia aquí y en su migración.
+ */
+export const MONEDAS_BOOST = ["USD"] as const;
 
 /**
  * CUÁNTAS PROPUESTAS PUEDE TENER UNA EMPRESA ESPERANDO A LA VEZ. Es un freno de cola, no dinero:
@@ -2910,6 +2996,20 @@ export const CIUDADES_AUTOCOMPLETAR = 10;
 export const VALORES_NIVEL_AFORO = ["CIUDAD", "ESTADO", "PAIS", "GLOBAL"] as const;
 export type NivelAforo = (typeof VALORES_NIVEL_AFORO)[number];
 export const ZONA_GLOBAL = "*";
+
+/**
+ * LA FORMA DE LOS CÓDIGOS GEOGRÁFICOS EN LA BASE DE DATOS (PCK2). No son un catálogo cerrado del código
+ * (vienen de GeoNames y de MaxMind, miles de valores), así que su CHECK es de FORMA, en binario:
+ *  - país: ISO 3166-1 alfa-2 en mayúsculas (`ES`), como lo devuelve MaxMind y lo guarda el catálogo;
+ *  - estado: el código admin1 de GeoNames con su país delante (`ES.60`), la misma forma que valida el
+ *    alta de una campaña (`publicidad.ts`);
+ *  - zona de ocupación: `CIUDAD:<id>`, `ESTADO:<código>`, `PAIS:<iso>` o `GLOBAL:*` (`zonasDeCampana`).
+ * Son expresiones de MariaDB (`REGEXP`), escritas igual en su migración (`catalogos-formatos` lo ata).
+ */
+export const FORMATO_PAIS_ISO = "^[A-Z]{2}$";
+export const FORMATO_ESTADO_CODIGO = "^[A-Z]{2}[.][A-Z0-9]{1,16}$";
+export const FORMATO_ZONA_CLAVE =
+  "^(CIUDAD:[0-9]+|ESTADO:[A-Z]{2}[.][A-Z0-9]{1,16}|PAIS:[A-Z]{2}|GLOBAL:[*])$";
 
 /**
  * La estimación se calcula con la MEDIANA de los últimos 7 días completos de `AforoZonaDia`: mediana y no

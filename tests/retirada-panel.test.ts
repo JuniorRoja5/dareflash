@@ -33,6 +33,7 @@ vi.mock("@/config/env", () => ({
 import { listarRetiradas, transicionarRetirada } from "../src/server/services/retirada-admin";
 import { solicitarRetirada } from "../src/server/services/retirada";
 
+import { sinCheck } from "./helpers/checks";
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 
 let prisma: PrismaClient;
@@ -94,6 +95,19 @@ const saldo = async (): Promise<number> =>
 
 const estadoDe = async (id: string): Promise<string> =>
   (await prisma.withdrawal.findUniqueOrThrow({ where: { id } })).status;
+
+/**
+ * Desde la PCK2 la base de datos no deja escribir un motivo de rechazo fuera del catálogo
+ * (`Withdrawal_motivoRechazo_catalogo`). La frase genérica sigue siendo la segunda capa (si el CHECK se
+ * quita o se cuela una fila de antes), así que el caso que la prueba corre sin el CHECK y lo repone.
+ */
+const sinElCatalogo = (caso: () => Promise<void>) =>
+  sinCheck(
+    prisma,
+    "Withdrawal_motivoRechazo_catalogo",
+    ["UPDATE `Withdrawal` SET `motivoRechazo` = 'OTRO' WHERE `motivoRechazo` = 'YA_NO_EXISTE'"],
+    caso,
+  );
 
 describe("la máquina de estados", () => {
   it("el camino normal: PENDING -> APPROVED -> PROCESSING -> PAID", async () => {
@@ -356,23 +370,24 @@ describe("rechazar exige decir por qué", () => {
     expect(mias.items[0]!.motivoRechazo).toBeNull();
   });
 
-  it("una clave que ya no existe cae en la frase genérica, no revienta la lista", async () => {
-    const { misRetiradas } = await import("../src/server/services/retirada");
-    const id = await pedir(7500);
-    await transicionarRetirada(prisma, {
-      retiradaId: id,
-      adminId,
-      hasta: "REJECTED",
-      motivo: MOTIVO,
-    });
-    // Un renombrado sin migrar: la fila se queda con una clave que el copy ya no conoce.
-    await prisma.withdrawal.update({ where: { id }, data: { motivoRechazo: "YA_NO_EXISTE" } });
+  it("una clave que ya no existe cae en la frase genérica, no revienta la lista", () =>
+    sinElCatalogo(async () => {
+      const { misRetiradas } = await import("../src/server/services/retirada");
+      const id = await pedir(7500);
+      await transicionarRetirada(prisma, {
+        retiradaId: id,
+        adminId,
+        hasta: "REJECTED",
+        motivo: MOTIVO,
+      });
+      // Un renombrado sin migrar: la fila se queda con una clave que el copy ya no conoce.
+      await prisma.withdrawal.update({ where: { id }, data: { motivoRechazo: "YA_NO_EXISTE" } });
 
-    const mias = await misRetiradas(prisma, userId);
-    expect(mias.items).toHaveLength(1);
-    expect(mias.items[0]!.motivoRechazo).toEqual({ tipo: "desconocido" });
-    expect(JSON.stringify(mias), "la clave cruda de la fila viajó").not.toContain("YA_NO_EXISTE");
-  });
+      const mias = await misRetiradas(prisma, userId);
+      expect(mias.items).toHaveLength(1);
+      expect(mias.items[0]!.motivoRechazo).toEqual({ tipo: "desconocido" });
+      expect(JSON.stringify(mias), "la clave cruda de la fila viajó").not.toContain("YA_NO_EXISTE");
+    }));
 
   it("el motivo también queda en la TRAZA: es la decisión que se tomó sobre su dinero", async () => {
     const id = await pedir(7500);

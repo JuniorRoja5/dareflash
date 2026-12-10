@@ -115,7 +115,8 @@ describe("el default de la columna", () => {
     const conLaColumna = readdirSync(dir)
       .filter((m) => statSync(join(dir, m)).isDirectory())
       .map((m) => join(dir, m, "migration.sql"))
-      .filter((p) => readFileSync(p, "utf8").includes("`nivelMinimo`"));
+      // La que AÑADE la columna (la PCK2 le puso después un CHECK de catálogo, que también la nombra).
+      .filter((p) => /ADD COLUMN `nivelMinimo`/.test(readFileSync(p, "utf8")));
 
     expect(conLaColumna).toHaveLength(1);
     const sql = readFileSync(conLaColumna[0]!, "utf8").replace(/^\s*--.*$/gm, "");

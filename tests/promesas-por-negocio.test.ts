@@ -44,6 +44,7 @@ import {
 import { es } from "../src/textos/es";
 import { crearT } from "../src/textos/plantilla";
 
+import { sinCheck } from "./helpers/checks";
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 
 const TIPOS = c.VALORES_TIPO_NEGOCIO;
@@ -62,6 +63,19 @@ const prohibidos = (t: TipoNegocio) => ALCANCES.filter((a) => !alcancesPermitido
 /** Alcances que el texto menciona y el negocio NO puede comprar. */
 const promesasDeMas = (texto: string, t: TipoNegocio) =>
   prohibidos(t).filter((a) => NOMBRA[a].test(texto));
+
+/**
+ * Desde la PCK2 la base de datos no deja escribir un `tipoNegocio` fuera del catálogo
+ * (`Empresa_tipoNegocio_catalogo`). Estos casos prueban la defensa del código si una fila así llega
+ * (el CHECK quitado, una fila de antes), así que corren sin el CHECK y lo reponen al acabar.
+ */
+const sinElCatalogo = (prisma: PrismaClient, caso: () => Promise<void>) =>
+  sinCheck(
+    prisma,
+    "Empresa_tipoNegocio_catalogo",
+    ["UPDATE `Empresa` SET `tipoNegocio` = 'MARCA_O_DIGITAL' WHERE `tipoNegocio` = 'XYZ'"],
+    caso,
+  );
 
 describe("la tarifa y el regalo, por tipo de negocio", () => {
   it("el detector distingue (si no, el resto no prueba nada)", () => {
@@ -239,55 +253,56 @@ describe("el correo de la verificación (con el regalo), por tipo de negocio", (
     expect(promesasDeMas(html, t)).toEqual([]);
   });
 
-  it("un tipo FUERA DEL CATÁLOGO no deshace la verificación: se completa y el correo lleva las frases públicas", async () => {
-    // Antes: `as TipoNegocio` lo daba por bueno, `ALCANCES_POR_NEGOCIO["XYZ"]` era `undefined` y la
-    // frase lanzaba DENTRO de la transacción: la empresa se quedaba sin verificar por culpa de un texto.
-    const admin = await crearUsuario(prisma);
-    const dueno = await crearUsuario(prisma);
-    await prisma.user.update({
-      where: { id: dueno },
-      data: { email: "promesas-raro@empresa.test", esCuentaEmpresa: true },
-    });
-    const e = await prisma.empresa.create({
-      data: {
-        ownerUserId: dueno,
-        nombre: "Tienda rara",
-        tipoCuenta: "EMPRESA",
-        tipoNegocio: "XYZ",
-        estado: "PENDIENTE",
-        paisIso: "ES",
-        personaContacto: "Lucía",
-      },
-      select: { id: true },
-    });
-    const avisos: string[] = [];
-    const espia = vi.spyOn(console, "warn").mockImplementation((m: unknown) => {
-      avisos.push(String(m));
-    });
-    try {
-      await verificarEmpresa(prisma, {
-        empresaId: e.id,
-        actorId: admin,
-        appUrl: "https://dareflash.test",
-        ahora: new Date("2026-11-05T12:00:00.000Z"),
+  it("un tipo FUERA DEL CATÁLOGO no deshace la verificación: se completa y el correo lleva las frases públicas", () =>
+    sinElCatalogo(prisma, async () => {
+      // Antes: `as TipoNegocio` lo daba por bueno, `ALCANCES_POR_NEGOCIO["XYZ"]` era `undefined` y la
+      // frase lanzaba DENTRO de la transacción: la empresa se quedaba sin verificar por culpa de un texto.
+      const admin = await crearUsuario(prisma);
+      const dueno = await crearUsuario(prisma);
+      await prisma.user.update({
+        where: { id: dueno },
+        data: { email: "promesas-raro@empresa.test", esCuentaEmpresa: true },
       });
-    } finally {
-      espia.mockRestore();
-    }
-    // La verificación se COMPLETÓ: estado, regalo y correo.
-    const fila = await prisma.empresa.findUniqueOrThrow({ where: { id: e.id } });
-    expect(fila.estado).toBe("VERIFICADA");
-    expect(fila.creditosSaldo).toBe(c.SOCIO_FUNDADOR_CREDITOS);
-    const [job] = await prisma.job.findMany({
-      where: { idempotencyKey: { startsWith: "empresa-decision:" } },
-    });
-    const { text } = job!.payload as { text: string };
-    expect(text).toContain(c.fraseRegaloPublico());
-    expect(text).toContain(c.fraseCreditoPublica());
-    // Y queda apuntado en el log, SANEADO: el id, no el valor.
-    expect(avisos.some((a) => a.includes(e.id))).toBe(true);
-    expect(avisos.join("\n")).not.toContain("XYZ");
-  });
+      const e = await prisma.empresa.create({
+        data: {
+          ownerUserId: dueno,
+          nombre: "Tienda rara",
+          tipoCuenta: "EMPRESA",
+          tipoNegocio: "XYZ",
+          estado: "PENDIENTE",
+          paisIso: "ES",
+          personaContacto: "Lucía",
+        },
+        select: { id: true },
+      });
+      const avisos: string[] = [];
+      const espia = vi.spyOn(console, "warn").mockImplementation((m: unknown) => {
+        avisos.push(String(m));
+      });
+      try {
+        await verificarEmpresa(prisma, {
+          empresaId: e.id,
+          actorId: admin,
+          appUrl: "https://dareflash.test",
+          ahora: new Date("2026-11-05T12:00:00.000Z"),
+        });
+      } finally {
+        espia.mockRestore();
+      }
+      // La verificación se COMPLETÓ: estado, regalo y correo.
+      const fila = await prisma.empresa.findUniqueOrThrow({ where: { id: e.id } });
+      expect(fila.estado).toBe("VERIFICADA");
+      expect(fila.creditosSaldo).toBe(c.SOCIO_FUNDADOR_CREDITOS);
+      const [job] = await prisma.job.findMany({
+        where: { idempotencyKey: { startsWith: "empresa-decision:" } },
+      });
+      const { text } = job!.payload as { text: string };
+      expect(text).toContain(c.fraseRegaloPublico());
+      expect(text).toContain(c.fraseCreditoPublica());
+      // Y queda apuntado en el log, SANEADO: el id, no el valor.
+      expect(avisos.some((a) => a.includes(e.id))).toBe(true);
+      expect(avisos.join("\n")).not.toContain("XYZ");
+    }));
 
   it("un tipo VÁLIDO con su lista de alcances vacía tampoco deshace nada ni dice «NaN días»", async () => {
     const catalogo = c.ALCANCES_POR_NEGOCIO as Record<TipoNegocio, readonly AlcancePublicidad[]>;
@@ -332,74 +347,76 @@ describe("el correo de la verificación (con el regalo), por tipo de negocio", (
     expect(text).not.toMatch(/NaN|undefined/);
   });
 
-  it("crear una campaña con un tipo FUERA DEL CATÁLOGO es un rechazo claro, no un 500", async () => {
-    const dueno = await crearUsuario(prisma);
-    const e = await prisma.empresa.create({
-      data: {
-        ownerUserId: dueno,
-        nombre: "Tienda rara",
-        tipoCuenta: "EMPRESA",
-        tipoNegocio: "XYZ",
-        estado: "VERIFICADA",
-        paisIso: "ES",
-        personaContacto: "Lucía",
-      },
-      select: { id: true },
-    });
-    const datos = campanaSchema.parse({
-      nombre: "Otoño",
-      alcance: "PAIS",
-      paises: "ES",
-      texto: "Zapatillas para correr",
-      destinoUrl: "https://tienda.example",
-      fechaInicio: new Date().toISOString().slice(0, 10),
-      dias: 3,
-    });
-    const avisos: string[] = [];
-    const espia = vi.spyOn(console, "warn").mockImplementation((m: unknown) => {
-      avisos.push(String(m));
-    });
-    let error: unknown;
-    try {
-      await crearBorrador(prisma, e.id, datos);
-    } catch (x) {
-      error = x;
-    } finally {
-      espia.mockRestore();
-    }
-    // Un rechazo ESPERABLE (la ruta lo traduce a 4xx con su frase), no un TypeError sin capturar.
-    expect(error).toBeInstanceOf(PublicidadError);
-    expect(error).toMatchObject({
-      code: "TIPO_NEGOCIO_DESCONOCIDO",
-      mensaje: { clave: "publicidadTipoNegocioDesconocido" },
-    });
-    expect(await prisma.publicidad.count()).toBe(0);
-    expect(avisos.some((a) => a.includes(e.id))).toBe(true);
-    expect(avisos.join("\n")).not.toContain("XYZ");
-  });
+  it("crear una campaña con un tipo FUERA DEL CATÁLOGO es un rechazo claro, no un 500", () =>
+    sinElCatalogo(prisma, async () => {
+      const dueno = await crearUsuario(prisma);
+      const e = await prisma.empresa.create({
+        data: {
+          ownerUserId: dueno,
+          nombre: "Tienda rara",
+          tipoCuenta: "EMPRESA",
+          tipoNegocio: "XYZ",
+          estado: "VERIFICADA",
+          paisIso: "ES",
+          personaContacto: "Lucía",
+        },
+        select: { id: true },
+      });
+      const datos = campanaSchema.parse({
+        nombre: "Otoño",
+        alcance: "PAIS",
+        paises: "ES",
+        texto: "Zapatillas para correr",
+        destinoUrl: "https://tienda.example",
+        fechaInicio: new Date().toISOString().slice(0, 10),
+        dias: 3,
+      });
+      const avisos: string[] = [];
+      const espia = vi.spyOn(console, "warn").mockImplementation((m: unknown) => {
+        avisos.push(String(m));
+      });
+      let error: unknown;
+      try {
+        await crearBorrador(prisma, e.id, datos);
+      } catch (x) {
+        error = x;
+      } finally {
+        espia.mockRestore();
+      }
+      // Un rechazo ESPERABLE (la ruta lo traduce a 4xx con su frase), no un TypeError sin capturar.
+      expect(error).toBeInstanceOf(PublicidadError);
+      expect(error).toMatchObject({
+        code: "TIPO_NEGOCIO_DESCONOCIDO",
+        mensaje: { clave: "publicidadTipoNegocioDesconocido" },
+      });
+      expect(await prisma.publicidad.count()).toBe(0);
+      expect(avisos.some((a) => a.includes(e.id))).toBe(true);
+      expect(avisos.join("\n")).not.toContain("XYZ");
+    }));
 
-  it("el DTO del portal (y del panel) da un tipo fuera del catálogo como `null`, para que quien pinta decida", async () => {
-    const dueno = await crearUsuario(prisma);
-    const e = await prisma.empresa.create({
-      data: {
-        ownerUserId: dueno,
-        nombre: "Tienda rara",
-        tipoCuenta: "EMPRESA",
-        tipoNegocio: "XYZ",
-        estado: "VERIFICADA",
-        paisIso: "ES",
-        personaContacto: "Lucía",
-      },
-      select: { id: true },
-    });
-    const espia = vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      expect((await miEmpresa(prisma, e.id))?.tipoNegocio).toBeNull();
-      expect((await fichaEmpresa(prisma, e.id))?.tipoNegocio).toBeNull();
-    } finally {
-      espia.mockRestore();
-    }
-  });
+  it("el DTO del portal (y del panel) da un tipo fuera del catálogo como `null`, para que quien pinta decida", () =>
+    sinElCatalogo(prisma, async () => {
+      const dueno = await crearUsuario(prisma);
+      const e = await prisma.empresa.create({
+        data: {
+          ownerUserId: dueno,
+          nombre: "Tienda rara",
+          tipoCuenta: "EMPRESA",
+          tipoNegocio: "XYZ",
+          estado: "VERIFICADA",
+          paisIso: "ES",
+          personaContacto: "Lucía",
+        },
+        select: { id: true },
+      });
+      const espia = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        expect((await miEmpresa(prisma, e.id))?.tipoNegocio).toBeNull();
+        expect((await fichaEmpresa(prisma, e.id))?.tipoNegocio).toBeNull();
+      } finally {
+        espia.mockRestore();
+      }
+    }));
 });
 
 // ---------------------------------------------------------------------------------------------------
