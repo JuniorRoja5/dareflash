@@ -10,17 +10,28 @@
  *     la columna rechaza un valor de fuera del catálogo y su valor del catálogo en otra capitalización, y
  *     acepta el exacto (el control: el rechazo viene del CHECK y no de otra cosa).
  *
+ *  3. CADA MIGRACIÓN SE PUEDE VOLVER A LANZAR: MariaDB no deshace el DDL, y una que falla a medias deja
+ *     puestos los CHECK que ya había añadido. Dejada a medias (todos sus CHECK quitados menos uno) y
+ *     relanzada entera, no lanza y deja los mismos CHECK; y una segunda vez, igual. Con datos: los UPDATE
+ *     arreglan la fila la primera vez y no tocan nada la segunda.
+ *
  * Para romperlo: quitar un valor de una constante sin su migración (rojo 1); quitar el CHECK o su
- * `COLLATE utf8mb4_bin` de una migración (rojo 2 en su columna, y el estructural de `catalogos-exactos`).
+ * `COLLATE utf8mb4_bin` de una migración (rojo 2 en su columna, y el estructural de `catalogos-exactos`);
+ * quitar un `DROP CONSTRAINT IF EXISTS` (rojo 3 en su migración).
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { PrismaClient } from "../src/generated/prisma/client";
+import { generarPublicCode } from "../src/server/services/reto-codigo";
 
 import { CATALOGOS_PCK2, FORMAS, validosDe } from "./helpers/catalogos-bd";
 import { sqlDelCheck, valoresDelCheck } from "./helpers/checks";
-import { createTestPrisma, resetDb } from "./helpers/db";
+import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 import { conFilaMinima } from "./helpers/fila-minima";
+import { checksPck2, migracionesPck2 } from "./helpers/select-pck2";
 
 let prisma: PrismaClient;
 beforeAll(async () => {
@@ -84,5 +95,111 @@ describe("2 · cada columna rechaza lo de fuera y la otra capitalización, y ace
 
   it.each(Object.entries(FORMAS))("%s", async (check, [tabla, columna, , exacto, otra, fuera]) => {
     await probar(tabla, columna, check, { exacto, otra, fuera });
+  });
+});
+
+/** Las sentencias de una migración, en orden (una por línea: así las escribe la PCK2). */
+function sentenciasDe(migracion: string): string[] {
+  return readFileSync(path.join("prisma", "migrations", migracion, "migration.sql"), "utf8")
+    .split("\n")
+    .filter((l) => l.trim() !== "" && !l.startsWith("--"));
+}
+
+/** Los CHECK de esa lista que hay en la BD, con su cláusula. */
+async function checksEnBd(nombres: string[]): Promise<Record<string, string>> {
+  const filas = await prisma.$queryRawUnsafe<
+    Array<{ CONSTRAINT_NAME: string; CHECK_CLAUSE: string }>
+  >(
+    `SELECT CONSTRAINT_NAME, CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME IN (${nombres.map(() => "?").join(", ")})`,
+    ...nombres,
+  );
+  return Object.fromEntries(filas.map((f) => [f.CONSTRAINT_NAME, f.CHECK_CLAUSE]));
+}
+
+/** Lanza la migración entera, sentencia a sentencia; devuelve las filas que tocaron sus UPDATE. */
+async function lanzar(migracion: string): Promise<number> {
+  let tocadas = 0;
+  for (const s of sentenciasDe(migracion)) {
+    const n = await prisma.$executeRawUnsafe(s);
+    if (s.startsWith("UPDATE")) tocadas += n;
+  }
+  return tocadas;
+}
+
+describe("3 · cada migración se puede volver a lanzar", () => {
+  it("las nueve son las que tienen los CHECK de la lista (control)", () => {
+    expect(migracionesPck2()).toHaveLength(9);
+    expect(checksPck2().map((c) => c.nombre)).toEqual(
+      expect.arrayContaining([...Object.keys(CATALOGOS_PCK2), ...Object.keys(FORMAS)]),
+    );
+  });
+
+  it.each(migracionesPck2())(
+    "%s: a medias y relanzada, sin error y con los mismos CHECK",
+    async (m) => {
+      const suyos = checksPck2().filter((c) => c.migracion === m);
+      const nombres = suyos.map((c) => c.nombre);
+      const antes = await checksEnBd(nombres);
+      // Control: los ve todos (si la consulta mirara otra BD, comparar vacío con vacío saldría verde).
+      expect(Object.keys(antes).sort()).toEqual([...nombres].sort());
+      try {
+        // «A medias»: como si hubiera fallado después de su primer CHECK.
+        for (const c of suyos) {
+          await prisma.$executeRawUnsafe(
+            `ALTER TABLE \`${c.tabla}\` DROP CONSTRAINT \`${c.nombre}\``,
+          );
+        }
+        const [primero] = sentenciasDe(m).filter((s) => / ADD CONSTRAINT /.test(s));
+        await prisma.$executeRawUnsafe(primero!);
+
+        await expect(lanzar(m), "relanzarla a medias falla").resolves.toBeTypeOf("number");
+        expect(await checksEnBd(nombres)).toEqual(antes);
+        // Y ya aplicada entera, otra vez: tampoco falla ni cambia nada.
+        await expect(lanzar(m), "relanzarla entera falla").resolves.toBe(0);
+        expect(await checksEnBd(nombres)).toEqual(antes);
+      } finally {
+        // Pase lo que pase, la BD de este worker vuelve a tener todos sus CHECK.
+        await lanzar(m).catch(() => undefined);
+      }
+    },
+  );
+
+  it("con datos: la primera vez arregla la fila, la segunda no toca nada", async () => {
+    const m = "20261211120100_catalogos_retos";
+    const userId = await crearUsuario(prisma);
+    const reto = await prisma.challenge.create({
+      data: {
+        title: "Relanzar",
+        slug: "relanzar-pck2",
+        publicCode: generarPublicCode(),
+        category: "fitness",
+        prizeCurrency: "USD",
+        prizeAmountCents: 5000,
+        startsAt: new Date(),
+        deadline: new Date(Date.now() + 86_400_000),
+        createdById: userId,
+      },
+    });
+    try {
+      // La fila de antes de la migración: estado y nivel en otra capitalización.
+      await prisma.$executeRawUnsafe(
+        "ALTER TABLE `Challenge` DROP CONSTRAINT `Challenge_status_catalogo`",
+      );
+      await prisma.$executeRawUnsafe(
+        "ALTER TABLE `Challenge` DROP CONSTRAINT `Challenge_nivelMinimo_catalogo`",
+      );
+      await prisma.$executeRawUnsafe(
+        "UPDATE `Challenge` SET `status` = 'published', `nivelMinimo` = 'Rookie' WHERE `id` = ?",
+        reto.id,
+      );
+
+      expect(await lanzar(m), "la primera vez no normalizó las dos columnas").toBe(2);
+      expect(await lanzar(m), "la segunda vez volvió a tocar filas").toBe(0);
+      const fila = await prisma.challenge.findUniqueOrThrow({ where: { id: reto.id } });
+      expect([fila.status, fila.nivelMinimo]).toEqual(["PUBLISHED", "rookie"]);
+    } finally {
+      await lanzar(m).catch(() => undefined);
+      await prisma.challenge.delete({ where: { id: reto.id } });
+    }
   });
 });

@@ -74,6 +74,46 @@ Promover una variable a **obligatoria** en `env.ts` obliga a añadirla al entorn
 - **Charset `utf8mb4`** con collation `utf8mb4_unicode_ci`, en el contenedor y en la base. No es
   opcional: títulos y categorías llevan emoji, y con `utf8mb3` o `latin1` se corrompen.
 
+### Si una migración falla en producción
+
+MariaDB **no deshace el DDL**: una migración que falla a medias deja aplicado lo que ya había hecho (un
+CHECK puesto, una fila normalizada) y Prisma la apunta como fallida. Mientras esté así, `migrate deploy`
+se niega a seguir (`P3009`) y `deploy.sh` se para en el paso 4, **antes** de cambiar la versión que
+sirve: la web sigue con el commit anterior. Por eso las migraciones se escriben para poder **volver a
+lanzarse** (`DROP CONSTRAINT IF EXISTS` antes de cada `ADD CONSTRAINT`, UPDATE que solo tocan lo que
+falta). Los pasos, en el servidor y desde la carpeta del repositorio, con `<sha>` el commit que se
+desplegaba y `<nombre>` la migración que falló:
+
+1. **Ver qué falló.** El error de `deploy.sh` dice la migración (`Migration name: …`), el CHECK o la
+   sentencia, y el número de consulta. El estado, con la imagen `migrate` de ese SHA:
+
+   ```bash
+   IMAGE_TAG=<sha> docker compose -f docker-compose.prod.yml run --rm -T --no-deps migrate npx prisma migrate status
+   ```
+
+   Si la pieza trae una comprobación previa en `scripts/comprobaciones/`, se vuelve a correr: dice qué
+   filas lo provocan.
+
+2. **Corregir los datos** que lo provocaron, con el analista y con un `UPDATE` acotado a esas filas (en
+   la consola de MariaDB del contenedor `mariadb`). No se borra a mano lo que la migración ya hizo: al
+   relanzarla, lo rehace.
+
+3. **Marcar la migración como deshecha**, para que Prisma acepte volver a aplicarla:
+
+   ```bash
+   IMAGE_TAG=<sha> docker compose -f docker-compose.prod.yml run --rm -T --no-deps migrate npx prisma migrate resolve --rolled-back <nombre>
+   ```
+
+4. **Relanzar el despliegue** del mismo SHA: vuelve a migrar (desde la fallida) y sigue con el resto.
+
+   ```bash
+   ./scripts/deploy.sh <sha>
+   ```
+
+`resolve --rolled-back` solo cambia el apunte de Prisma; si la migración NO se puede volver a lanzar
+(un `ADD CONSTRAINT` sin su `DROP … IF EXISTS`, un `ADD COLUMN`), antes del paso 3 hay que deshacer a
+mano lo que dejó aplicado.
+
 ---
 
 ## Tests
