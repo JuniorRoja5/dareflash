@@ -640,11 +640,9 @@ export const de = conMarcasConocidas({
     vacioAntiguos: "Keine älteren Benachrichtigungen.",
     vacio:
       "Du hast noch keine Benachrichtigungen. Lade ein Video hoch oder mach bei einer Challenge mit – hier siehst du dann, was passiert.",
-    volverRecientes: "Zurück zu den neuesten",
     explorarRetos: "Challenges entdecken",
     avisoNuevo: "{oculto:Neu: }{texto}",
     paginasAria: "Seiten der Benachrichtigungen",
-    verAntiguas: "Ältere anzeigen",
   },
   buscar: {
     titulo: "Suche",

@@ -2,8 +2,10 @@ import { Enlace } from "@/components/enlace";
 import { redirigir } from "@/server/redirigir";
 
 import { Boton } from "@/components/ui/boton";
+import { PasosKeyset } from "@/components/ui/pasos-keyset";
 import { NOTIF_PAGINA } from "@/config/constants";
 import { haceCuanto } from "@/lib/notificaciones-vista";
+import { leerPila, type Paginacion } from "@/lib/paginacion-pila";
 import { textos, textosRicos } from "@/textos/servidor";
 
 import { MarcarLeidasAlVer } from "./marcar-leidas";
@@ -23,8 +25,8 @@ function instante(): number {
  * del desplegable de la campana (escritorio) y la entrada de /perfil (móvil).
  *
  * APROVECHA EL ANCHO en vez de hacer scroll infinito (decisión de producto): rejilla de 1/2/3 columnas y
- * páginas de `NOTIF_PAGINA` (3 x 6), con enlaces a la página siguiente. La paginación es KEYSET por la
- * URL (`?cursor=`), servida por el servidor: sin estado en el cliente y sin OFFSET.
+ * páginas de `NOTIF_PAGINA` (3 x 6), con Anterior / Siguiente (`PasosKeyset`). La paginación es KEYSET
+ * por la URL (`?cursor=` + `?pila=`), servida por el servidor: sin estado en el cliente y sin OFFSET.
  *
  * Al ENSEÑAR los avisos, los no leídos se marcan como leídos con `MarcarLeidasAlVer` (POST con CSRF,
  * nunca por este GET). Sin sesión -> a /entrar con la vuelta aquí.
@@ -32,13 +34,21 @@ function instante(): number {
 export default async function NotificacionesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cursor?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { getCurrentUser } = await import("@/server/auth/current-user");
   const user = await getCurrentUser();
   if (!user) return redirigir(`/entrar?siguiente=${encodeURIComponent("/notificaciones")}`);
 
-  const { cursor } = await searchParams;
+  // ANTERIOR / SIGUIENTE (PDT · d), como el resto de listas propias: la posición y la pila de
+  // cursores ya vistos viajan en la URL (`lib/paginacion-pila`). Antes solo se podía ir hacia atrás
+  // en el tiempo y volver de golpe a la primera página.
+  const sp = await searchParams;
+  const aqui: Paginacion = {
+    cursor: typeof sp["cursor"] === "string" ? sp["cursor"].slice(0, 300) : null,
+    pila: leerPila(sp["pila"]),
+  };
+  const { cursor } = aqui;
   const { prisma } = await import("@/server/db/client");
   const { listarNotificaciones } = await import("@/server/services/notificaciones");
   const { idiomaDeTextosDeLaPeticion } = await import("@/server/formato-peticion");
@@ -72,15 +82,14 @@ export default async function NotificacionesPage({
 
       {pagina.items.length === 0 ? (
         // Vacío = invitación a actuar (brief v2), no un mensaje triste.
+        // Con cursor, la salida es el «Anterior» de abajo (fuera de este `if`).
         <div className="rounded-sm border border-line bg-surface/40 p-8 text-center">
           <p className="text-sm text-text-dim">{cursor ? t("vacioAntiguos") : t("vacio")}</p>
-          <Boton
-            href={cursor ? "/notificaciones" : "/retos"}
-            variante="secundario"
-            className="mt-4"
-          >
-            {cursor ? t("volverRecientes") : t("explorarRetos")}
-          </Boton>
+          {cursor ? null : (
+            <Boton href="/retos" variante="secundario" className="mt-4">
+              {t("explorarRetos")}
+            </Boton>
+          )}
         </div>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -110,23 +119,14 @@ export default async function NotificacionesPage({
         </ul>
       )}
 
-      {pagina.items.length > 0 && (cursor || pagina.nextCursor) ? (
-        <nav aria-label={t("paginasAria")} className="mt-8 flex flex-wrap gap-3">
-          {cursor ? (
-            <Boton href="/notificaciones" variante="secundario">
-              {t("volverRecientes")}
-            </Boton>
-          ) : null}
-          {pagina.nextCursor ? (
-            <Boton
-              href={`/notificaciones?cursor=${encodeURIComponent(pagina.nextCursor)}`}
-              variante="secundario"
-            >
-              {t("verAntiguas")}
-            </Boton>
-          ) : null}
-        </nav>
-      ) : null}
+      {/* FUERA del `if` de la lista: una página posterior vacía (se borró algo entre medias) sigue
+          teniendo «Anterior». La lista se REEMPLAZA al pasar de página, nunca se acumula. */}
+      <PasosKeyset
+        base="/notificaciones"
+        aqui={aqui}
+        proximoCursor={pagina.nextCursor}
+        etiqueta={t("paginasAria")}
+      />
 
       <MarcarLeidasAlVer ids={sinLeer} />
     </div>

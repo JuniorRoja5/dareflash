@@ -765,11 +765,9 @@ export const es = conMarcasConocidas({
     titulo: "Notificaciones",
     vacioAntiguos: "No hay avisos más antiguos.",
     vacio: "Aún no tienes avisos. Sube un vídeo o participa en un reto y aquí verás lo que pase.",
-    volverRecientes: "Volver a las más recientes",
     explorarRetos: "Explorar retos",
     avisoNuevo: "{oculto:Nuevo: }{texto}",
     paginasAria: "Páginas de avisos",
-    verAntiguas: "Ver más antiguas",
   },
   buscar: {
     titulo: "Buscar",

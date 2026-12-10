@@ -629,11 +629,9 @@ export const en = conMarcasConocidas({
     vacioAntiguos: "There are no older notifications.",
     vacio:
       "You don't have any notifications yet. Upload a video or join a challenge and you'll see what happens here.",
-    volverRecientes: "Back to the most recent",
     explorarRetos: "Explore challenges",
     avisoNuevo: "{oculto:New: }{texto}",
     paginasAria: "Notification pages",
-    verAntiguas: "See older ones",
   },
   buscar: {
     titulo: "Search",

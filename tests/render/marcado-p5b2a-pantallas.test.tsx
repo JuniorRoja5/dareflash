@@ -10,7 +10,7 @@
  *
  * Para romperlo: cambiar una letra de cualquiera de esos textos en `es.ts`, o la etiqueta que los envuelve.
  */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolverServidor } from "../helpers/render-servidor";
@@ -136,6 +136,51 @@ describe("/notificaciones", () => {
     };
     expect(await pintar()).toMatchSnapshot("con avisos");
     expect(await pintar("c1")).toMatchSnapshot("con avisos y cursor");
+  });
+
+  it("PDT · d: Anterior / Siguiente, y la lista se REEMPLAZA (no acumula)", async () => {
+    mocks.postJsonCsrf.mockResolvedValue(r(200, "", {}));
+    const aviso = (id: string) => ({
+      id,
+      href: "/retos",
+      texto: `Aviso ${id}.`,
+      leida: true,
+      creadaMs: AHORA - 60_000,
+    });
+    const pagina = async (sp: Record<string, string>) => {
+      const { container } = render(
+        <>
+          {await resolverServidor(await NotificacionesPage({ searchParams: Promise.resolve(sp) }))}
+        </>,
+      );
+      const enlaces = (rel: string) =>
+        [...container.querySelectorAll(`a[rel="${rel}"]`)].map((a) => a.getAttribute("href"));
+      const vista = { html: container.innerHTML, prev: enlaces("prev"), next: enlaces("next") };
+      cleanup();
+      return vista;
+    };
+
+    // Primera página: sin «Anterior», con «Siguiente» al cursor que dio el servicio.
+    mocks.pagina = { items: [aviso("p1-a"), aviso("p1-b")], nextCursor: "c2" };
+    const p1 = await pagina({});
+    expect(p1.prev).toEqual([]);
+    expect(p1.next).toEqual(["/notificaciones?cursor=c2"]);
+
+    // Segunda: SOLO sus filas (ni rastro de la primera) y un «Anterior» que vuelve a la primera.
+    mocks.pagina = { items: [aviso("p2-a")], nextCursor: "c3" };
+    const p2 = await pagina({ cursor: "c2" });
+    expect(p2.html).toContain("Aviso p2-a.");
+    expect(p2.html, "la segunda página arrastra filas de la primera").not.toContain("Aviso p1-");
+    expect(p2.prev).toEqual(["/notificaciones"]);
+    expect(p2.next).toHaveLength(1);
+    expect(p2.next[0]).toMatch(/^\/notificaciones\?cursor=c3&pila=/);
+
+    // Una página posterior vacía sigue teniendo salida: «Anterior», a la página de la que venía (la
+    // pila de la URL), no de golpe a la primera como el «Volver a las más recientes» de antes.
+    mocks.pagina = { items: [], nextCursor: null };
+    const vacia = await pagina({ cursor: "c3", pila: "c2" });
+    expect(vacia.prev).toEqual(["/notificaciones?cursor=c2"]);
+    expect(vacia.html).not.toContain("Volver a las más recientes");
   });
 });
 
