@@ -196,15 +196,6 @@ los paquetes se ven y el boton no se ofrece. Antes de abrirla a empresas reales:
 
 Trabajo acotado y listo para instruir.
 
-- **Fuentes en el repositorio, sin Google (SIGUIENTE, tras fusionar la de imagenes).** `next build`
-  descarga las fuentes de `next/font/google` al construir, y esa descarga falla a veces: fue la causa
-  de los dos rojos de `docker-build` del 2026-11-06 (`199c1d8` y `29c9a1d`; el mismo SHA paso en otra
-  ejecucion ese dia). Pasar a `next/font/local` con los ficheros de fuente en el repositorio, CON sus
-  licencias, para que el build no descargue nada y la web no pida fuentes a Google. Las fuentes son las
-  de MARCA.md: no cambia cual, solo de donde salen.
-- **`likeCount` en la reconciliacion.** Falta el barrido que lo cuadre contra el `COUNT` real, como
-  ya tiene `voteCount`. Con el cerrojo no deberia descuadrarse, pero es la red que los otros
-  contadores si tienen.
 - **Dos acciones de puntos sin asignar.** Siguen en `ACCIONES_PUNTOS` como `activa: false`. No son
   piezas cortas de verdad: "registro desde video" y "100 visitas externas" necesitan subsistemas
   (atribucion a video, conteo verificado de vistas externas). Son features, no flecos.
@@ -224,18 +215,17 @@ Trabajo acotado y listo para instruir.
 
 ## 6. Deuda tecnica viva (no bloquea)
 
-- **Feed:** conserva la debilidad del cursor de Prisma (retirar una fila entre paginas se come
-  otra). El detalle del reto ya usa keyset explicito; el feed no. Arreglar al tocar el feed.
-- **Keyset en la pestana "Cerrados"** de `/retos`: se acumula sin limite ("Activos" si esta
-  acotado).
-- **Maquetas con tripwire (`MAQUETA_PENDIENTE`):** `retos-datos.ts` (`RETOS_SEED`).
-- `tests/buscar.test.ts` es **flaky conocido**: el FULLTEXT de InnoDB se asienta tras reiniciar
-  MariaDB. **No es regresion**; ignorar si salta aislado.
+- **Keyset en la pestana "Cerrados"** de `/retos`: se acumula con «ver mas». Es una excepcion
+  DECLARADA (catalogo publico) en `historial-sin-ver-mas`, no un olvido.
+- `tests/buscar.test.ts` **ya no es flaky** (PDT, 10 dic): su rojo era el DOC_ID reciclado de una BD
+  de test que vivia entre ejecuciones; desde el 2026-09-11 cada BD se recrea en cada ejecucion
+  (`tests/global-setup.ts`, vigilado por `bd-test-recreada`). Si vuelve a salir rojo, es de verdad.
 - Un rojo suelto de la suite entera con 4 workers que no se reproduce aislado. Acordado: si vuelve,
   **capturar el log completo** antes de tocar nada, y serializar los tests de concurrencia antes que
   cambiar el codigo.
-- Prisma 7.9.x. Vulnerabilidades moderadas de postcss (build-time, no explotables). **Nunca
-  `npm audit fix --force`**: degrada Next.
+- Prisma 7.9.x. postcss esta en 8.5.23, una sola copia (la comparten `@tailwindcss/postcss`, `next`
+  y `vite`) y `npm audit` ya no la senala. **Nunca `npm audit fix --force`**: degrada Next. El resto
+  de lo que senala `npm audit` (Next, nodemailer, zod…) esta pendiente de decision (PDT · g).
 
 ### Descartado: mover la compresion a Caddy (4-nov-2026)
 
