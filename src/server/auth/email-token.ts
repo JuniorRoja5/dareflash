@@ -83,8 +83,12 @@ export async function consumeEmailToken(
   });
   if (!row) return { ok: false, reason: "INVALID" };
 
-  // Un solo uso: consumir pase lo que pase.
-  await db.verificationToken.deleteMany({ where: { token: tokenHash } });
+  // Un solo uso: consumir pase lo que pase. Y lo GASTA quien lo borra, no quien lo lee: leer y
+  // borrar son dos pasos, y dos clics a la vez (dos pestañas, un escáner y la persona) leían la
+  // misma fila antes de que ninguno la borrase y los dos se daban por buenos. El DELETE sí ve la
+  // última versión confirmada: solo uno borra 1 fila; el otro borra 0 y es un enlace ya usado.
+  const { count } = await db.verificationToken.deleteMany({ where: { token: tokenHash } });
+  if (count === 0) return { ok: false, reason: "INVALID" };
 
   if (row.expires.getTime() < now.getTime()) return { ok: false, reason: "EXPIRED" };
   return { ok: true, identifier: row.identifier };

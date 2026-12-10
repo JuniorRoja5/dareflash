@@ -6,7 +6,8 @@
  *  - El enlace resetea SOLO el cubo de CUENTA, JAMAS el de IP (guardian de CPU).
  */
 import { falso } from "./helpers/valores-falsos";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { LOGIN_UNLOCK_TTL_MS } from "../src/config/constants";
 import { generarCodigoReferido } from "../src/server/auth/codigo-referido";
 
 import type { PrismaClient } from "../src/generated/prisma/client";
@@ -254,5 +255,69 @@ describe("tras un desbloqueo legitimo la cuenta queda USABLE", () => {
     expect(
       await prisma.rateLimit.findFirst({ where: { key: "login:ip:atacante" } }),
     ).not.toBeNull();
+  });
+});
+
+/*
+ * EL ENLACE: UN SOLO USO Y CON CADUCIDAD (PDT · b). La caducidad vive en `LOGIN_UNLOCK_TTL_MS`
+ * (constants.ts) y el «un solo uso» en `consumeEmailToken`. Se prueban por la RUTA, que es lo que
+ * pulsa el dueño: un enlace reenviado, uno viejo o dos pestañas a la vez no pueden desbloquear dos
+ * veces ni fuera de plazo.
+ */
+describe("el enlace de desbloqueo", () => {
+  const EMAIL = "enlace@test.com";
+
+  async function enlaceNuevo(): Promise<string> {
+    await crearUsuario(EMAIL);
+    await requestAccountUnlockEmail(prisma, { email: EMAIL, appUrl: APP, ...KEYS });
+    const job = await prisma.job.findFirstOrThrow({ where: { type: "SEND_EMAIL" } });
+    const url = /https?:\/\/\S+/.exec((job.payload as { text: string }).text)?.[0] ?? "";
+    return new URL(url).searchParams.get("token") ?? "";
+  }
+
+  async function pulsar(rawToken: string): Promise<number> {
+    const { POST } = await import("../src/app/api/auth/unlock/route");
+    const r = await POST(
+      new Request("http://test/api/auth/unlock", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: rawToken }),
+      }),
+    );
+    return r.status;
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sirve UNA vez: el segundo clic en el mismo enlace es 400", async () => {
+    const token = await enlaceNuevo();
+    expect(await pulsar(token)).toBe(200);
+    expect(await pulsar(token)).toBe(400);
+  });
+
+  it("caduca a las LOGIN_UNLOCK_TTL_MS: un minuto después ya no desbloquea", async () => {
+    const token = await enlaceNuevo();
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + LOGIN_UNLOCK_TTL_MS + 60_000 });
+    expect(await pulsar(token)).toBe(400);
+  });
+
+  it("y un minuto ANTES de caducar, sí (control del de arriba)", async () => {
+    const token = await enlaceNuevo();
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + LOGIN_UNLOCK_TTL_MS - 60_000 });
+    expect(await pulsar(token)).toBe(200);
+  });
+
+  it("tres consumos A LA VEZ del mismo enlace: exactamente uno lo gasta", async () => {
+    // Leer la fila y borrarla son dos pasos: sin mirar CUÁNTAS filas borró el consumo, las
+    // peticiones la encontraban antes de que otra la borrase y todas se daban por buenas.
+    // Contra el SERVICIO y no la ruta: la ruta llamada en paralelo carga sus `import()` en
+    // paralelo y uno esquiva el `vi.mock` del cliente (Invalid URL); la carrera está en el servicio.
+    const { consumeEmailToken } = await import("../src/server/auth/email-token");
+    const token = await enlaceNuevo();
+    const consumir = () => consumeEmailToken(prisma, { rawToken: token, purpose: "LOGIN_UNLOCK" });
+    const r = await Promise.all([consumir(), consumir(), consumir()]);
+    expect(r.filter((x) => x.ok)).toHaveLength(1);
   });
 });
