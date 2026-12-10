@@ -75,6 +75,10 @@ main()
     const mensaje =
       e instanceof ErrorDeUso || e instanceof EnvValidationError ? e.message : sanearError(e);
     console.error("[rotar-pagos-secret] error:", mensaje);
-    await prisma.$disconnect().catch(() => {});
+    // Dentro de una promesa: con la configuración inválida, tocar `prisma` vuelve a validar `env` y
+    // lanza AL ACCEDER, antes de que exista una promesa a la que ponerle `.catch`.
+    await Promise.resolve()
+      .then(() => prisma.$disconnect())
+      .catch(() => {});
     process.exit(2);
   });

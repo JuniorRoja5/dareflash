@@ -373,6 +373,32 @@ describe("2 · el script", () => {
     await todoLegible();
   });
 
+  it("si la app reescribe una fila entre la lectura y el UPDATE, el script NO la pisa", async () => {
+    H.env = ROTANDO;
+    const { cifrarDatoDePago } = await import("../src/server/security/cifrado-pagos");
+    // La escritura de «la app» (ya con K2), justo antes del primer UPDATE del script.
+    const deLaApp = cifrarDatoDePago(JSON.stringify({ iban: IBAN_NUEVO, titular: TITULAR_MARTA }));
+    let hecho = false;
+    const conCarrera = prisma.$extends({
+      query: {
+        async $allOperations({ operation, args, query }) {
+          if (operation === "$executeRaw" && !hecho) {
+            hecho = true;
+            await prisma.paymentMethod.update({
+              where: { id: metodos[0]! },
+              data: { datosPago: deLaApp },
+            });
+          }
+          return query(args);
+        },
+      },
+    }) as unknown as PrismaClient;
+    const r = await rotarPagosSecret(conCarrera, { modo: "REAL", log: () => {} });
+    expect(r.PaymentMethod.cambiadas).toBe(1);
+    const m = await prisma.paymentMethod.findUniqueOrThrow({ where: { id: metodos[0]! } });
+    expect(m.datosPago).toBe(deLaApp);
+  });
+
   it("un dato ILEGIBLE se cuenta por su id, no para a los demás, y no cuenta como pendiente", async () => {
     await prisma.paymentMethod.update({
       where: { id: metodos[1]! },
