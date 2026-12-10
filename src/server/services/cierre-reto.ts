@@ -26,7 +26,7 @@
  * aplica al leer, un vídeo que termine de codificar DESPUÉS ya no puede colarse: para entonces el
  * hecho está escrito y no se recalcula.
  */
-import { DEFAULT_CURRENCY, POINTS } from "@/config/constants";
+import { DEFAULT_CURRENCY, POINTS, RAZON_GANAR_RETO, RAZON_TOP20 } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
 import {
   analizarEmpate,
@@ -386,13 +386,13 @@ async function otorgarPuntosDelCierre(
     ...ganadores.map((g) => ({
       userId: g.userId,
       delta: POINTS.WIN_CHALLENGE,
-      razon: "WIN_CHALLENGE",
+      razon: RAZON_GANAR_RETO,
       aviso: avisoGanasteReto({ challengeId, reto: foto, puntos: POINTS.WIN_CHALLENGE }),
     })),
     ...top20.map((userId) => ({
       userId,
       delta: POINTS.TOP20,
-      razon: "TOP20",
+      razon: RAZON_TOP20,
       aviso: ganaron.has(userId)
         ? null
         : avisoTop20({ challengeId, reto: foto, puntos: POINTS.TOP20 }),

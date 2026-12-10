@@ -793,6 +793,14 @@ export const RAZON_INVITO_AMIGO = "INVITE_FRIEND";
 export const RAZON_REGISTRO_CON_REFERIDO = "REGISTERED_WITH_REFERRAL";
 
 /**
+ * Las dos razones del CIERRE de un reto. `as const`: dentro del objeto que reparte los puntos del cierre
+ * un literal suelto se ensancha a `string`, y el censo de `catalogos-sin-check` no podría decir que es de
+ * la unión `VALORES_RAZON_PUNTOS`.
+ */
+export const RAZON_GANAR_RETO = "WIN_CHALLENGE" as const;
+export const RAZON_TOP20 = "TOP20" as const;
+
+/**
  * CATALOGO DE ACCIONES QUE DAN PUNTOS, para la tabla de "como ganar puntos".
  *
  * `activa` dice si HOY se otorga de verdad. Es un dato de CONFIG y no una lista escrita en el JSX
@@ -817,7 +825,7 @@ export const RAZON_REGISTRO_CON_REFERIDO = "REGISTERED_WITH_REFERRAL";
  */
 export interface AccionPuntos {
   /** `reason` de la fila del PointsLedger. Es la clave que ata la fila a lo que de verdad la paga. */
-  razon: string;
+  razon: RazonPuntos;
   // Su ETIQUETA no vive aquí desde la P5b2a: está en el diccionario (`puntos.accion_<razon>`), con su
   // cifra desde esta config (`etiquetaAccion`, src/textos/razones-puntos.ts).
   puntos: number;
@@ -837,9 +845,9 @@ export interface AccionPuntos {
 }
 
 export const ACCIONES_PUNTOS: readonly AccionPuntos[] = [
-  { razon: "WIN_CHALLENGE", puntos: POINTS.WIN_CHALLENGE, activa: true },
+  { razon: RAZON_GANAR_RETO, puntos: POINTS.WIN_CHALLENGE, activa: true },
   {
-    razon: "TOP20",
+    razon: RAZON_TOP20,
     puntos: POINTS.TOP20,
     activa: true,
   },
@@ -883,6 +891,26 @@ export const PARAM_REFERIDO = "ref";
  * refId = el admin que lo hizo y una nota obligatoria (el por que). Ver `dareup-admin.ts`.
  */
 export const RAZON_AJUSTE_ADMIN = "ADMIN_AJUSTE";
+
+/**
+ * TODOS LOS `reason` DEL PointsLedger: las acciones de la tabla de puntos y el ajuste del admin. Lista
+ * cerrada; SIN CHECK en la BD a propósito. La tabla está hecha para crecer (cada acción nueva es una fila
+ * de `ACCIONES_PUNTOS`), y en MariaDB añadir o rehacer un CHECK solo se puede con ALGORITHM=COPY: copia
+ * la tabla entera con las escrituras paradas, y este es el ledger con más filas (likes, rachas, hitos).
+ * Su red es el censo por tipos de `catalogos-sin-check`: cada `reason` que llega a `applyPoints` tiene
+ * que ser un literal de esta lista, y la lista es exactamente la tabla más el ajuste.
+ */
+export const VALORES_RAZON_PUNTOS = [
+  RAZON_GANAR_RETO,
+  RAZON_TOP20,
+  RAZON_HITO_VIDEOS,
+  RAZON_INVITO_AMIGO,
+  RAZON_REGISTRO_CON_REFERIDO,
+  RAZON_RACHA,
+  RAZON_HITO_LIKES,
+  RAZON_AJUSTE_ADMIN,
+] as const;
+export type RazonPuntos = (typeof VALORES_RAZON_PUNTOS)[number];
 /** Largo de la nota del ajuste: lo bastante para que diga algo; el tope es la columna (VarChar 500). */
 export const AJUSTE_NOTA_MIN = 5;
 export const AJUSTE_NOTA_MAX = 500;

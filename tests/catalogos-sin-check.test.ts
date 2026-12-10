@@ -1,8 +1,8 @@
 /**
  * LAS COLUMNAS DE CATÁLOGO QUE NO LLEVAN CHECK, A PROPÓSITO (PCK2 · B).
  *
- * `Job.type`, `Notification.tipo` y `refType`, `AuditLog.action` y `targetType`, y los `refType` de los
- * cuatro ledgers crecen con cada función nueva: un CHECK obligaría a una migración por cada job, aviso o
+ * `Job.type`, `Notification.tipo` y `refType`, `AuditLog.action` y `targetType`, los `refType` de los
+ * cuatro ledgers y el `reason` del PointsLedger crecen con cada función nueva: un CHECK obligaría a una migración por cada job, aviso o
  * acción. Su red es este censo, con el COMPROBADOR DE TIPOS (`helpers/censo-escrituras`): cada sitio que
  * escribe la columna se localiza por AST y TypeScript dice qué valores puede llevar. Tienen que ser
  * literales de la unión de su constante. Un `string` suelto es rojo con fichero y línea, aunque hoy valga
@@ -17,6 +17,10 @@
  * ejecución. Un test que mira eso pasa o falla según el reparto de ficheros, y uno verde no dice nada de
  * los otros cuatrocientos. El censo por tipos cubre TODAS las escrituras, en cada ejecución.
  *
+ * EL `reason` DEL PointsLedger, igual: solo lo escribe `applyPoints`, y cada llamada pasa un literal de
+ * `VALORES_RAZON_PUNTOS` (por qué sin CHECK: su docblock en `constants.ts`). La lista es exactamente la
+ * tabla de puntos más el ajuste del admin: una acción nueva sin su razón, o al revés, es rojo.
+ *
  * Para romperlo: escribir `action: accion` con `accion: string`, o un literal que no esté en su unión,
  * en cualquier sitio (rojo con fichero y línea); quitar un valor de una unión que el código escribe.
  */
@@ -26,6 +30,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  ACCIONES_PUNTOS,
+  RAZON_AJUSTE_ADMIN,
   REF_BOOST_ACTIVACION,
   REF_BOOST_STRIPE,
   REF_BOOST_VIP,
@@ -34,6 +40,7 @@ import {
   VALORES_AUDIT_ACCION,
   VALORES_AUDIT_TARGET,
   VALORES_JOB_TYPE,
+  VALORES_RAZON_PUNTOS,
   VALORES_REF_BOOST,
   VALORES_REF_CREDITO,
   VALORES_REF_NOTIFICACION,
@@ -137,6 +144,30 @@ describe("cada escritura usa un valor de su unión", () => {
     },
     LENTO,
   );
+
+  it(
+    "PointsLedger.reason: solo lo escribe applyPoints, y cada llamada pasa un motivo de la unión",
+    () => {
+      const directas = escriturasDe("pointsLedger", "reason").map((e) => e.funcion);
+      expect(directas, "otra escritura del ledger fuera de su primitivo").toEqual(
+        PRIMITIVOS.pointsLedger,
+      );
+      const llamadas = escriturasEnLlamadas("applyPoints", 1, "reason");
+      // Control: ve las siete llamadas de hoy, también las dos del cierre (una sola línea, un `map`).
+      expect(llamadas.length).toBeGreaterThanOrEqual(7);
+      expect(llamadas.map((e) => e.funcion)).toContain(
+        "src/server/services/cierre-reto.ts#otorgarPuntosDelCierre",
+      );
+      expect(fueraDeLaUnion(llamadas, VALORES_RAZON_PUNTOS)).toEqual([]);
+    },
+    LENTO,
+  );
+
+  it("la unión de razones es la tabla de puntos más el ajuste del admin", () => {
+    expect([...VALORES_RAZON_PUNTOS].sort()).toEqual(
+      [...ACCIONES_PUNTOS.map((a) => a.razon), RAZON_AJUSTE_ADMIN].sort(),
+    );
+  });
 
   it("las referencias con nombre propio son de su unión", () => {
     expect(VALORES_REF_WALLET).toContain(REF_WALLET_AJUSTE_ADMIN);
