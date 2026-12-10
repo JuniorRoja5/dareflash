@@ -1,8 +1,9 @@
 # RevolFlash — Estado del codigo (LA PARTE QUE CADUCA)
 
-> **Foto del 2026-11-11, con la Fase 9 CERRADA salvo la P13 (la P14, la portada, recien
-> fusionada).** La foto describe el commit en el que se escribio: `git log` de este fichero da el
-> SHA exacto, que es mas fiable que una cifra copiada a mano que nadie vuelve a tocar.
+> **Foto del 2026-12-10, con `fd2a352` en produccion y la Fase 11 en curso** (§1 y §4 reescritas ese
+> dia; el resto de secciones conserva la fecha de su ultima revision). La foto describe el commit
+> en el que se escribio: `git log` de este fichero da el SHA exacto, que es mas fiable que una cifra
+> copiada a mano que nadie vuelve a tocar.
 >
 > Todo lo de este fichero **caduca**: el resto de la documentacion (CLAUDE.md, AGENTS.md, MARCA.md,
 > los docblocks) describe decisiones que apenas cambian; esto cambia cada dos semanas.
@@ -18,28 +19,29 @@
 
 ## 1. Fase actual
 
-**Fases 0–6 CERRADAS y desplegadas.** De la **Fase 7 (monedero, premios, retiradas)** esta construido
-el **rail MANUAL completo**: el premio se acredita al cerrar un reto, la persona puede pedir un cobro
-y un administrador lo mueve por su maquina de estados desde `/panel/monedero`.
+**Lo que corre en produccion** (confirmado por Junior el 2026-12-10): `main` = **`fd2a352`**,
+desplegado. De ahi en adelante, lo que diga este fichero sobre el servidor es **a confirmar por
+Junior**: el repositorio no ve el `.env` de produccion ni lo que se ha tocado a mano.
 
-**La transferencia la hace una persona, fuera de RevolFlash.** No hay pago automatico ni verificacion
-de identidad del proveedor de pagos: eso es opcional y posterior. Lo que el producto garantiza es que
-el dinero SALE del monedero al pedirlo y VUELVE entero si se rechaza; el envio en si es manual.
-
-Quedan 4 fases (8–11): 8 VIP · 9 Brand Challenges · 10 1vs1 · 11 multiidioma/PWA.
-
-**FASE 9 (portal de empresa y publicidad) CERRADA, salvo la P13.** En `main` estan de la P1 a la
-P12 y la P14: cuenta y portal de empresa, retos de empresa con pago, campanas de publicidad con su
-reparto, cobro diario, moderacion, metricas, compra de creditos, el resumen diario del admin y la
-portada `/inicio` con datos reales y el reto destacado que elige el admin. **La P13 (la factura)
-sigue BLOQUEADA** y no se empieza sin su encargo. El plan por piezas vive fuera del repositorio, en
-el informe de diseno de la fase.
+- **Fases 0–9 en `main`**, salvo la **P13 de la Fase 9 (la factura)**, que sigue BLOQUEADA y no se
+  empieza sin su encargo. La Fase 8 (VIP) esta en `main`. La **Fase 10 (1vs1) no tiene nada en el
+  repositorio**.
+- **Fase 11 (multiidioma/PWA) en curso.** En `main`: formato por idioma (P1), zona horaria del
+  usuario (P2), rutas con idioma y `en`/`de` publicados (P5), correos en su idioma (P7), la
+  verificacion de identidad con Didit (PV), los catalogos exactos (PMO, PCK, PCK2) y la rotacion de
+  `PAGOS_SECRET` (PRS). El orden de lo que queda lo marca el analista; el plan vive fuera.
+- **Verificacion de identidad: ACTIVA.** `VERIFICACION_IDENTIDAD_EXIGIDA = true` (en el codigo,
+  `src/config/constants.ts`): participar en un reto con premio o cobrar exige la identidad verificada
+  por Didit. En el servidor estan las claves de **SANDBOX** de Didit; **las de produccion entran
+  antes del lanzamiento** (es un paso de operacion, fuera del repositorio). Con claves de sandbox una
+  verificacion no prueba nada de una persona real.
+- **`PAGOS_SECRET` esta en el servidor**: pedir un cobro ya no falla por falta de cifrado.
 
 **Infraestructura: las imagenes se construyen en CI** y el servidor solo las descarga (mas abajo,
 con el runbook). **Desde que esto esta en main, el flujo viejo (`up -d --build`) ya no construye
 nada**: el primer despliegue y todos los siguientes son con `deploy.sh`.
 
-Tres decisiones de P1 que siguen condicionando todo lo de empresa:
+Tres decisiones de la P1 de la Fase 9 que siguen condicionando todo lo de empresa:
 
 - **Una cuenta de empresa MIRA Y NO PARTICIPA.** El candado esta en `mutatingRoute` —el chokepoint
   por el que pasa toda mutacion— y esta CERRADO POR DEFECTO: una ruta mutante nueva nace bloqueada
@@ -88,20 +90,34 @@ suelto en una pagina: seria una segunda verdad. Moderacion y Usuarios son del mo
 retos/dinero/puntos/anuncios, del administrador. Solo el superadmin asigna roles, y solo
 USER↔MODERATOR; ADMIN unicamente por el script de bootstrap. Solo se banea a cuentas USER.
 
-## 4. Fase 7 — lo construido, y lo que falta para que SIRVA
+## 4. Fase 7 — lo construido, y lo que falta ANTES DEL LANZAMIENTO
 
 Construido y con tests: credito al ganador al cerrar, solicitud de cobro (debito inmediato del
 importe completo, idempotente por intencion), y el panel con la maquina de estados
 `PENDING -> APPROVED -> PROCESSING -> PAID`, mas `REJECTED` que DEVUELVE el dinero. `PAID` y
 `REJECTED` son finales: cada uno ya movio dinero y repetirlo cuesta dinero de verdad.
 
-**Dos cosas lo mantienen inerte, y las dos son de fuera del repositorio:**
+**La transferencia la hace una persona, fuera de RevolFlash**, y solo al banco (`BANK`; la cripto se
+retiro). Lo que el producto garantiza es que el dinero SALE del monedero al pedirlo y VUELVE entero si
+se rechaza; el envio en si es manual. Los datos de pago van cifrados con `PAGOS_SECRET`, que ya esta
+en el servidor (ver §1).
 
-- **`PAGOS_SECRET`** no esta en el `.env` del servidor. Sin el, pedir un cobro falla EN ALTO a
-  proposito: los datos de pago se cifran o no se guardan. Guardar un IBAN en claro "mientras tanto"
-  es la fuga que ese cifrado evita, y ademas silenciosa.
-- **El minimo de retirada** (`RETIRADA_MINIMA_CENTS`) arranca en 50 $ como **marcador**, pendiente
-  de decidir contra lo que cueste la via de pago real.
+**Pendiente antes del lanzamiento:**
+
+- **Pieza `LEDGER_RECONCILE`** (codigo). El tipo existe en el catalogo de jobs, pero **no tiene
+  handler**: nadie comprueba hoy que `walletBalanceCents` cuadra con `SUM(amountCents)` del
+  `WalletLedger`, ni que nadie tiene movimientos en DOS monedas (el saldo es un solo numero y da por
+  hecho una moneda por persona). Un invariante que nadie comprueba deja de serlo, y con dinero real
+  un descuadre es un fallo critico: va antes de abrir.
+- **Las claves de produccion de Didit** (operacion, Junior): hoy son de sandbox (ver §1).
+- **El minimo de retirada** (`RETIRADA_MINIMA_CENTS`, 50 $) es un **marcador**, pendiente de decidir
+  contra lo que cueste la via de pago real.
+- **Contenido pendiente de Sergio** (no es codigo):
+  - el **texto legal** que sigue diciendo 30 s de video: las Normas Oficiales y el FAQ. El limite
+    real es 90 s (`VIDEO_MAX_DURATION_SEC` en `src/config/constants.ts`; su comentario lo apunta);
+  - **`/terminos`**: no existe. La casilla del registro lo nombra y su enlace esta inerte a proposito
+    hasta que haya texto final. El test de paginas legales **cambia de lado solo** el dia que la
+    pagina aparezca: entonces exige que se enlace.
 
 Reglas que aplican desde el primer commit y no se renegocian:
 
@@ -201,17 +217,11 @@ Trabajo acotado y listo para instruir.
   (atribucion a video, conteo verificado de vistas externas). Son features, no flecos.
 - **Like en rejilla y perfil.** Hoy solo esta en el feed. El DTO ya lleva `likes`/`miLike` a la
   rejilla del reto, asi que es trabajo de vista.
-- **`/terminos`.** No existe: la casilla del registro lo nombra y su enlace esta inerte a proposito
-  hasta que haya texto final. `/privacidad` ya existe, con marcadores `[PENDIENTE]` visibles. El
-  test de paginas legales **cambia de lado solo** el dia que la pagina aparezca: entonces exige que
-  se enlace, asi que no hay que acordarse.
 - **Repartir un premio entre VARIOS ganadores.** Hoy el importe se congela integro al rank 1 y 0 al
   resto, en los dos caminos del cierre, porque el reparto no esta decidido. Pagar el premio completo
   a cada ganador multiplicaria el coste del reto por su numero, asi que cambiarlo es una decision de
   dinero y toca el congelado del cierre y la creacion de retos. No es un fleco.
-- **Reconciliacion del monedero.** El `LEDGER_RECONCILE` deberia cuadrar `walletBalanceCents` contra
-  `SUM(amountCents)` y, ademas, comprobar que nadie tiene movimientos en DOS monedas: el saldo es un
-  solo numero y da por hecho una moneda por persona. Un invariante que nadie comprueba deja de serlo.
+- La reconciliacion del monedero y `/terminos` estan en §4: van ANTES del lanzamiento.
 
 ## 6. Deuda tecnica viva (no bloquea)
 
