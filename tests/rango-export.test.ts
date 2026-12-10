@@ -7,6 +7,8 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { EXPORT_ANTIGUEDAD_MAX_DIAS } from "../src/config/constants";
+
 import {
   diaUtc,
   ETIQUETA_PRESET,
@@ -84,6 +86,29 @@ describe("el rango a mano", () => {
       const r = resolverRango(entrada, AHORA);
       expect(r.ok, JSON.stringify(entrada)).toBe(false);
     }
+  });
+});
+
+describe("el tope de antigüedad (EXPORT_ANTIGUEDAD_MAX_DIAS)", () => {
+  const limite = new Date(AHORA.getTime() - EXPORT_ANTIGUEDAD_MAX_DIAS * 86_400_000);
+
+  it("un `desde` más viejo se RECORTA al límite; el `hasta` se respeta", () => {
+    const r = resolverRango({ preset: "custom", desde: "2001-01-01", hasta: "2026-06-01" }, AHORA);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.rango.desde).toEqual(limite);
+    expect(r.rango.hasta).toEqual(new Date("2026-06-02T00:00:00Z"));
+  });
+
+  it("un rango ENTERO anterior al límite no exporta nada: RANGO_VACIO", () => {
+    const r = resolverRango({ preset: "custom", desde: "2001-01-01", hasta: "2001-12-31" }, AHORA);
+    expect(r).toEqual({ ok: false, motivo: "RANGO_VACIO" });
+  });
+
+  it("ningún preset llega al tope: «último año» sale entero", () => {
+    expect(EXPORT_ANTIGUEDAD_MAX_DIAS).toBeGreaterThan(366);
+    const r = resolverRango({ preset: "ano" }, AHORA);
+    expect(r.ok && r.rango.desde).toEqual(rangoDePreset("ano", AHORA).desde);
   });
 });
 

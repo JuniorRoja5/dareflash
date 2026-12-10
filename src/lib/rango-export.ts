@@ -18,6 +18,7 @@
  * "hasta" inclusivo hay que elegir el último milisegundo del día, y ese es el sitio clásico donde
  * una fila se pierde o se cuenta dos veces.
  */
+import { EXPORT_ANTIGUEDAD_MAX_DIAS } from "@/config/constants";
 
 /** Los presets que ofrece la pantalla, más el rango a mano. */
 export const PRESETS_EXPORT = ["mes", "3meses", "ano", "custom"] as const;
@@ -79,6 +80,20 @@ export function rangoDePreset(preset: Exclude<PresetExport, "custom">, ahora: Da
  * día 31, que es el fallo que nadie ve hasta que falta una fila en la factura.
  */
 export function resolverRango(
+  entrada: { preset: PresetExport; desde?: string | null; hasta?: string | null },
+  ahora: Date,
+): ResultadoRango {
+  const r = resolverSinTope(entrada, ahora);
+  if (!r.ok) return r;
+  // EL TOPE DE ANTIGÜEDAD (PDT · c), aquí y no en cada servicio: el rango que sale de esta función
+  // es el que se filtra Y el que se audita, así que la traza dice lo que salió de verdad.
+  const limite = new Date(ahora.getTime() - EXPORT_ANTIGUEDAD_MAX_DIAS * 86_400_000);
+  if (r.rango.desde.getTime() >= limite.getTime()) return r;
+  if (r.rango.hasta.getTime() <= limite.getTime()) return { ok: false, motivo: "RANGO_VACIO" };
+  return { ok: true, rango: { desde: limite, hasta: r.rango.hasta } };
+}
+
+function resolverSinTope(
   entrada: { preset: PresetExport; desde?: string | null; hasta?: string | null },
   ahora: Date,
 ): ResultadoRango {

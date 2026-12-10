@@ -1356,6 +1356,15 @@ export const CPU_AVISO_AMPLIA_PCT = 70;
 export const CPU_MUESTRA_CADA_MS = 30_000;
 export const CPU_MUESTRAS_VENTANA = 20;
 
+/**
+ * ANTIGÜEDAD MÁXIMA de lo que sale en un CSV del panel (retiradas con IBAN en claro, ajustes). El
+ * rango «Personalizado» aceptaba cualquier `desde`: un export de 2001 a hoy bajaba toda la historia
+ * de datos de pago, hasta el tope de filas. 400 días = el preset «Último año» (≤ 366) más un mes de
+ * margen para el cierre anual. Un `desde` más viejo se RECORTA a este límite (no se rechaza: lo que
+ * cae dentro sigue saliendo), y la traza guarda el rango recortado, que es el que salió de verdad.
+ */
+export const EXPORT_ANTIGUEDAD_MAX_DIAS = 400;
+
 export const RATE_LIMITS = {
   // OJO: 10/15min se queda CORTO con CGNAT movil u oficinas (muchos usuarios tras una
   // misma IP publica). Revisar con trafico real; puede subirse sin tocar la seguridad

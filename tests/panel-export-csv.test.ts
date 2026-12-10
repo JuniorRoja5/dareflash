@@ -21,6 +21,7 @@
 import { falso } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EXPORT_ANTIGUEDAD_MAX_DIAS } from "../src/config/constants";
 import type { PrismaClient } from "../src/generated/prisma/client";
 
 const H = vi.hoisted(() => ({
@@ -325,6 +326,33 @@ describe("el rango de la exportación", () => {
     expect(csv).toContain("T-w-dentro-2");
     expect(csv).not.toContain("T-w-fuera-antes");
     expect(csv).not.toContain("T-w-fuera-despues");
+  });
+
+  it("TOPE DE ANTIGÜEDAD: un rango a mano desde 2001 NO saca una fila más vieja que el tope", async () => {
+    // El rango «Personalizado» aceptaba cualquier `desde`: bajaba toda la historia de IBANes. La
+    // fila de dentro del tope sí sale (se recorta, no se rechaza); la de fuera, no.
+    await retiradaDeHace(EXPORT_ANTIGUEDAD_MAX_DIAS - 10, "w-dentro-del-tope");
+    await retiradaDeHace(EXPORT_ANTIGUEDAD_MAX_DIAS + 10, "w-mas-vieja-que-el-tope");
+    const hoy = new Date().toISOString().slice(0, 10);
+
+    const res = await pedir({
+      tipo: "retiradas",
+      preset: "custom",
+      desde: "2001-01-01",
+      hasta: hoy,
+    });
+    const csv = await res.text();
+
+    expect(csv).toContain("T-w-dentro-del-tope");
+    expect(csv, "salió una retirada más vieja que el tope").not.toContain(
+      "T-w-mas-vieja-que-el-tope",
+    );
+    // Y la traza dice el rango que salió de verdad, no el que se pidió.
+    const linea = await prisma.auditLog.findFirstOrThrow({ where: { action: "WALLET_EXPORT" } });
+    const desde = new Date((linea.metadata as Record<string, string>)["desde"] ?? "");
+    expect(Date.now() - desde.getTime()).toBeLessThanOrEqual(
+      EXPORT_ANTIGUEDAD_MAX_DIAS * 86_400_000 + 60_000,
+    );
   });
 
   it("desde > hasta se RECHAZA, con copy humano y sin tocar nada", async () => {
