@@ -21,6 +21,21 @@ UPDATE `Empresa` SET `motivoRechazo` = UPPER(`motivoRechazo`) WHERE `motivoRecha
 UPDATE `RetoSolicitud` SET `estado` = UPPER(`estado`) WHERE `estado` COLLATE utf8mb4_bin <> UPPER(`estado`) AND UPPER(`estado`) COLLATE utf8mb4_bin IN ('PENDIENTE', 'APROBADA', 'RECHAZADA', 'CADUCADA');
 UPDATE `RetoSolicitud` SET `motivoRechazo` = UPPER(`motivoRechazo`) WHERE `motivoRechazo` COLLATE utf8mb4_bin <> UPPER(`motivoRechazo`) AND UPPER(`motivoRechazo`) COLLATE utf8mb4_bin IN ('FECHAS_NO_VIABLES', 'PREMIO_NO_ADECUADO', 'CONTENIDO_NO_PERMITIDO', 'DATOS_INSUFICIENTES', 'DUPLICADA');
 UPDATE `RetoSolicitud` SET `category` = LOWER(`category`) WHERE `category` COLLATE utf8mb4_bin <> LOWER(`category`) AND LOWER(`category`) COLLATE utf8mb4_bin IN ('humor', 'fitness', 'musica', 'baile', 'gaming', 'lifestyle', 'street', 'arte', 'viajes', 'talento', 'tecnologia', 'moda', 'motivacion', 'retos');
+-- 1b. Las ETIQUETAS de una categoría («🎭 Humor», «Música») a su CLAVE: la semilla guardaba la etiqueta.
+UPDATE `RetoSolicitud` SET `category` = 'humor' WHERE `category` COLLATE utf8mb4_bin IN ('🎭 Humor', 'Humor');
+UPDATE `RetoSolicitud` SET `category` = 'fitness' WHERE `category` COLLATE utf8mb4_bin IN ('🏋️ Fitness', 'Fitness');
+UPDATE `RetoSolicitud` SET `category` = 'musica' WHERE `category` COLLATE utf8mb4_bin IN ('🎵 Música', 'Música');
+UPDATE `RetoSolicitud` SET `category` = 'baile' WHERE `category` COLLATE utf8mb4_bin IN ('💃 Baile', 'Baile');
+UPDATE `RetoSolicitud` SET `category` = 'gaming' WHERE `category` COLLATE utf8mb4_bin IN ('🎮 Gaming', 'Gaming');
+UPDATE `RetoSolicitud` SET `category` = 'lifestyle' WHERE `category` COLLATE utf8mb4_bin IN ('🌍 Lifestyle', 'Lifestyle');
+UPDATE `RetoSolicitud` SET `category` = 'street' WHERE `category` COLLATE utf8mb4_bin IN ('🛹 Street', 'Street');
+UPDATE `RetoSolicitud` SET `category` = 'arte' WHERE `category` COLLATE utf8mb4_bin IN ('🎨 Arte', 'Arte');
+UPDATE `RetoSolicitud` SET `category` = 'viajes' WHERE `category` COLLATE utf8mb4_bin IN ('✈️ Viajes', 'Viajes');
+UPDATE `RetoSolicitud` SET `category` = 'talento' WHERE `category` COLLATE utf8mb4_bin IN ('🌟 Talento', 'Talento');
+UPDATE `RetoSolicitud` SET `category` = 'tecnologia' WHERE `category` COLLATE utf8mb4_bin IN ('💻 Tecnología', 'Tecnología');
+UPDATE `RetoSolicitud` SET `category` = 'moda' WHERE `category` COLLATE utf8mb4_bin IN ('👗 Moda', 'Moda');
+UPDATE `RetoSolicitud` SET `category` = 'motivacion' WHERE `category` COLLATE utf8mb4_bin IN ('🔥 Motivación', 'Motivación');
+UPDATE `RetoSolicitud` SET `category` = 'retos' WHERE `category` COLLATE utf8mb4_bin IN ('⚡ Retos', 'Retos');
 
 -- 2. Los CHECK.
 ALTER TABLE `Empresa` DROP CONSTRAINT IF EXISTS `Empresa_estado_catalogo`;

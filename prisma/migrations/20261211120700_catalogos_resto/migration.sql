@@ -18,6 +18,21 @@
 UPDATE `VerificationToken` SET `purpose` = UPPER(`purpose`) WHERE `purpose` COLLATE utf8mb4_bin <> UPPER(`purpose`) AND UPPER(`purpose`) COLLATE utf8mb4_bin IN ('EMAIL_VERIFY', 'LOGIN_UNLOCK', 'PASSWORD_RESET', 'EMAIL_CHANGE');
 UPDATE `Video` SET `failureReason` = UPPER(`failureReason`) WHERE `failureReason` COLLATE utf8mb4_bin <> UPPER(`failureReason`) AND UPPER(`failureReason`) COLLATE utf8mb4_bin IN ('TRANSCODE_ERROR', 'TOO_LONG', 'UPLOAD_INCOMPLETE', 'OBJETO_INEXISTENTE');
 UPDATE `Video` SET `category` = LOWER(`category`) WHERE `category` COLLATE utf8mb4_bin <> LOWER(`category`) AND LOWER(`category`) COLLATE utf8mb4_bin IN ('humor', 'fitness', 'musica', 'baile', 'gaming', 'lifestyle', 'street', 'arte', 'viajes', 'talento', 'tecnologia', 'moda', 'motivacion', 'retos');
+-- 1b. Las ETIQUETAS de una categoría («🎭 Humor», «Música») a su CLAVE: la semilla guardaba la etiqueta.
+UPDATE `Video` SET `category` = 'humor' WHERE `category` COLLATE utf8mb4_bin IN ('🎭 Humor', 'Humor');
+UPDATE `Video` SET `category` = 'fitness' WHERE `category` COLLATE utf8mb4_bin IN ('🏋️ Fitness', 'Fitness');
+UPDATE `Video` SET `category` = 'musica' WHERE `category` COLLATE utf8mb4_bin IN ('🎵 Música', 'Música');
+UPDATE `Video` SET `category` = 'baile' WHERE `category` COLLATE utf8mb4_bin IN ('💃 Baile', 'Baile');
+UPDATE `Video` SET `category` = 'gaming' WHERE `category` COLLATE utf8mb4_bin IN ('🎮 Gaming', 'Gaming');
+UPDATE `Video` SET `category` = 'lifestyle' WHERE `category` COLLATE utf8mb4_bin IN ('🌍 Lifestyle', 'Lifestyle');
+UPDATE `Video` SET `category` = 'street' WHERE `category` COLLATE utf8mb4_bin IN ('🛹 Street', 'Street');
+UPDATE `Video` SET `category` = 'arte' WHERE `category` COLLATE utf8mb4_bin IN ('🎨 Arte', 'Arte');
+UPDATE `Video` SET `category` = 'viajes' WHERE `category` COLLATE utf8mb4_bin IN ('✈️ Viajes', 'Viajes');
+UPDATE `Video` SET `category` = 'talento' WHERE `category` COLLATE utf8mb4_bin IN ('🌟 Talento', 'Talento');
+UPDATE `Video` SET `category` = 'tecnologia' WHERE `category` COLLATE utf8mb4_bin IN ('💻 Tecnología', 'Tecnología');
+UPDATE `Video` SET `category` = 'moda' WHERE `category` COLLATE utf8mb4_bin IN ('👗 Moda', 'Moda');
+UPDATE `Video` SET `category` = 'motivacion' WHERE `category` COLLATE utf8mb4_bin IN ('🔥 Motivación', 'Motivación');
+UPDATE `Video` SET `category` = 'retos' WHERE `category` COLLATE utf8mb4_bin IN ('⚡ Retos', 'Retos');
 UPDATE `Job` SET `status` = UPPER(`status`) WHERE `status` COLLATE utf8mb4_bin <> UPPER(`status`) AND UPPER(`status`) COLLATE utf8mb4_bin IN ('PENDING', 'RUNNING', 'DONE', 'FAILED');
 UPDATE `Announcement` SET `audiencia` = UPPER(`audiencia`) WHERE `audiencia` COLLATE utf8mb4_bin <> UPPER(`audiencia`) AND UPPER(`audiencia`) COLLATE utf8mb4_bin IN ('TODOS');
 UPDATE `AforoZonaDia` SET `alcance` = UPPER(`alcance`) WHERE `alcance` COLLATE utf8mb4_bin <> UPPER(`alcance`) AND UPPER(`alcance`) COLLATE utf8mb4_bin IN ('CIUDAD', 'ESTADO', 'PAIS', 'GLOBAL');

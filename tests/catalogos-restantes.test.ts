@@ -15,15 +15,21 @@
  *     relanzada entera, no lanza y deja los mismos CHECK; y una segunda vez, igual. Con datos: los UPDATE
  *     arreglan la fila la primera vez y no tocan nada la segunda.
  *
+ *  4. LAS ETIQUETAS DE CATEGORÍA PASAN A SU CLAVE: la semilla guardaba «🎭 Humor» en vez de «humor», y
+ *     en producción puede haber filas así. Los UPDATE que las traducen salen de `CATEGORIES` (uno por
+ *     categoría y tabla, exactos), y con datos la fila queda con su clave.
+ *
  * Para romperlo: quitar un valor de una constante sin su migración (rojo 1); quitar el CHECK o su
  * `COLLATE utf8mb4_bin` de una migración (rojo 2 en su columna, y el estructural de `catalogos-exactos`);
- * quitar un `DROP CONSTRAINT IF EXISTS` (rojo 3 en su migración).
+ * quitar un `DROP CONSTRAINT IF EXISTS` (rojo 3 en su migración); cambiar una etiqueta en `CATEGORIES`
+ * sin regenerar su UPDATE (rojo 4).
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { CATEGORIES } from "../src/config/constants";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { generarPublicCode } from "../src/server/services/reto-codigo";
 
@@ -200,6 +206,82 @@ describe("3 · cada migración se puede volver a lanzar", () => {
     } finally {
       await lanzar(m).catch(() => undefined);
       await prisma.challenge.delete({ where: { id: reto.id } });
+    }
+  });
+});
+
+describe("4 · las etiquetas de categoría pasan a su clave", () => {
+  /** Tabla → la migración que pone su CHECK de categoría. */
+  const DONDE: Record<string, string> = {
+    Challenge: "20261211120100_catalogos_retos",
+    RetoSolicitud: "20261211120200_catalogos_empresas",
+    Video: "20261211120700_catalogos_resto",
+  };
+
+  it.each(Object.entries(DONDE))(
+    "%s: un UPDATE por categoría, sacado de CATEGORIES",
+    (tabla, m) => {
+      const esperados = CATEGORIES.map(
+        (c) =>
+          `UPDATE \`${tabla}\` SET \`category\` = '${c.key}' WHERE \`category\` COLLATE utf8mb4_bin IN ('${c.emoji} ${c.es}', '${c.es}');`,
+      );
+      const escritos = sentenciasDe(m).filter((l) =>
+        l.startsWith(`UPDATE \`${tabla}\` SET \`category\` = '`),
+      );
+      expect(escritos).toEqual(esperados);
+      // Y van ANTES de su CHECK (si no, el ALTER fallaría antes de traducirlas).
+      const lineas = sentenciasDe(m);
+      const check = lineas.findIndex((l) =>
+        l.includes(`ADD CONSTRAINT \`${tabla}_category_catalogo\``),
+      );
+      expect(check).toBeGreaterThan(lineas.indexOf(escritos.at(-1)!));
+    },
+  );
+
+  it("con datos: «🎵 Música» y «Tecnología» quedan como su clave", async () => {
+    const m = DONDE.Challenge!;
+    const userId = await crearUsuario(prisma);
+    const retos = await Promise.all(
+      ["etiqueta-1", "etiqueta-2"].map((slug) =>
+        prisma.challenge.create({
+          data: {
+            title: slug,
+            slug,
+            publicCode: generarPublicCode(),
+            category: "fitness",
+            prizeCurrency: "USD",
+            prizeAmountCents: 5000,
+            startsAt: new Date(),
+            deadline: new Date(Date.now() + 86_400_000),
+            createdById: userId,
+          },
+        }),
+      ),
+    );
+    try {
+      await prisma.$executeRawUnsafe(
+        "ALTER TABLE `Challenge` DROP CONSTRAINT `Challenge_category_catalogo`",
+      );
+      await prisma.$executeRawUnsafe(
+        "UPDATE `Challenge` SET `category` = ? WHERE `id` = ?",
+        "🎵 Música",
+        retos[0]!.id,
+      );
+      await prisma.$executeRawUnsafe(
+        "UPDATE `Challenge` SET `category` = ? WHERE `id` = ?",
+        "Tecnología",
+        retos[1]!.id,
+      );
+
+      expect(await lanzar(m)).toBe(2);
+      const filas = await prisma.challenge.findMany({
+        where: { id: { in: retos.map((r) => r.id) } },
+        orderBy: { slug: "asc" },
+      });
+      expect(filas.map((f) => f.category)).toEqual(["musica", "tecnologia"]);
+    } finally {
+      await lanzar(m).catch(() => undefined);
+      await prisma.challenge.deleteMany({ where: { id: { in: retos.map((r) => r.id) } } });
     }
   });
 });
