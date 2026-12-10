@@ -65,3 +65,47 @@ describe("el icono de iOS", () => {
     expect(statSync(RUTA).size).toBeLessThan(32 * 1024);
   });
 });
+
+describe("el favicon.ico", () => {
+  // `/favicon.ico` lo piden SOLOS los navegadores, los lectores de feeds y los marcadores, aunque la
+  // página enlace el `icon.svg`: sin él, cada uno de esos golpes era un 404 y algunos se quedaban sin
+  // icono. Es un ICO con PNG de 16, 32 y 48 px dentro, commiteado (igual que el de iOS) y sacado del
+  // `icon.svg`; Next lo sirve en `/favicon.ico` por estar en `src/app`.
+  const RUTA = join(RAIZ, "src", "app", "favicon.ico");
+  const bytes = readFileSync(RUTA);
+
+  /** Las entradas del directorio ICO: lado y el PNG que lleva dentro. */
+  const entradas = Array.from({ length: bytes.readUInt16LE(4) }, (_, i) => {
+    const d = 6 + 16 * i;
+    const lado = bytes.readUInt8(d) || 256;
+    const largo = bytes.readUInt32LE(d + 8);
+    const desde = bytes.readUInt32LE(d + 12);
+    return { lado, png: bytes.subarray(desde, desde + largo) };
+  });
+
+  it("es un ICO con 16, 32 y 48 px, cada uno un PNG", () => {
+    expect([...bytes.subarray(0, 4)], "no es un ICO").toEqual([0, 0, 1, 0]);
+    expect(entradas.map((e) => e.lado)).toEqual([16, 32, 48]);
+    for (const e of entradas) {
+      expect([...e.png.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+      expect(e.png.readUInt32BE(16)).toBe(e.lado);
+    }
+    expect(bytes.length).toBeLessThan(16 * 1024);
+  });
+
+  it("y es el MISMO dibujo que icon.svg: repintar uno sin regenerar el otro es rojo", async () => {
+    // El color lo ata `marca-hex-duplicados` en el SVG; aquí, que el ICO sigue al SVG. Se compara
+    // píxel a píxel el de 48 px con el SVG renderizado a 48 px (margen por el suavizado de bordes).
+    const { default: sharp } = await import("sharp");
+    const mio = await sharp(entradas[2]!.png).ensureAlpha().raw().toBuffer();
+    const svg = await sharp(Buffer.from(ICONO), { density: 288 })
+      .resize(48, 48)
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+    expect(mio.length).toBe(svg.length);
+    let suma = 0;
+    for (let i = 0; i < mio.length; i++) suma += Math.abs(mio[i]! - svg[i]!);
+    expect(suma / mio.length, "el favicon.ico ya no es el icon.svg: regenerarlo").toBeLessThan(2);
+  });
+});

@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
       "./node_modules/node-gyp-build/**",
     ],
   },
+  // EL OPTIMIZADOR DE IMAGENES APAGADO (PNX, 2026-12-10). No lo usa nada: avatares y portadas los
+  // sirve Caddy con un `<img>` normal, y `next/image` esta vetado en `src/` (tests/next-sin-optimizador).
+  // Pero el ENDPOINT `/_next/image` existe aunque nadie lo llame, y es por donde han entrado los
+  // fallos graves de Next autoalojado (SSRF, un SVG del atacante procesado con `dangerouslyAllowSVG`
+  // en false, RCE con librsvg). Con `unoptimized`, el servidor de Next responde 404 a esa ruta ANTES
+  // de validar la URL o leer ninguna imagen: no procesa nada. Se hace aqui y no en el Caddyfile porque
+  // aqui vale tambien si alguien llega al Node sin pasar por Caddy, y lo vigila un test.
+  images: { unoptimized: true },
   // BLOQUEO DE INDEXACION (decision de Junior: revolflash.com NO se indexa hasta la Fase 1).
   // Cabecera en TODAS las rutas: robots.txt evita el RASTREO, pero Google puede indexar igual una
   // URL que le llega enlazada desde fuera; esta cabecera es la que impide DE VERDAD la indexacion.
