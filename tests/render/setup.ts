@@ -35,8 +35,8 @@ vi.mock("@/components/textos-provider", async (original) => {
   const { crearTRico } = await import("../../src/textos/rico");
   return {
     ...real,
-    useTextos: (n: keyof typeof es) => crearT(es[n] as never, "es"),
-    useTextosRicos: (n: keyof typeof es) => crearTRico(es[n] as never, "es"),
+    useTextos: (n: Exclude<keyof typeof es, "__idioma">) => crearT(es[n], "es"),
+    useTextosRicos: (n: Exclude<keyof typeof es, "__idioma">) => crearTRico(es[n], "es"),
     useEspacios: (ns: readonly (keyof typeof es)[]) =>
       Object.fromEntries(ns.map((n) => [n, es[n]])),
   };
@@ -54,8 +54,8 @@ vi.mock("@/textos/servidor", async () => {
   const { crearTRico } = await import("../../src/textos/rico");
   const corte = (ns: readonly (keyof typeof es)[]) => Object.fromEntries(ns.map((n) => [n, es[n]]));
   return {
-    textos: async (n: keyof typeof es) => crearT(es[n] as never, "es"),
-    textosRicos: async (n: keyof typeof es) => crearTRico(es[n] as never, "es"),
+    textos: async (n: Exclude<keyof typeof es, "__idioma">) => crearT(es[n], "es"),
+    textosRicos: async (n: Exclude<keyof typeof es, "__idioma">) => crearTRico(es[n], "es"),
     textosParaCliente: (_idioma: string, ns: readonly (keyof typeof es)[]) => corte(ns),
     textosClienteDeLaPeticion: async (ns: readonly (keyof typeof es)[]) => corte(ns),
   };

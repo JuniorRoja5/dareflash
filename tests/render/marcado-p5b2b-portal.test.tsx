@@ -58,8 +58,7 @@ vi.mock("@/server/auth/empresa-actual", async () => {
   return {
     SinEmpresa,
     requireEmpresa: async () => {
-      if (H.sinVerificar)
-        throw new (AuthError as never as new (c: string) => Error)("EMAIL_NOT_VERIFIED");
+      if (H.sinVerificar) throw new AuthError("EMAIL_NOT_VERIFIED");
       return { user: { userId: "u1" }, empresaId: "e1", estado: H.estadoAmbito };
     },
   };

@@ -27,7 +27,7 @@ vi.mock("@/textos/servidor", async () => {
   const { crearT } = await import("../src/textos/plantilla");
   const corte = (ns: readonly (keyof typeof es)[]) => Object.fromEntries(ns.map((n) => [n, es[n]]));
   return {
-    textos: async (n: keyof typeof es) => crearT(es[n] as never, "es"),
+    textos: async (n: Exclude<keyof typeof es, "__idioma">) => crearT(es[n], "es"),
     textosClienteDeLaPeticion: async (ns: readonly (keyof typeof es)[]) => corte(ns),
   };
 });

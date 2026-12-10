@@ -453,11 +453,13 @@ href>` FUERA del sitio, sin idioma ni router; con varios en una frase, `hrefs` e
   emblema y sin él: en una fila flex con `stretch` (un comentario con «Borrar») la envoltura se
   estiraba y el emblema se iba a la esquina de la fila. Altura fija y no `self-start`, que subiría el
   avatar en las filas que centran.
-- `sin-doble-cast` (PDT) — ningún `as unknown as` en `tests/` (por AST) fuera de dos sitios: el `null`
-  marcador dentro de un `vi.hoisted`, y una lista CERRADA por fichero y tipo, cada entrada con su
-  porqué (dobles parciales de Prisma/Redis, diccionarios recorridos por clave, un dato mal formado a
-  propósito). Antes de añadir uno: un `as` simple o el tipo de verdad; los globales de jsdom, con
-  `vi.stubGlobal`. Uno nuevo es rojo con fichero y línea.
+- `sin-doble-cast` (PDT) — ninguna aserción «sin comprobar» en `tests/` (por AST, cada fichero con
+  la gramática de su extensión): `x as unknown as T`, `x as never` y sus versiones con ángulos
+  (`<T><unknown>x`, `<never>x`). `as any as` ya lo para el lint. Solo dos excepciones: el `null`
+  marcador dentro de un `vi.hoisted` (solo `null as unknown as T`), y una lista CERRADA por fichero
+  y tipo, cada entrada con su porqué (dobles parciales de Prisma/Redis, diccionarios recorridos por
+  clave, datos mal formados a propósito). Antes de añadir una: un `as` simple o el tipo de verdad;
+  los globales de jsdom, con `vi.stubGlobal`. Una nueva es rojo con fichero y línea.
 - `reloj-rate-limit` — todo test que lleva una ruta real hasta el 429 congela el reloj
   (`congelarReloj()` de [tests/helpers/reloj.ts](tests/helpers/reloj.ts)). Ver la trampa de abajo.
 

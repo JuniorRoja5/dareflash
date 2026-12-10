@@ -105,12 +105,18 @@ describe("aPerfilPublico (mapeo puro, barrera de propagación)", () => {
       displayName: "User",
       image: null,
       pointsBalance: 5,
-      // Ruido privado que NO debe propagarse:
+      bio: null,
+      website: null,
+      instagram: null,
+      youtube: null,
+      colorNombre: null,
+      // Ruido privado que NO debe propagarse (la fila entera, con su tipo: lo de más pasa por ser una
+      // variable, sin `as never`, igual que pasaría una fila de Prisma con columnas de sobra):
       email: "secreto@ejemplo.com",
       passwordHash: falso("argon2-hash"),
       walletBalanceCents: 4242,
     };
-    const dto = aPerfilPublico(contaminada as never, 0, []);
+    const dto = aPerfilPublico(contaminada, 0, []);
     const serializado = JSON.stringify(dto);
     expect(serializado).not.toContain("secreto@ejemplo.com");
     expect(serializado).not.toContain(falso("argon2-hash"));

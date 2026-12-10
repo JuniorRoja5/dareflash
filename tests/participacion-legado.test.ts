@@ -121,7 +121,7 @@ async function pedirSubida() {
       },
       body: JSON.stringify({ title: "V", challengeId }),
     }),
-    undefined as never,
+    undefined,
   );
   return { res, body: (await res.json()) as Record<string, unknown> };
 }

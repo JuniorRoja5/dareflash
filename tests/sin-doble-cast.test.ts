@@ -1,20 +1,26 @@
 /**
- * CENSO DEL `as unknown as` EN LOS TESTS (PDT · e).
+ * CENSO DE LAS ASERCIONES «SIN COMPROBAR» EN LOS TESTS (PDT · e).
  *
- * Un `x as unknown as T` le dice a TypeScript «no compruebes nada»: compila aunque `x` no se parezca a
- * `T`. En un test eso esconde justo lo que el test debería ver. Pasó: `registro-edad` tipaba la
- * respuesta de la API como `Record<string, never>` y la leía con un doble cast; un `<video>` falso de
- * la subida era un objeto suelto con forma de vídeo; los globales de jsdom (`fetch`, `matchMedia`,
- * `IntersectionObserver`) se pisaban a mano en vez de con `vi.stubGlobal`.
+ * Tres formas le dicen a TypeScript «no compruebes nada», y compilan aunque el valor no se parezca al
+ * tipo:
+ *   - `x as unknown as T` (y con ángulos: `<T><unknown>x`);
+ *   - `x as never` (y `<never>x`): `never` se asigna a todo, así que es lo mismo en un solo paso;
+ *   - `x as any as T`: esa la para ya el lint (`no-explicit-any`), no hace falta contarla aquí.
+ * En un test eso esconde justo lo que el test debería ver. Pasó: `registro-edad` tipaba la respuesta
+ * de la API como `Record<string, never>` y la leía con un doble cast; un `<video>` falso de la subida
+ * era un objeto suelto con forma de vídeo; los globales de jsdom (`fetch`, `matchMedia`,
+ * `IntersectionObserver`) se pisaban a mano en vez de con `vi.stubGlobal`; una fila de usuario
+ * «contaminada» pasaba con `as never` sin la mitad de sus campos.
  *
- * LA REGLA: fuera de las FORMAS de abajo, un `as unknown as` nuevo en `tests/` es rojo, con fichero y
- * línea. Antes de añadir uno a la lista, prueba con un `as` simple (TypeScript sí compara los dos
- * tipos) o con el tipo de verdad; casi todos los que había no hacían falta.
+ * LA REGLA: fuera de las FORMAS de abajo, una aserción sin comprobar nueva en `tests/` es rojo, con
+ * fichero y línea. Antes de añadir una a la lista, prueba con un `as` simple (TypeScript sí compara los
+ * dos tipos) o con el tipo de verdad; casi todas las que había no hacían falta.
  *
- * Por AST (no por texto): un comentario que NOMBRA la construcción no cuenta.
+ * Por AST (no por texto): un comentario que NOMBRA la construcción no cuenta. Y cada fichero se lee
+ * con SU gramática: en un `.tsx` `<unknown>` es JSX, en un `.ts` es una aserción.
  *
- * Para romperlo: añadir un `as unknown as` en cualquier test (rojo, con su sitio); quitar una entrada de
- * `PERMITIDOS` (rojo en su fichero).
+ * Para romperlo: añadir un `as unknown as` o un `as never` en cualquier test (rojo, con su sitio);
+ * quitar una entrada de `PERMITIDOS` (rojo en su fichero).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -25,14 +31,30 @@ import { describe, expect, it } from "vitest";
 const RAIZ = path.resolve(__dirname, "..");
 const TESTS = path.join(RAIZ, "tests");
 
+/** Una aserción: `x as T` o `<T>x`. */
+type Asercion = ts.AsExpression | ts.TypeAssertion;
+const esAsercion = (n: ts.Node): n is Asercion =>
+  ts.isAsExpression(n) || ts.isTypeAssertionExpression(n);
+
+function sinParentesis(e: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(e) ? sinParentesis(e.expression) : e;
+}
+
+/** `x as unknown` o `<unknown>x`, entre paréntesis o no. */
+function esAUnknown(e: ts.Expression): e is Asercion {
+  const d = sinParentesis(e);
+  return esAsercion(d) && d.type.kind === ts.SyntaxKind.UnknownKeyword;
+}
+
 /**
  * LA ÚNICA FORMA LIBRE: `null as unknown as T` DENTRO de un `vi.hoisted(...)`. Es el marcador de un
  * valor que el test rellena antes de usarlo (el cliente de Prisma en `beforeAll`, un `vi.fn` en el
  * mock): `vi.hoisted` corre antes que los imports y no hay nada con lo que construirlo aún. Fuera de
- * `vi.hoisted`, un `null` con tipo de objeto no tiene esa excusa.
+ * `vi.hoisted`, un `null` con tipo de objeto no tiene esa excusa; y un `as never` no es nunca marcador.
  */
-function esMarcadorDeHoisted(nodo: ts.AsExpression): boolean {
-  const dentro = sinParentesis((nodo.expression as ts.AsExpression).expression);
+function esMarcadorDeHoisted(nodo: Asercion): boolean {
+  if (!esAUnknown(nodo.expression)) return false;
+  const dentro = sinParentesis((sinParentesis(nodo.expression) as Asercion).expression);
   if (dentro.kind !== ts.SyntaxKind.NullKeyword) return false;
   for (let p: ts.Node | undefined = nodo.parent; p; p = p.parent) {
     if (ts.isCallExpression(p) && p.expression.getText() === "vi.hoisted") return true;
@@ -41,8 +63,9 @@ function esMarcadorDeHoisted(nodo: ts.AsExpression): boolean {
 }
 
 /**
- * LOS DEMÁS, sitio a sitio: fichero → tipo de destino (tal como se escribe) → cuántos y por qué. Un
- * sitio nuevo con el mismo tipo en el mismo fichero también es rojo: la cuenta es exacta.
+ * LOS DEMÁS, sitio a sitio: fichero → tipo de destino (tal como se escribe; `never` para los
+ * `as never`) → cuántos y por qué. Un sitio nuevo con el mismo tipo en el mismo fichero también es
+ * rojo: la cuenta es exacta.
  */
 const DOBLE_PARCIAL =
   "doble PARCIAL de una interfaz ancha (cliente de Prisma, Redis): solo lleva los métodos del camino " +
@@ -50,19 +73,17 @@ const DOBLE_PARCIAL =
 const POR_CLAVE =
   "diccionario o módulo recorrido por una clave que se calcula (un `string`): su tipo tiene claves " +
   "fijas y no admite índice, y el test lo recorre entero a propósito";
+const MAL_FORMADO =
+  "un dato MAL FORMADO a propósito: lo que se prueba es que la validación en tiempo de ejecución " +
+  "lo rechaza, y con su tipo correcto no se podría escribir";
 
 const PERMITIDOS: Record<string, Record<string, { n: number; porque: string }>> = {
   "tests/aforo.test.ts": { RedisAforo: { n: 1, porque: DOBLE_PARCIAL } },
   "tests/geo-ip.test.ts": { PrismaClient: { n: 1, porque: DOBLE_PARCIAL } },
   "tests/registration.test.ts": { PrismaClient: { n: 3, porque: DOBLE_PARCIAL } },
-  "tests/notificaciones.test.ts": {
-    Aviso: {
-      n: 1,
-      porque:
-        "un aviso MAL FORMADO a propósito: lo que se prueba es que la validación en tiempo de " +
-        "ejecución lo rechaza, y con su tipo correcto no se podría escribir",
-    },
-  },
+  "tests/notificaciones.test.ts": { Aviso: { n: 1, porque: MAL_FORMADO } },
+  // Un método «CRYPTO» con su dirección y un «PAYPAL»: fuera del catálogo, que es lo que se prueba.
+  "tests/metodos-pago.test.ts": { never: { n: 2, porque: MAL_FORMADO } },
   "tests/resumen-admin.test.ts": {
     EmailMessage: {
       n: 1,
@@ -96,28 +117,29 @@ const PERMITIDOS: Record<string, Record<string, { n: number; porque: string }>> 
   },
 };
 
-function sinParentesis(e: ts.Expression): ts.Expression {
-  return ts.isParenthesizedExpression(e) ? sinParentesis(e.expression) : e;
-}
-
-export interface DobleCast {
+export interface SinComprobar {
   linea: number;
+  /** El tipo de destino tal como se escribe; `never` para un `as never`. */
   tipo: string;
   marcador: boolean;
 }
 
-/** Los `x as unknown as T` de un fuente, con su línea y su tipo de destino. */
-export function doblesCasts(fuente: string, nombre = "x.tsx"): DobleCast[] {
-  const sf = ts.createSourceFile(nombre, fuente, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const fuera: DobleCast[] = [];
+/** La gramática de un fichero sale de SU extensión: en `.tsx`, `<unknown>` es JSX. */
+const gramatica = (nombre: string) =>
+  nombre.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+
+/** Las aserciones sin comprobar de un fuente, con su línea y su tipo de destino. */
+export function sinComprobar(fuente: string, nombre = "x.ts"): SinComprobar[] {
+  const sf = ts.createSourceFile(nombre, fuente, ts.ScriptTarget.Latest, true, gramatica(nombre));
+  const fuera: SinComprobar[] = [];
   const visitar = (n: ts.Node): void => {
-    if (ts.isAsExpression(n)) {
-      const dentro = sinParentesis(n.expression);
-      if (ts.isAsExpression(dentro) && dentro.type.kind === ts.SyntaxKind.UnknownKeyword) {
+    if (esAsercion(n)) {
+      const aNever = n.type.kind === ts.SyntaxKind.NeverKeyword;
+      if (aNever || esAUnknown(n.expression)) {
         fuera.push({
-          linea: sf.getLineAndCharacterOfPosition(n.getStart()).line + 1,
+          linea: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1,
           tipo: n.type.getText(sf).replace(/\s+/g, " "),
-          marcador: esMarcadorDeHoisted(n),
+          marcador: !aNever && esMarcadorDeHoisted(n),
         });
       }
     }
@@ -139,6 +161,7 @@ function ficherosDeTests(d = TESTS): string[] {
 }
 
 const relativo = (p: string) => path.relative(RAIZ, p).split(path.sep).join("/");
+const forma = (tipo: string) => (tipo === "never" ? "as never" : `as unknown as ${tipo}`);
 
 /** Lo que sobra respecto a `PERMITIDOS`, como `fichero:línea  as unknown as Tipo`. */
 function sobrantes(): string[] {
@@ -146,29 +169,29 @@ function sobrantes(): string[] {
   for (const f of ficherosDeTests()) {
     const rel = relativo(f);
     const porTipo = new Map<string, number[]>();
-    for (const c of doblesCasts(readFileSync(f, "utf8"), f)) {
+    for (const c of sinComprobar(readFileSync(f, "utf8"), f)) {
       if (c.marcador) continue;
       porTipo.set(c.tipo, [...(porTipo.get(c.tipo) ?? []), c.linea]);
     }
     for (const [tipo, lineas] of porTipo) {
       const permitidos = PERMITIDOS[rel]?.[tipo]?.n ?? 0;
       if (lineas.length > permitidos) {
-        for (const l of lineas) fuera.push(`${rel}:${l}  as unknown as ${tipo}`);
+        for (const l of lineas) fuera.push(`${rel}:${l}  ${forma(tipo)}`);
       }
     }
   }
   return fuera;
 }
 
-describe("`as unknown as` en tests/", () => {
-  it("ninguno fuera de las formas permitidas (fichero:línea)", () => {
+describe("aserciones sin comprobar en tests/", () => {
+  it("ninguna fuera de las formas permitidas (fichero:línea)", () => {
     expect(sobrantes()).toEqual([]);
   });
 
   it("y la lista no guarda sitios que ya no existen (cada entrada se usa EXACTAMENTE)", () => {
     const sobranEnLista: string[] = [];
     for (const [rel, tipos] of Object.entries(PERMITIDOS)) {
-      const casts = doblesCasts(readFileSync(path.join(RAIZ, rel), "utf8"), rel).filter(
+      const casts = sinComprobar(readFileSync(path.join(RAIZ, rel), "utf8"), rel).filter(
         (c) => !c.marcador,
       );
       for (const [tipo, { n }] of Object.entries(tipos)) {
@@ -189,22 +212,49 @@ describe("`as unknown as` en tests/", () => {
 describe("DIENTES del detector (fuentes sintéticas)", () => {
   it("ve un `as unknown as` nuevo, con su línea y su tipo", () => {
     const f = ["const a = 1;", "const b = a as unknown as string;"].join("\n");
-    expect(doblesCasts(f)).toEqual([{ linea: 2, tipo: "string", marcador: false }]);
+    expect(sinComprobar(f)).toEqual([{ linea: 2, tipo: "string", marcador: false }]);
   });
 
   it("también entre paréntesis y en una expresión de varias líneas", () => {
     const f = "const b = (\n  ({ x: 1 }) as unknown\n) as Window;";
-    expect(doblesCasts(f).map((c) => c.tipo)).toEqual(["Window"]);
+    expect(sinComprobar(f).map((c) => c.tipo)).toEqual(["Window"]);
+  });
+
+  it("ve un `as never`: el mismo «no compruebes nada» en un paso", () => {
+    const f = 'const x: { a: number } = "hola" as never;';
+    expect(sinComprobar(f)).toEqual([{ linea: 1, tipo: "never", marcador: false }]);
+    expect(sinComprobar(f, "y.tsx")).toHaveLength(1);
+  });
+
+  it("ve las aserciones con ángulos en un `.ts`: `<string>(<unknown>1)` y `<never>x`", () => {
+    expect(sinComprobar("const s = <string>(<unknown>1);", "a.ts").map((c) => c.tipo)).toEqual([
+      "string",
+    ]);
+    expect(sinComprobar("const s = <string><unknown>1;", "a.ts").map((c) => c.tipo)).toEqual([
+      "string",
+    ]);
+    expect(sinComprobar("const n = <never>x;", "a.ts").map((c) => c.tipo)).toEqual(["never"]);
+    // Y mezcladas: `(<unknown>x) as T`.
+    expect(sinComprobar("const t = (<unknown>x) as Date;", "a.ts").map((c) => c.tipo)).toEqual([
+      "Date",
+    ]);
   });
 
   it("el `null` de `vi.hoisted` es marcador; el mismo `null` fuera de `vi.hoisted`, no", () => {
     const dentro = "const H = vi.hoisted(() => ({ p: null as unknown as PrismaClient }));";
     const fuera = "const p = null as unknown as PrismaClient;";
-    expect(doblesCasts(dentro)[0]?.marcador).toBe(true);
-    expect(doblesCasts(fuera)[0]?.marcador).toBe(false);
+    expect(sinComprobar(dentro)[0]?.marcador).toBe(true);
+    expect(sinComprobar(fuera)[0]?.marcador).toBe(false);
+    // Un `as never` dentro de `vi.hoisted` NO es marcador.
+    expect(sinComprobar("const H = vi.hoisted(() => ({ p: null as never }));")[0]?.marcador).toBe(
+      false,
+    );
   });
 
   it("un comentario que NOMBRA la construcción no cuenta", () => {
-    expect(doblesCasts("// x as unknown as T\n/* y as unknown as U */")).toEqual([]);
+    const comentarios =
+      "// x as unknown as T\n/* y as never */\n// <string>(<unknown>1)\n/** <never>z */";
+    expect(sinComprobar(comentarios, "a.ts")).toEqual([]);
+    expect(sinComprobar(comentarios, "a.tsx")).toEqual([]);
   });
 });
