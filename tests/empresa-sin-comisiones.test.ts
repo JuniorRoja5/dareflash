@@ -49,6 +49,32 @@ import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 // que es lo que hay en un `?siguiente=%2Fempresa`. La lleva el control de abajo.
 const PROHIBIDO = /comisi|porcentaje|\bfee\b|\d\s*%|%\s*\d(?![0-9a-f])|\}\s*%|bps/i;
 
+/** En un DTO: claves con nombre de comisión. Un nombre de campo no es aleatorio: aquí basta el trozo. */
+const CLAVE_PROHIBIDA = /comisi|bps|fee/i;
+
+/**
+ * LO QUE IMPORTA DE UN DTO: sus CLAVES (a cualquier profundidad) y sus TEXTOS, pero NO sus ids ni sus
+ * códigos. Antes se pasaba `JSON.stringify` entero por la expresión, y un id aleatorio (un cuid) que
+ * contuviera «fee» o «bps» lo ponía rojo sin que nada le llegara a la empresa: fallo intermitente.
+ */
+function claveOTextoConComision(dto: unknown): string[] {
+  const fuera: string[] = [];
+  const esIdentificador = (k: string) => k === "id" || /Id$/.test(k) || /codigo|code/i.test(k);
+  const visitar = (v: unknown, donde: string, clave: string): void => {
+    if (Array.isArray(v)) v.forEach((x, i) => visitar(x, `${donde}[${i}]`, clave));
+    else if (v !== null && typeof v === "object") {
+      for (const [k, x] of Object.entries(v)) {
+        if (CLAVE_PROHIBIDA.test(k)) fuera.push(`clave ${donde}.${k}`);
+        visitar(x, `${donde}.${k}`, k);
+      }
+    } else if (typeof v === "string" && !esIdentificador(clave) && PROHIBIDO.test(v)) {
+      fuera.push(`texto ${donde}: ${v}`);
+    }
+  };
+  visitar(dto, "", "");
+  return fuera;
+}
+
 const RAIZ = path.resolve(__dirname, "..");
 const soloCodigo = (s: string) =>
   s.replace(/\{?\/\*[\s\S]*?\*\/\}?/g, "").replace(/^\s*\/\/.*$/gm, "");
@@ -309,7 +335,7 @@ describe("los DTO del portal no llevan campos de comisión", () => {
     expect(Object.keys(e.totales).sort()).toEqual(
       ["moneda", "premiosCents", "retos", "totalCents"].sort(),
     );
-    expect(JSON.stringify(e)).not.toMatch(/comisi|bps|fee/i);
+    expect(claveOTextoConComision(e)).toEqual([]);
     // El total a pagar es el MISMO que el panel factura (misma consulta): premio + lo de DareFlash.
     expect(e.filas[0]!.totalCents).toBeGreaterThan(e.filas[0]!.premioCents);
   });
@@ -318,9 +344,27 @@ describe("los DTO del portal no llevan campos de comisión", () => {
     const { empresaId } = await unaEmpresa();
     await proponer(empresaId);
     const { items } = await misSolicitudesReto(prisma, empresaId);
-    for (const s of items) {
-      expect(Object.keys(s).join(",")).not.toMatch(/comisi|bps|fee/i);
-      expect(JSON.stringify(s)).not.toMatch(/comisi|bps|fee/i);
-    }
+    expect(items.length).toBeGreaterThan(0);
+    for (const s of items) expect(claveOTextoConComision(s)).toEqual([]);
+  });
+});
+
+describe("DIENTES del detector de DTO (PDT · f: sin falsos rojos por un id)", () => {
+  it("un id aleatorio con «fee» o «bps» dentro NO lo pone rojo", () => {
+    expect(claveOTextoConComision({ id: "cmfee8bpsx0", retoId: "abcfee", titulo: "Reto" })).toEqual(
+      [],
+    );
+  });
+
+  it("una CLAVE «fee» sí, también anidada o en una lista", () => {
+    expect(claveOTextoConComision({ fee: 1 })).toEqual(["clave .fee"]);
+    expect(claveOTextoConComision({ filas: [{ comisionCents: 5 }] })).toEqual([
+      "clave .filas[0].comisionCents",
+    ]);
+  });
+
+  it("y un TEXTO que la nombra, también", () => {
+    expect(claveOTextoConComision({ titulo: "Incluye la comisión" })).toHaveLength(1);
+    expect(claveOTextoConComision({ nota: "el 25 % es nuestro" })).toHaveLength(1);
   });
 });
