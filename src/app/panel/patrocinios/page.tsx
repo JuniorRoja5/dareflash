@@ -6,6 +6,7 @@ import { leerPila, type Paginacion } from "@/lib/paginacion-pila";
 import { requireSeccion } from "../panel-guard";
 
 import { ExportarContabilidad } from "./exportar-contabilidad";
+import { limitesDeExport } from "@/lib/rango-export";
 import { fechaPanel } from "@/app/panel/formato-panel";
 import { MARCA } from "@/config/marca";
 
@@ -194,7 +195,7 @@ export default async function Pagina({
         <PasosKeyset base="/panel/patrocinios" aqui={aqui} proximoCursor={pagina.proximoCursor} />
       </section>
 
-      <ExportarContabilidad />
+      <ExportarContabilidad {...limitesDeExport(new Date())} />
     </div>
   );
 }

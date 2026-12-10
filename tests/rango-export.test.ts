@@ -12,6 +12,7 @@ import { EXPORT_ANTIGUEDAD_MAX_DIAS } from "../src/config/constants";
 import {
   diaUtc,
   ETIQUETA_PRESET,
+  limitesDeExport,
   motivoLegible,
   PRESETS_EXPORT,
   rangoDePreset,
@@ -19,6 +20,9 @@ import {
 } from "../src/lib/rango-export";
 
 const AHORA = new Date("2026-06-15T10:30:00Z");
+const AHORA_DIC = new Date("2026-12-10T15:00:00Z");
+const limiteAntiguedadDe = (ahora: Date) =>
+  new Date(ahora.getTime() - EXPORT_ANTIGUEDAD_MAX_DIAS * 86_400_000);
 
 describe("los presets", () => {
   it("son ventanas relativas a AHORA, hacia atrás", () => {
@@ -103,6 +107,22 @@ describe("el tope de antigüedad (EXPORT_ANTIGUEDAD_MAX_DIAS)", () => {
   it("un rango ENTERO anterior al límite no exporta nada: RANGO_VACIO", () => {
     const r = resolverRango({ preset: "custom", desde: "2001-01-01", hasta: "2001-12-31" }, AHORA);
     expect(r).toEqual({ ok: false, motivo: "RANGO_VACIO" });
+  });
+
+  it("el selector recibe el primer día ENTERO dentro del tope, y la cifra de la constante", () => {
+    // 400 días antes del 10 dic 2026 a media tarde es el 5 nov 2025 a media tarde: ese día no
+    // entra entero, así que el mínimo elegible es el 6.
+    const l = limitesDeExport(new Date("2026-12-10T15:00:00Z"));
+    expect(l.dias).toBe(EXPORT_ANTIGUEDAD_MAX_DIAS);
+    const primero = new Date(`${l.minDesde}T00:00:00Z`);
+    const r = resolverRango(
+      { preset: "custom", desde: l.minDesde, hasta: "2026-12-10" },
+      AHORA_DIC,
+    );
+    // El `min` es elegible sin recorte: lo que se elige es lo que sale.
+    expect(r.ok && r.rango.desde).toEqual(primero);
+    // Y el día anterior ya se recortaría.
+    expect(primero.getTime() - 86_400_000).toBeLessThan(limiteAntiguedadDe(AHORA_DIC).getTime());
   });
 
   it("ningún preset llega al tope: «último año» sale entero", () => {

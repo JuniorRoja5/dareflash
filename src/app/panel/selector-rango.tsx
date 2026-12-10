@@ -1,5 +1,6 @@
 "use client";
 
+import { useTextos } from "@/components/textos-provider";
 import { ETIQUETA_PRESET, PRESETS_EXPORT, type PresetExport } from "@/lib/rango-export";
 
 /**
@@ -15,6 +16,14 @@ import { ETIQUETA_PRESET, PRESETS_EXPORT, type PresetExport } from "@/lib/rango-
  *
  * LOS CAMPOS DE FECHA SOLO APARECEN EN "Personalizado", y no están deshabilitados el resto del
  * tiempo: un campo gris al lado de una opción activa invita a pulsarlo y no hace nada.
+ *
+ * ┌─ EL TOPE DE ANTIGÜEDAD SE VE, NO SOLO SE APLICA ─────────────────────────────────────────────┐
+ * │ El servidor recorta cualquier «desde» anterior a `EXPORT_ANTIGUEDAD_MAX_DIAS`. Si solo lo    │
+ * │ hiciera él, un «desde 2024» bajaría un fichero que parece completo y no lo es. Por eso el    │
+ * │ campo lleva `min` (no deja elegir antes) y una línea dice hasta dónde llegan. Los dos salen  │
+ * │ de `limitesDeExport`, calculado en el SERVIDOR y pasado por prop: la pantalla no inventa la  │
+ * │ fecha ni el número. El recorte del servidor sigue siendo la barrera; esto es el aviso.       │
+ * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  */
 export function SelectorRango({
   preset,
@@ -23,6 +32,8 @@ export function SelectorRango({
   onPreset,
   onDesde,
   onHasta,
+  minDesde,
+  dias,
   deshabilitado = false,
 }: {
   preset: PresetExport;
@@ -31,8 +42,13 @@ export function SelectorRango({
   onPreset: (p: PresetExport) => void;
   onDesde: (v: string) => void;
   onHasta: (v: string) => void;
+  /** El primer día que se puede exportar (`AAAA-MM-DD`), de `limitesDeExport` en el servidor. */
+  minDesde: string;
+  /** El tope en días, de la misma llamada: el número de la línea de ayuda. */
+  dias: number;
   deshabilitado?: boolean;
 }) {
+  const t = useTextos("exportarPanel");
   return (
     <div data-selector-rango className="mt-4">
       <fieldset disabled={deshabilitado}>
@@ -65,6 +81,7 @@ export function SelectorRango({
               <input
                 type="date"
                 value={desde}
+                min={minDesde}
                 onChange={(e) => onDesde(e.target.value)}
                 className="mt-1 block min-h-[34px] rounded-sm border border-line bg-surface px-2 text-sm text-text"
               />
@@ -74,6 +91,7 @@ export function SelectorRango({
               <input
                 type="date"
                 value={hasta}
+                min={minDesde}
                 onChange={(e) => onHasta(e.target.value)}
                 className="mt-1 block min-h-[34px] rounded-sm border border-line bg-surface px-2 text-sm text-text"
               />
@@ -81,6 +99,9 @@ export function SelectorRango({
             {/* El "hasta" INCLUYE ese día, y se dice: es la diferencia entre exportar marzo entero
                 y dejarse el día 31, que nadie nota hasta que falta una fila en la factura. */}
             <p className="text-2xs text-text-dim">Las dos fechas entran en el rango.</p>
+            <p data-limite-export className="basis-full text-2xs text-text-dim">
+              {t("limite", { n: dias })}
+            </p>
           </div>
         ) : null}
       </fieldset>

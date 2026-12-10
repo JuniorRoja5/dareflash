@@ -131,7 +131,9 @@ describe("quién puede exportar", () => {
     const res = await pedir({ tipo: "retiradas" });
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("text/csv");
-    expect(res.headers.get("Content-Disposition")).toMatch(/attachment; filename="retiradas-/);
+    expect(res.headers.get("Content-Disposition")).toMatch(
+      /^attachment; filename="monedero-retiradas_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv"$/,
+    );
     // Un CSV con IBANes no se guarda en ninguna caché.
     expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
@@ -353,6 +355,11 @@ describe("el rango de la exportación", () => {
     expect(Date.now() - desde.getTime()).toBeLessThanOrEqual(
       EXPORT_ANTIGUEDAD_MAX_DIAS * 86_400_000 + 60_000,
     );
+    // EL NOMBRE DEL FICHERO, también el recortado: el mismo día que dice la traza, nunca el 2001
+    // que se pidió. Un nombre con 2001 haría creer que el fichero lleva toda la historia.
+    const nombre = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
+    expect(nombre).toBe(`monedero-retiradas_${desde.toISOString().slice(0, 10)}_${hoy}.csv`);
+    expect(nombre).not.toContain("2001-01-01");
   });
 
   it("desde > hasta se RECHAZA, con copy humano y sin tocar nada", async () => {

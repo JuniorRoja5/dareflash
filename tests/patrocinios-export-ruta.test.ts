@@ -116,7 +116,9 @@ describe("quién puede exportar la contabilidad", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("text/csv");
-    expect(res.headers.get("Content-Disposition")).toMatch(/attachment; filename="patrocinios-/);
+    expect(res.headers.get("Content-Disposition")).toMatch(
+      /^attachment; filename="patrocinios-patrocinios_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv"$/,
+    );
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.headers.get("X-Filas")).toBe("1");
     expect(await res.text()).toContain("Nexus");
@@ -173,7 +175,9 @@ describe("el cuerpo", () => {
   it("y el de ganadores también se sirve", async () => {
     const res = await pedir({ tipo: "ganadores" });
     expect(res.status).toBe(200);
-    expect(res.headers.get("Content-Disposition")).toMatch(/filename="ganadores-/);
+    expect(res.headers.get("Content-Disposition")).toMatch(
+      /filename="patrocinios-ganadores_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv"/,
+    );
   });
 });
 

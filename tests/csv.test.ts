@@ -79,20 +79,31 @@ describe("una fila y un documento", () => {
 });
 
 describe("el nombre del fichero", () => {
-  it("lleva la fecha, para que dos exportaciones no se pisen", () => {
-    const n = csvNombre("retiradas", new Date("2026-10-15T09:30:00Z"));
-    expect(n).toBe("retiradas-2026-10-15T09-30-00.csv");
+  // `hasta` es EXCLUSIVO por dentro (medianoche del día siguiente); el nombre dice el último día
+  // que entra, como lo leería una persona.
+  const rango = {
+    desde: new Date("2025-11-06T00:00:00Z"),
+    hasta: new Date("2026-12-11T00:00:00Z"),
+  };
+
+  it("lleva el rango que salió, con el último día INCLUIDO", () => {
+    expect(csvNombre("monedero-retiradas", rango)).toBe(
+      "monedero-retiradas_2025-11-06_2026-12-10.csv",
+    );
+  });
+
+  it("un `desde` recortado a media tarde dice ese día, no el siguiente ni el pedido", () => {
+    const recortado = { ...rango, desde: new Date("2025-11-05T17:42:10Z") };
+    expect(csvNombre("x", recortado)).toBe("x_2025-11-05_2026-12-10.csv");
   });
 
   it("y no deja pasar caracteres raros al nombre", () => {
     // El prefijo viene de la ruta; aunque hoy sea una unión cerrada, un nombre de fichero es lo
     // último donde conviene confiar en que la entrada ya venía limpia.
-    expect(csvNombre("../../etc/passwd", new Date("2026-01-01T00:00:00Z"))).toBe(
-      "etcpasswd-2026-01-01T00-00-00.csv",
-    );
+    expect(csvNombre("../../etc/passwd", rango)).toBe("etcpasswd_2025-11-06_2026-12-10.csv");
   });
 
-  it("los dos puntos de la hora NO sobreviven: Windows no los admite en un nombre", () => {
-    expect(csvNombre("x", new Date("2026-01-01T12:34:56Z"))).not.toContain(":");
+  it("ni dos puntos ni barras: Windows no los admite en un nombre", () => {
+    expect(csvNombre("a:b/c", rango)).not.toMatch(/[:/]/);
   });
 });

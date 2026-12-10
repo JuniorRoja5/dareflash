@@ -1775,6 +1775,12 @@ export const en = conMarcasConocidas({
     cambiar: "Change password",
     hecho: "Password changed.",
   },
+  exportarPanel: {
+    limite: {
+      one: "Exports go back at most {n} day: an earlier “From” date is cut to that.",
+      other: "Exports go back at most {n} days: an earlier “From” date is cut to that.",
+    },
+  },
   api: {
     demasiadosIntentosIntenta: "Too many attempts. Try later.",
     laContrasenaActual: "The current password isn't correct.",

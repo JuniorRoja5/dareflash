@@ -21,7 +21,7 @@ type Tipo = "patrocinios" | "ganadores";
  * sale son nombres de usuario, importes ya cobrados y condiciones con marcas — sensible, auditado,
  * pero no un IBAN. Copiar el aviso de allí lo convertiría en ruido que nadie lee.
  */
-export function ExportarContabilidad() {
+export function ExportarContabilidad({ minDesde, dias }: { minDesde: string; dias: number }) {
   const [ocupado, setOcupado] = useState<Tipo | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [preset, setPreset] = useState<PresetExport>("mes");
@@ -100,6 +100,8 @@ export function ExportarContabilidad() {
         onPreset={setPreset}
         onDesde={setDesde}
         onHasta={setHasta}
+        minDesde={minDesde}
+        dias={dias}
         deshabilitado={ocupado !== null}
       />
 

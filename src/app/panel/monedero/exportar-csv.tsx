@@ -23,7 +23,7 @@ import { SelectorRango } from "../selector-rango";
  * La URL del blob se REVOCA siempre, también si algo falla: es una referencia a datos de pago
  * viviendo en la memoria de la pestaña, y no hay razón para que sobreviva al clic.
  */
-export function ExportarCsv() {
+export function ExportarCsv({ minDesde, dias }: { minDesde: string; dias: number }) {
   const [ocupado, setOcupado] = useState<"retiradas" | "ajustes" | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [preset, setPreset] = useState<PresetExport>("mes");
@@ -106,6 +106,8 @@ export function ExportarCsv() {
         onPreset={setPreset}
         onDesde={setDesde}
         onHasta={setHasta}
+        minDesde={minDesde}
+        dias={dias}
         deshabilitado={ocupado !== null}
       />
 

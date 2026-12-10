@@ -19,6 +19,7 @@ import { AccionesRetirada } from "./acciones-retirada";
 import { AjustarSaldo } from "./ajustar-saldo";
 import { BuscarIban } from "./buscar-iban";
 import { ExportarCsv } from "./exportar-csv";
+import { limitesDeExport } from "@/lib/rango-export";
 import { IDIOMA_PANEL, fechaPanel } from "@/app/panel/formato-panel";
 
 /**
@@ -360,7 +361,7 @@ export default async function Pagina({
       </section>
 
       <section className="border-t border-line pt-8">
-        <ExportarCsv />
+        <ExportarCsv {...limitesDeExport(new Date())} />
       </section>
     </div>
   );

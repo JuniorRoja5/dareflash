@@ -12,6 +12,8 @@
  * Se hace a mano y no con una dependencia porque son veinte líneas y RFC 4180 cabe entero aquí.
  */
 
+import type { RangoExport } from "./rango-export";
+
 /**
  * Un campo, escapado. Se entrecomilla SIEMPRE que contenga coma, comilla, salto de línea o espacios
  * en los bordes; las comillas de dentro se duplican, que es como las escribe RFC 4180.
@@ -56,10 +58,14 @@ export function csvDocumento(
 }
 
 /**
- * Nombre de fichero con la fecha, para que dos exportaciones no se pisen en la carpeta de descargas
- * y se sepa de cuándo es cada una sin abrirla. Solo caracteres seguros.
+ * EL NOMBRE DEL FICHERO, con el rango que salió DE VERDAD (el ya recortado por el tope de antigüedad):
+ * `prefijo_desde_hasta.csv`, con el `hasta` INCLUSIVO, como lo leería una persona
+ * (`monedero-retiradas_2025-11-06_2026-12-10.csv`). Si dijera lo que se PIDIÓ, un «desde 2024»
+ * recortado parecería completo, y en un CSV de dinero eso es creer que no falta nada. Un solo sitio
+ * para los dos export del panel. Solo caracteres seguros en el prefijo (ni `:` ni `/`).
  */
-export function csvNombre(prefijo: string, ahora: Date = new Date()): string {
-  const iso = ahora.toISOString().slice(0, 19).replaceAll(":", "-");
-  return `${prefijo.replace(/[^a-z0-9-]/gi, "")}-${iso}.csv`;
+export function csvNombre(prefijo: string, rango: RangoExport): string {
+  const dia = (d: Date) => d.toISOString().slice(0, 10);
+  const ultimoDia = new Date(rango.hasta.getTime() - 1);
+  return `${prefijo.replace(/[^a-z0-9-]/gi, "")}_${dia(rango.desde)}_${dia(ultimoDia)}.csv`;
 }

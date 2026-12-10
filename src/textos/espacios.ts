@@ -44,8 +44,9 @@ export const ESPACIOS_ARMAZON = [
 
 /**
  * El panel no se traduce: sus islas de cliente reciben estos espacios SIEMPRE en castellano. `marcas`
- * y `cuentaAtras` porque el panel pinta avatares, nombres VIP y marcadores, y `carga` por sus pantallas
- * de carga (hojas de cliente que LANZAN si su espacio no llega).
+ * y `cuentaAtras` porque el panel pinta avatares, nombres VIP y marcadores, `carga` por sus pantallas
+ * de carga (hojas de cliente que LANZAN si su espacio no llega), y `exportarPanel` por el tope de
+ * antigüedad del selector de rango (su cifra sale de la config).
  */
 export const ESPACIOS_PANEL = [
   "reproductor",
@@ -53,4 +54,5 @@ export const ESPACIOS_PANEL = [
   "marcas",
   "cuentaAtras",
   "carga",
+  "exportarPanel",
 ] as const satisfies readonly NombreEspacio[];

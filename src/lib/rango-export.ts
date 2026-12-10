@@ -86,11 +86,37 @@ export function resolverRango(
   const r = resolverSinTope(entrada, ahora);
   if (!r.ok) return r;
   // EL TOPE DE ANTIGÜEDAD (PDT · c), aquí y no en cada servicio: el rango que sale de esta función
-  // es el que se filtra Y el que se audita, así que la traza dice lo que salió de verdad.
-  const limite = new Date(ahora.getTime() - EXPORT_ANTIGUEDAD_MAX_DIAS * 86_400_000);
+  // es el que se filtra, el que se audita Y el que nombra el fichero, así que las tres dicen lo que
+  // salió de verdad. El `min` del selector (`limitesDeExport`) es solo ayuda: el servidor recorta igual.
+  const limite = limiteAntiguedad(ahora);
   if (r.rango.desde.getTime() >= limite.getTime()) return r;
   if (r.rango.hasta.getTime() <= limite.getTime()) return { ok: false, motivo: "RANGO_VACIO" };
   return { ok: true, rango: { desde: limite, hasta: r.rango.hasta } };
+}
+
+/** El instante más viejo que puede salir en un export: `ahora` − `EXPORT_ANTIGUEDAD_MAX_DIAS`. */
+export function limiteAntiguedad(ahora: Date): Date {
+  return new Date(ahora.getTime() - EXPORT_ANTIGUEDAD_MAX_DIAS * 86_400_000);
+}
+
+/** `YYYY-MM-DD` (UTC) de un instante. */
+const diaIso = (d: Date): string => d.toISOString().slice(0, 10);
+
+/**
+ * LO QUE EL SELECTOR NECESITA SABER DEL TOPE, calculado en el SERVIDOR y pasado por prop (la
+ * constante vive en un sitio y el reloj es el de la petición):
+ *  - `minDesde`: el primer día ENTERO dentro del tope (el `min` del campo «Desde»). Si el límite cae a
+ *    media tarde, ese día no entra entero —se recortaría—, así que el mínimo es el siguiente;
+ *  - `dias`: la cifra para la línea de ayuda.
+ */
+export function limitesDeExport(ahora: Date): { minDesde: string; dias: number } {
+  const limite = limiteAntiguedad(ahora);
+  const medianoche = diaUtc(diaIso(limite));
+  const entero =
+    medianoche && medianoche.getTime() === limite.getTime()
+      ? limite
+      : new Date(limite.getTime() + 86_400_000);
+  return { minDesde: diaIso(entero), dias: EXPORT_ANTIGUEDAD_MAX_DIAS };
 }
 
 function resolverSinTope(

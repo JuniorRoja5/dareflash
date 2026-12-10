@@ -2106,6 +2106,13 @@ export const es = conMarcasConocidas({
    * hay aquí (tildes que faltan) están LISTADAS para que Junior decida: no se corrigen al extraer, salvo
    * las de /unlock y /verify, aprobadas. El castellano lo fija `tests/mensajes-api-congelados`.
    */
+  // ── El selector de rango de los export del panel (PDT): el tope de antigüedad, dicho ────────────────
+  exportarPanel: {
+    limite: {
+      one: "Los exports llegan hasta {n} día atrás: un «Desde» anterior se recorta.",
+      other: "Los exports llegan hasta {n} días atrás: un «Desde» anterior se recorta.",
+    },
+  },
   api: {
     demasiadosIntentosIntenta: "Demasiados intentos. Intenta más tarde.",
     laContrasenaActual: "La contraseña actual no es correcta.",

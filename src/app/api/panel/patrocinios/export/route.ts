@@ -88,7 +88,8 @@ export const POST = mutatingRoute(async (req, { prisma }) => {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${csvNombre(tipo)}"`,
+      // El nombre lleva el rango que salió DE VERDAD (el recortado), no el que se pidió.
+      "Content-Disposition": `attachment; filename="${csvNombre(`patrocinios-${tipo}`, rango)}"`,
       "Cache-Control": "no-store",
       "X-Filas": String(r.filas),
       "X-Truncada": String(r.truncada),

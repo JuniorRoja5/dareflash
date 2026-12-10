@@ -97,7 +97,8 @@ export const POST = mutatingRoute(async (req, { prisma }) => {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${csvNombre(tipo)}"`,
+      // El nombre lleva el rango que salió DE VERDAD (el recortado), no el que se pidió.
+      "Content-Disposition": `attachment; filename="${csvNombre(`monedero-${tipo}`, rango)}"`,
       // Un CSV con IBANes no se guarda en ninguna caché, de nadie.
       "Cache-Control": "no-store",
       // Cuántas filas van dentro, para que la pantalla pueda decirlo sin abrir el fichero.
