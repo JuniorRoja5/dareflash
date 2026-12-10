@@ -56,8 +56,10 @@ H.env = {
   DIDIT_APP_ID: "app-de-prueba",
 };
 
-const { huellaIban, cifrarNombreVerificado, cifrarDatoDePago } =
+const { huellasIban, cifrarNombreVerificado, cifrarDatoDePago } =
   await import("../src/server/security/cifrado-pagos");
+/** La huella con la clave actual: la que se guarda (PRS). */
+const huellaIban = (iban: string) => huellasIban(iban)[0];
 const { serializarNombreVerificado } = await import("../src/lib/titular-coincide");
 const { guardarMetodoPago, reemplazarMetodoPago, borrarMetodoPago, MAX_METODOS_PAGO } =
   await import("../src/server/services/metodos-pago");

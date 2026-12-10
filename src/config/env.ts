@@ -162,6 +162,40 @@ const serverSchema = z.object({
    */
   PAGOS_SECRET: z.string().min(32).optional(),
   /**
+   * LA ROTACIÓN DE `PAGOS_SECRET` (PRS). Solo existe MIENTRAS se rota: el valor viejo, para LEER lo
+   * cifrado con él (los datos de pago y el nombre verificado) hasta que `scripts/rotar-pagos-secret.ts`
+   * lo recifre todo con la actual. Nunca cifra nada. Se quita cuando `--comprobar` da 0 (README).
+   *
+   * Reglas que impiden arrancar a medias (ver `reglasDeRotacion`): igual que la actual no sirve de
+   * nada y esconde un error de copia; y sin `PAGOS_HUELLA_SECRET` fijada, rotar cambiaría TODAS las
+   * huellas de IBAN y «un IBAN, una cuenta» dejaría de ver las que ya están ligadas.
+   */
+  PAGOS_SECRET_ANTERIOR: z.string().min(32).optional(),
+  /**
+   * LA CLAVE DE LA HUELLA DEL IBAN (PRS), separada de la del cifrado. Ausente → la huella sale de
+   * `PAGOS_SECRET`, como siempre (ninguna huella guardada cambia). La huella NO se rota con
+   * `PAGOS_SECRET`: el primer paso de esa rotación es fijar aquí el valor VIEJO de `PAGOS_SECRET`, y
+   * así todas las huellas —también las de un IBAN cuyo método ya se borró, de las que no queda el
+   * IBAN en ninguna parte— siguen siendo las mismas sin recalcular nada.
+   */
+  PAGOS_HUELLA_SECRET: z.string().min(32).optional(),
+  /**
+   * LAS CLAVES DE HUELLA RETIRADAS (PRS), separadas por comas. Solo hacen falta si la clave de la
+   * huella se cambia (si se filtra). NO SE QUITAN NUNCA: una huella guardada con una de ellas no se
+   * puede recalcular (no se guarda el IBAN), así que «un IBAN, una cuenta» calcula la huella con la
+   * actual y con cada una de estas y busca todas. Lo nuevo se guarda con la actual.
+   */
+  PAGOS_HUELLA_SECRETS_ANTERIORES: z
+    .string()
+    .optional()
+    .transform((v) =>
+      (v ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0),
+    )
+    .pipe(z.array(z.string().min(32, "cada clave de huella anterior: 32 caracteres mínimo"))),
+  /**
    * DIDIT, la verificación de identidad (PV). TODAS OPCIONALES: el build corre sin variables, y una
    * que falte no puede tumbar el arranque. Lo que NO es opcional es el comportamiento sin ellas: la
    * puerta de identidad, encendida, se CIERRA (nadie participa en retos con premio ni cobra, con un
@@ -270,13 +304,52 @@ const clientSchema = z.object({});
  * tipos) porque un `z.object({})` vacio infiere `Record<string, never>` y al
  * intersectarlo colapsaria el tipo resultante a `never`.
  */
-const envSchema = serverSchema.extend(clientSchema.shape).transform((e) => ({
-  ...e,
-  // El EHLO nunca se queda sin valor: el del `.env`, o el host de APP_URL (ver su docblock).
-  SMTP_HELO_NAME: e.SMTP_HELO_NAME ?? heloPorDefecto(e.APP_URL),
-}));
+const envSchema = serverSchema
+  .extend(clientSchema.shape)
+  .superRefine(reglasDeRotacion)
+  .transform((e) => ({
+    ...e,
+    // El EHLO nunca se queda sin valor: el del `.env`, o el host de APP_URL (ver su docblock).
+    SMTP_HELO_NAME: e.SMTP_HELO_NAME ?? heloPorDefecto(e.APP_URL),
+  }));
 
 export type Env = z.output<typeof envSchema>;
+
+/**
+ * LAS CLAVES DE PAGOS QUE NO PUEDEN CONVIVIR (PRS). Fallan AL ARRANCAR, con el nombre de la variable y
+ * nunca su valor: un proceso con la rotación a medio configurar leería unas cosas y otras no.
+ */
+function reglasDeRotacion(e: z.output<typeof serverSchema>, ctx: z.RefinementCtx): void {
+  const fallo = (path: string, message: string) =>
+    ctx.addIssue({ code: "custom", path: [path], message });
+  if (e.PAGOS_SECRET_ANTERIOR !== undefined) {
+    if (!e.PAGOS_SECRET) {
+      fallo("PAGOS_SECRET_ANTERIOR", "sin PAGOS_SECRET no hay a qué rotar.");
+    } else if (e.PAGOS_SECRET_ANTERIOR === e.PAGOS_SECRET) {
+      fallo("PAGOS_SECRET_ANTERIOR", "es igual que PAGOS_SECRET: pon en ella el valor VIEJO.");
+    }
+    if (!e.PAGOS_HUELLA_SECRET) {
+      fallo(
+        "PAGOS_SECRET_ANTERIOR",
+        "rotar PAGOS_SECRET exige fijar antes PAGOS_HUELLA_SECRET (con el valor viejo): si no, " +
+          "cambian todas las huellas de IBAN.",
+      );
+    }
+  }
+  if (e.PAGOS_HUELLA_SECRETS_ANTERIORES.length > 0) {
+    if (!e.PAGOS_HUELLA_SECRET) {
+      fallo(
+        "PAGOS_HUELLA_SECRETS_ANTERIORES",
+        "con claves de huella anteriores, la actual va en PAGOS_HUELLA_SECRET.",
+      );
+    } else if (e.PAGOS_HUELLA_SECRETS_ANTERIORES.includes(e.PAGOS_HUELLA_SECRET)) {
+      fallo(
+        "PAGOS_HUELLA_SECRETS_ANTERIORES",
+        "contiene la clave actual (PAGOS_HUELLA_SECRET): en la lista van solo las retiradas.",
+      );
+    }
+  }
+}
 
 /** El HELO cuando el `.env` no lo define: el host de `APP_URL`, sin puerto ni esquema. */
 export function heloPorDefecto(appUrl: string): string {

@@ -85,8 +85,10 @@ const { POST: subir } = await import("../src/app/api/videos/upload-credential/ro
 const { POST: crearMetodo } = await import("../src/app/api/metodos-pago/route");
 const { PUT: reemplazarMetodo } = await import("../src/app/api/metodos-pago/[id]/route");
 const { POST: pedirRetirada } = await import("../src/app/api/retiradas/route");
-const { cifrarDatoDePago, cifrarNombreVerificado, huellaIban } =
+const { cifrarDatoDePago, cifrarNombreVerificado, huellasIban } =
   await import("../src/server/security/cifrado-pagos");
+/** La huella con la clave actual: la que se guarda (PRS). */
+const huellaIban = (iban: string) => huellasIban(iban)[0];
 const { serializarNombreVerificado } = await import("../src/lib/titular-coincide");
 
 const IBAN_OK = "ES9121000418450200051332";

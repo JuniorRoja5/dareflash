@@ -2410,6 +2410,8 @@ export const VALORES_AUDIT_ACCION = [
   "TITULAR_APROBADO",
   "TITULAR_RECHAZADO",
   "IBAN_DESLIGADO",
+  // La rotación de PAGOS_SECRET (PRS): una por ejecución real del script, con sus contadores.
+  "PAGOS_SECRET_ROTADO",
   // Retos y portada.
   "CHALLENGE_REOPEN",
   "PORTADA_DESTACADO_MARCADO",

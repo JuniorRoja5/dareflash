@@ -38,6 +38,16 @@ const UNICO = {
  */
 const EXCEPCIONES = new Set(["src/lib/identidad-verificada.ts#FILA_SIN_IDENTIDAD"]);
 
+/**
+ * LA ROTACIÓN DE `PAGOS_SECRET` (PRS): reescribe el MISMO nombre cifrado con la clave nueva, con un
+ * UPDATE condicionado a que la fila siga teniendo el cifrado que leyó. No aprueba nada. Solo ese campo y
+ * solo esa función: cualquier otro campo de la aprobación escrito ahí sigue siendo rojo.
+ */
+const esRecifrado = (e: { fichero: string; funcion: string; campo: string }) =>
+  e.fichero === "src/server/services/rotacion-pagos.ts" &&
+  e.funcion === "reescribirNombreCifrado" &&
+  e.campo === "nombreVerificadoCifrado";
+
 /** La constante que contiene al nodo (`fichero#NOMBRE`), si la hay. */
 function constanteDe(n: ts.Node, fichero: string): string | null {
   for (let p: ts.Node | undefined = n.parent; p; p = p.parent) {
@@ -169,8 +179,14 @@ describe("solo aplicarAprobacion escribe la aprobación", () => {
 
   it("nadie más las escribe", () => {
     expect(
-      escrituras.filter((e) => e.fichero !== UNICO.fichero || e.funcion !== UNICO.funcion),
+      escrituras.filter(
+        (e) => (e.fichero !== UNICO.fichero || e.funcion !== UNICO.funcion) && !esRecifrado(e),
+      ),
     ).toEqual([]);
+  });
+
+  it("la rotación de PAGOS_SECRET solo RECIFRA el nombre (control: el detector la ve)", () => {
+    expect(escrituras.filter(esRecifrado).map((e) => e.campo)).toContain("nombreVerificadoCifrado");
   });
 
   it("todo Job de sincronización lleva SOLO { verificacionId }", () => {

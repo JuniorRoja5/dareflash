@@ -24,7 +24,7 @@ import { normalizarIban } from "@/lib/retirada";
 import { estadoTitularVisible, type EstadoTitularVisible } from "@/lib/titular-coincide";
 import type { Db } from "@/server/db/types";
 import { configIdentidad } from "@/server/identidad-verificada";
-import { descifrarDatoDePago, huellaIban } from "@/server/security/cifrado-pagos";
+import { descifrarDatoDePago, huellasIban } from "@/server/security/cifrado-pagos";
 
 import { emitirAviso } from "./notificaciones";
 
@@ -56,7 +56,8 @@ async function retiradasEnCursoA(db: Db, userId: string, huella: string): Promis
   return filas.filter((w) => {
     try {
       const v = JSON.parse(descifrarDatoDePago(w.datosPago)) as { iban?: unknown };
-      return typeof v.iban === "string" && huellaIban(v.iban) === huella;
+      // Con TODAS sus huellas (PRS): la ligada puede ser de una clave de huella retirada.
+      return typeof v.iban === "string" && huellasIban(v.iban).includes(huella);
     } catch {
       // Uno que no descifra cuenta como «en curso»: ante la duda, no se desliga.
       return true;
@@ -64,11 +65,13 @@ async function retiradasEnCursoA(db: Db, userId: string, huella: string): Promis
   }).length;
 }
 
-/** BUSCA un IBAN por su huella. `null` = no está ligado a ninguna cuenta. */
+/**
+ * BUSCA un IBAN por sus huellas (la actual y las de las claves de huella retiradas, PRS: un IBAN ligado
+ * con una vieja sigue apareciendo). Un IBAN tiene UNA fila (`ligarIban`). `null` = no está ligado.
+ */
 export async function buscarIbanLigado(db: PrismaClient, iban: string): Promise<IbanLigado | null> {
-  const huella = huellaIban(iban);
-  const fila = await db.ibanHuella.findUnique({
-    where: { huella },
+  const fila = await db.ibanHuella.findFirst({
+    where: { huella: { in: huellasIban(iban) } },
     select: {
       huella: true,
       pista: true,
@@ -79,6 +82,7 @@ export async function buscarIbanLigado(db: PrismaClient, iban: string): Promise<
     },
   });
   if (!fila) return null;
+  const huella = fila.huella;
   const [metodos, retiradasEnCurso] = await Promise.all([
     db.paymentMethod.findMany({
       where: { userId: fila.user.id, ibanHuella: huella },

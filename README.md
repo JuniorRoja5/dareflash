@@ -114,6 +114,69 @@ desplegaba y `<nombre>` la migración que falló:
 (un `ADD CONSTRAINT` sin su `DROP … IF EXISTS`, un `ADD COLUMN`), antes del paso 3 hay que deshacer a
 mano lo que dejó aplicado.
 
+## Claves de pagos
+
+`PAGOS_SECRET` cifra los datos de pago (IBAN y titular de cada método y de cada retirada) y el nombre
+verificado. La HUELLA del IBAN («un IBAN, una cuenta») tiene su propia clave, `PAGOS_HUELLA_SECRET`, y
+**no se rota con `PAGOS_SECRET`**: una huella no se puede recalcular sin el IBAN, y el de un método
+borrado no está guardado en ninguna parte. Sin `PAGOS_HUELLA_SECRET`, la huella sale de `PAGOS_SECRET`
+(así era antes de la PRS). Todo se edita en `~/dareflash-config/.env`, y los comandos se lanzan en el
+servidor, desde la carpeta del repositorio, con `<sha>` el commit que está desplegado.
+
+### Rotar `PAGOS_SECRET`
+
+1. **Fijar la huella**, si `PAGOS_HUELLA_SECRET` no está ya: `PAGOS_HUELLA_SECRET` = el valor ACTUAL de
+   `PAGOS_SECRET`. Las huellas no cambian, y se queda así para siempre: si se quitara, todas las huellas
+   saldrían de la clave nueva y ningún IBAN ya ligado se reconocería. La app no arranca con
+   `PAGOS_SECRET_ANTERIOR` y sin `PAGOS_HUELLA_SECRET`.
+2. **Generar la clave nueva:** `openssl rand -hex 32`.
+3. **En el `.env`:** `PAGOS_SECRET` = la nueva y `PAGOS_SECRET_ANTERIOR` = la vieja. La app lee lo
+   cifrado con las dos y cifra solo con la nueva; no arranca si son iguales.
+4. **Desplegar el mismo SHA** (recrea la web y el worker con el `.env` nuevo):
+
+   ```bash
+   ./scripts/deploy.sh <sha>
+   ```
+
+5. **Recifrar.** Primero simulado (no escribe; cuenta por tabla lo que recifraría) y después de verdad
+   (deja un `AuditLog` `PAGOS_SECRET_ROTADO` con los contadores). En el contenedor del worker:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml exec -T worker node --conditions=react-server --import tsx scripts/rotar-pagos-secret.ts --simular
+   docker compose -f docker-compose.prod.yml exec -T worker node --conditions=react-server --import tsx scripts/rotar-pagos-secret.ts
+   ```
+
+   **Si se interrumpe, se vuelve a lanzar**: lo ya recifrado se reconoce solo y no se toca. Solo escribe
+   tablas, ids de filas ilegibles y contadores, nunca un dato. Una fila «ilegible» no la abre ninguna
+   de las dos claves: no la arregla rotar, se mira aparte.
+
+6. **Comprobar** que nada depende ya de la vieja. Tiene que decir `con la clave anterior: 0` (y sale con
+   código 1 si no):
+
+   ```bash
+   docker compose -f docker-compose.prod.yml exec -T worker node --conditions=react-server --import tsx scripts/rotar-pagos-secret.ts --comprobar
+   ```
+
+7. **Quitar `PAGOS_SECRET_ANTERIOR`** del `.env` (y solo esa: `PAGOS_HUELLA_SECRET` se queda).
+8. **Desplegar el mismo SHA** otra vez: `./scripts/deploy.sh <sha>`.
+
+Si la clave rotada se ha FILTRADO, la huella sigue con ella (paso 1): rótala también, abajo.
+
+### Cambiar la clave de la huella (solo si se filtra)
+
+Las huellas guardadas no se recalculan (no se puede), así que la clave vieja **no se retira nunca**:
+«un IBAN, una cuenta» calcula la huella con la actual y con cada una de las anteriores y las busca todas;
+lo nuevo se guarda con la actual.
+
+1. **Generar la nueva:** `openssl rand -hex 32`.
+2. **En el `.env`:** añadir el valor actual de `PAGOS_HUELLA_SECRET` (o de `PAGOS_SECRET`, si aquella no
+   estaba) al FINAL de `PAGOS_HUELLA_SECRETS_ANTERIORES` (lista separada por comas), y poner la nueva en
+   `PAGOS_HUELLA_SECRET`. La app no arranca si la nueva está también en la lista.
+3. **Desplegar el mismo SHA:** `./scripts/deploy.sh <sha>`.
+
+No se quita nunca una clave de la lista: un IBAN ligado con ella a una cuenta podría darse de alta en
+otra.
+
 ---
 
 ## Tests

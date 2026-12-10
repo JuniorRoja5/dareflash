@@ -177,6 +177,8 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/referidos.ts#resumenReferidos": "la propia sesión",
   "src/server/services/retirada-admin.ts#listarRetiradas": "panel",
   "src/server/services/retirada.ts#solicitarRetirada": "la propia sesión",
+  // PRS: el script de rotación de PAGOS_SECRET lee los nombres cifrados para recifrarlos.
+  "src/server/services/rotacion-pagos.ts#leerNombresCifrados": "interno (script)",
   // PV2: la verificación de identidad de la propia cuenta (abrir la sesión, ver en qué va) y la
   // aprobación que escribe el job de Didit para la cuenta dueña de la sesión.
   "src/server/services/verificacion.ts#prepararSesion": "la propia sesión",

@@ -78,7 +78,10 @@ H.env = {
 const { POST: revisar } = await import("../src/app/api/panel/monedero/titular/route");
 const { POST: buscar } = await import("../src/app/api/panel/monedero/iban/buscar/route");
 const { POST: desligar } = await import("../src/app/api/panel/monedero/iban/desligar/route");
-const { cifrarNombreVerificado, huellaIban } = await import("../src/server/security/cifrado-pagos");
+const { cifrarNombreVerificado, huellasIban } =
+  await import("../src/server/security/cifrado-pagos");
+/** La huella con la clave actual: la que se guarda (PRS). */
+const huellaIban = (iban: string) => huellasIban(iban)[0];
 const { serializarNombreVerificado } = await import("../src/lib/titular-coincide");
 const { guardarMetodoPago } = await import("../src/server/services/metodos-pago");
 const { solicitarRetirada } = await import("../src/server/services/retirada");

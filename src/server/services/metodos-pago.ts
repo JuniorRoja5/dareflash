@@ -9,6 +9,7 @@ import {
 import { type EstadoTitularVisible, estadoTitularVisible } from "@/lib/titular-coincide";
 import { configIdentidad, puedeCobrar } from "@/server/identidad-verificada";
 import { comprobarTitular, type EstadoTitular } from "@/server/titular-verificado";
+import { ligarIban } from "./ligar-iban";
 import { conReintentos } from "./publicidad-cerrojos";
 import {
   colaDelDestino,
@@ -20,7 +21,7 @@ import {
 import {
   cifradoDePagosDisponible,
   cifrarDatoDePago,
-  huellaIban,
+  huellasIban,
   pistaDeDestino,
 } from "@/server/security/cifrado-pagos";
 
@@ -92,31 +93,6 @@ function rechazoDeIdentidad(
 }
 
 /**
- * LIGA EL IBAN A ESTA CUENTA, o dice que ya es de otra (PV4, «un IBAN, una cuenta», permanente).
- *
- * `INSERT IGNORE` y después una lectura BLOQUEANTE: si otra cuenta está dando de alta el mismo IBAN en
- * este instante, el INSERT espera a que confirme (la clave primaria es la huella) y la lectura ve quién
- * ganó. Va antes de cualquier lectura normal de la transacción, así que la instantánea no se ha tomado
- * todavía y la lectura no tropieza con el 1020.
- *
- * Si el INSERT ENTRA (una fila afectada), el IBAN era nuevo y ya es de esta cuenta: no hay nada que
- * releer. La lectura solo se hace cuando ya existía (de esta cuenta o de otra): el caso normal, un IBAN
- * nuevo, cuesta UNA consulta.
- */
-async function ligarIban(
-  tx: Prisma.TransactionClient,
-  entrada: { huella: string; userId: string; pista: string; ahora: Date },
-): Promise<"ESTA" | "OTRA"> {
-  const insertadas =
-    await tx.$executeRaw`INSERT IGNORE INTO \`IbanHuella\` (\`huella\`, \`userId\`, \`pista\`, \`creadaEn\`)
-    VALUES (${entrada.huella}, ${entrada.userId}, ${entrada.pista}, ${entrada.ahora})`;
-  if (insertadas === 1) return "ESTA";
-  const [ligado] = await tx.$queryRaw<Array<{ userId: string }>>`
-    SELECT \`userId\` FROM \`IbanHuella\` WHERE \`huella\` = ${entrada.huella} LOCK IN SHARE MODE`;
-  return ligado?.userId === entrada.userId ? "ESTA" : "OTRA";
-}
-
-/**
  * UN RECHAZO QUE TIENE QUE DESHACER LO YA ESCRITO. Una transacción interactiva de Prisma solo revierte
  * si el callback LANZA; devolver la confirma. Este error lleva el resultado fuera y `deshaciendo` lo
  * devuelve como un rechazo normal, con la transacción ya deshecha.
@@ -137,12 +113,15 @@ async function deshaciendo(fn: () => Promise<ResultadoMetodo>): Promise<Resultad
   }
 }
 
-/** Lo que se calcula FUERA de la transacción (CPU): el cifrado, la pista y la huella. */
+/**
+ * Lo que se calcula FUERA de la transacción (CPU): el cifrado, la pista y las huellas (la actual y las
+ * de las claves de huella retiradas, si las hay: ver `ligarIban`).
+ */
 function prepararDestino(destino: DestinoRetirada) {
   return {
     datosPago: cifrarDatoDePago(serializarDestino(destino)),
     pista: pistaDeDestino(colaDelDestino(destino)),
-    huella: huellaIban(destino.iban),
+    huellas: huellasIban(destino.iban),
   };
 }
 
@@ -179,7 +158,7 @@ export async function guardarMetodoPago(
 
   if (!cifradoDePagosDisponible()) return { ok: false, rechazo: "SIN_CIFRADO" };
   const ahora = input.ahora ?? new Date();
-  const { datosPago, pista, huella } = prepararDestino(input.destino);
+  const { datosPago, pista, huellas } = prepararDestino(input.destino);
 
   // UNA TRANSACCIÓN con `User` bloqueado (PV4): la identidad, la huella, el tope y el alta. Todo lo que
   // RECHAZA va antes de la primera escritura, salvo la huella (ver `ligarIban`), que si es de otra
@@ -192,9 +171,9 @@ export async function guardarMetodoPago(
       const identidad = rechazoDeIdentidad(usuario);
       if (identidad) return identidad;
 
-      if ((await ligarIban(tx, { huella, userId: input.userId, pista, ahora })) === "OTRA") {
-        return { ok: false, rechazo: "IBAN_EN_OTRA_CUENTA" };
-      }
+      // «UN IBAN, UNA CUENTA» (`ligarIban`): si es de otra cuenta, no se ha escrito nada.
+      const ligado = await ligarIban(tx, { huellas, userId: input.userId, pista, ahora });
+      if (ligado.cuenta === "OTRA") return { ok: false, rechazo: "IBAN_EN_OTRA_CUENTA" };
 
       // El tope, DESPUÉS de ligar el IBAN: por eso su rechazo LANZA (`Deshacer`) en vez de devolver.
       // Devolverlo confirmaría la huella recién insertada, y el IBAN quedaría ligado para siempre a una
@@ -211,7 +190,7 @@ export async function guardarMetodoPago(
           metodo: input.destino.metodo,
           datosPago,
           pista,
-          ibanHuella: huella,
+          ibanHuella: ligado.huella,
           ...titular.datos,
         },
         select: { id: true },
@@ -286,7 +265,7 @@ export async function reemplazarMetodoPago(
 
   // Se cifra ANTES de abrir la transacción: así la transacción no se queda esperando a una operación
   // de CPU con filas tomadas.
-  const { datosPago, pista, huella } = prepararDestino(input.destino);
+  const { datosPago, pista, huellas } = prepararDestino(input.destino);
 
   return deshaciendo(() =>
     db.$transaction(async (tx): Promise<ResultadoMetodo> => {
@@ -296,9 +275,8 @@ export async function reemplazarMetodoPago(
       if (identidad) return identidad;
 
       // LA HUELLA del IBAN NUEVO (PV4). Si es de otra cuenta, no se ha escrito nada todavía.
-      if ((await ligarIban(tx, { huella, userId: input.userId, pista, ahora })) === "OTRA") {
-        return { ok: false, rechazo: "IBAN_EN_OTRA_CUENTA" };
-      }
+      const ligado = await ligarIban(tx, { huellas, userId: input.userId, pista, ahora });
+      if (ligado.cuenta === "OTRA") return { ok: false, rechazo: "IBAN_EN_OTRA_CUENTA" };
 
       // ┌─ EL TOPE SE DECIDE ANTES DE BORRAR, y esto es un fallo que casi escribo ────────────────────┐
       // │ La primera versión borraba, contaba y devolvía `DEMASIADOS` si no cabía. Pero una           │
@@ -331,7 +309,7 @@ export async function reemplazarMetodoPago(
           metodo: input.destino.metodo,
           datosPago,
           pista,
-          ibanHuella: huella,
+          ibanHuella: ligado.huella,
           ...titular.datos,
         },
         select: { id: true },

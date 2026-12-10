@@ -56,10 +56,37 @@ class SinSecretoDePagos extends Error {
 }
 
 /** La clave de 32 bytes de un dominio. Se deriva del secreto para no usar el valor crudo del entorno. */
+function derivar(secreto: string, dominio: Dominio): Buffer {
+  return createHmac("sha256", secreto).update(dominio).digest();
+}
+
+/** La clave ACTUAL de un dominio de cifrado: con ella se cifra siempre. */
 function clave(dominio: Dominio): Buffer {
   const secreto = env.PAGOS_SECRET;
   if (!secreto) throw new SinSecretoDePagos();
-  return createHmac("sha256", secreto).update(dominio).digest();
+  return derivar(secreto, dominio);
+}
+
+/**
+ * ┌─ LA ROTACIÓN DE `PAGOS_SECRET` (PRS) ─────────────────────────────────────────────────────────┐
+ * │ Mientras `PAGOS_SECRET_ANTERIOR` está puesta, descifrar prueba la clave actual y, si GCM       │
+ * │ rechaza la etiqueta, la anterior. Cifrar usa SIEMPRE la actual. `scripts/rotar-pagos-secret`  │
+ * │ recifra lo viejo; cuando `--comprobar` da 0, la anterior se quita.                            │
+ * │                                                                                                │
+ * │ Nadie apunta con qué clave se descifró UN dato: solo se cuentan (`descifradosConAnterior`).   │
+ * │ Un log por dato diría, a quien lo lea, qué filas siguen con la clave vieja.                   │
+ * └────────────────────────────────────────────────────────────────────────────────────────────────┘
+ */
+function claveAnterior(dominio: Dominio): Buffer | null {
+  const anterior = env.PAGOS_SECRET_ANTERIOR;
+  return anterior ? derivar(anterior, dominio) : null;
+}
+
+let conAnterior = 0;
+
+/** Cuántos datos se han descifrado con la clave ANTERIOR en este proceso. Solo un número. */
+export function descifradosConAnterior(): number {
+  return conAnterior;
 }
 
 /** ¿Está el sistema en condiciones de aceptar datos de pago? Para decirlo ANTES de pedirlos. */
@@ -101,14 +128,58 @@ export function descifrarDatoDePago(guardado: string): string {
 }
 
 function descifrar(guardado: string, dominio: Dominio): string {
+  return descifrarConClave(guardado, dominio).texto;
+}
+
+/** Con qué clave se descifró: para recifrar (PRS). Nunca sale de este fichero hacia un log. */
+type ClaveUsada = "ACTUAL" | "ANTERIOR";
+
+function descifrarConClave(
+  guardado: string,
+  dominio: Dominio,
+): { texto: string; clave: ClaveUsada } {
   const partes = guardado.split(":");
   if (partes.length !== 4 || partes[0] !== VERSION) {
     throw new Error(`Dato de pago con formato desconocido (${partes[0] ?? "vacío"}).`);
   }
   const [, iv, tag, dato] = partes as [string, string, string, string];
-  const d = createDecipheriv("aes-256-gcm", clave(dominio), Buffer.from(iv, "base64url"));
+  const actual = clave(dominio);
+  try {
+    return { texto: abrir(actual, iv, tag, dato), clave: "ACTUAL" };
+  } catch (e) {
+    // GCM rechaza la etiqueta: o el dato está roto, o es de la clave anterior. Sin anterior, el error
+    // de siempre.
+    const anterior = claveAnterior(dominio);
+    if (!anterior) throw e;
+    const texto = abrir(anterior, iv, tag, dato);
+    conAnterior += 1;
+    return { texto, clave: "ANTERIOR" };
+  }
+}
+
+function abrir(k: Buffer, iv: string, tag: string, dato: string): string {
+  const d = createDecipheriv("aes-256-gcm", k, Buffer.from(iv, "base64url"));
   d.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([d.update(Buffer.from(dato, "base64url")), d.final()]).toString("utf8");
+}
+
+/**
+ * RECIFRAR (PRS), para `scripts/rotar-pagos-secret`: `null` si el dato ya está con la clave ACTUAL
+ * (no hay nada que hacer), o el mismo dato cifrado con la actual si solo lo abría la anterior. Si no lo
+ * abre ninguna, LANZA (ilegible). Nunca devuelve el texto en claro.
+ */
+export function recifrarDatoDePago(guardado: string): string | null {
+  return recifrar(guardado, DOMINIO_PAGOS);
+}
+
+/** Lo mismo para el nombre verificado (`identidad.v1`). */
+export function recifrarNombreVerificado(guardado: string): string | null {
+  return recifrar(guardado, DOMINIO_IDENTIDAD);
+}
+
+function recifrar(guardado: string, dominio: Dominio): string | null {
+  const { texto, clave: usada } = descifrarConClave(guardado, dominio);
+  return usada === "ACTUAL" ? null : cifrar(texto, dominio);
 }
 
 /**
@@ -135,14 +206,37 @@ export function descifrarNombreVerificado(guardado: string): string {
  *
  * Es DETERMINISTA a propósito (la misma entrada, la misma huella): por eso NO es un cifrado y por eso
  * tiene su propio dominio, distinto del de los datos de pago y del de la identidad. Sin `PAGOS_SECRET`
- * lanza, como todo lo de este fichero: sin huella no se guarda un método.
+ * (ni `PAGOS_HUELLA_SECRET`) lanza, como todo lo de este fichero: sin huella no se guarda un método.
+ *
+ * ┌─ LA CLAVE DE LA HUELLA NO ES LA DEL CIFRADO (PRS) ────────────────────────────────────────────┐
+ * │ Sale de `PAGOS_HUELLA_SECRET` si está puesta y, si no, de `PAGOS_SECRET` (como antes: ninguna  │
+ * │ huella guardada cambia). Rotar `PAGOS_SECRET` empieza por fijar `PAGOS_HUELLA_SECRET` con el   │
+ * │ valor viejo, y las huellas no se tocan: las de un IBAN cuyo método se borró NO SE PUEDEN       │
+ * │ recalcular (el IBAN no está guardado en ninguna parte), y «un IBAN, una cuenta» es para siempre.│
+ * │                                                                                                 │
+ * │ Por eso, si algún día cambia la clave de la huella, la vieja va a                              │
+ * │ `PAGOS_HUELLA_SECRETS_ANTERIORES` y NO SE QUITA NUNCA: `huellasIban` devuelve la huella con la  │
+ * │ actual (la primera, la que se guarda) y con cada anterior, y quien comprueba busca todas.      │
+ * └─────────────────────────────────────────────────────────────────────────────────────────────────┘
+ *
+ * ES LA ÚNICA PUERTA A LA HUELLA: nadie más calcula una (lo vigila `tests/huellas-iban-censo`).
  */
-export function huellaIban(iban: string): string {
+export function huellasIban(iban: string): [actual: string, ...anteriores: string[]] {
   // Normaliza AQUÍ, no quien llama: una huella calculada sobre un IBAN sin normalizar es una cuenta
   // «nueva» con el mismo dinero detrás.
-  return createHmac("sha256", clave(DOMINIO_HUELLA_IBAN))
-    .update(normalizarIban(iban))
-    .digest("hex");
+  const normalizado = normalizarIban(iban);
+  const [actual, ...anteriores] = secretosDeHuella().map((s) =>
+    createHmac("sha256", derivar(s, DOMINIO_HUELLA_IBAN)).update(normalizado).digest("hex"),
+  );
+  return [actual!, ...anteriores];
+}
+
+/** El secreto de la huella actual y los retirados, en ese orden. */
+function secretosDeHuella(): string[] {
+  const actual = env.PAGOS_HUELLA_SECRET ?? env.PAGOS_SECRET;
+  if (!actual) throw new SinSecretoDePagos();
+  // `?? []`: un `env` de pruebas a medida puede no traer la lista (el esquema real la da siempre).
+  return [actual, ...(env.PAGOS_HUELLA_SECRETS_ANTERIORES ?? [])];
 }
 
 /**

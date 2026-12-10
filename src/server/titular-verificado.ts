@@ -26,9 +26,10 @@ import { sanearError } from "@/server/observability/sanitize-error";
 import {
   descifrarDatoDePago,
   descifrarNombreVerificado,
-  huellaIban,
+  huellasIban,
   pistaDeDestino,
 } from "@/server/security/cifrado-pagos";
+import { ligarIban } from "@/server/services/ligar-iban";
 
 /**
  * ¿Coincide el titular escrito con el nombre verificado (cifrado) de la cuenta? Sin nombre, o con uno
@@ -220,24 +221,23 @@ async function rellenarUno(
 ): Promise<boolean> {
   const iban = ibanDe(m.datosPago);
   if (!iban) throw new MetodoSinIban();
-  const huella = huellaIban(iban);
+  const huellas = huellasIban(iban);
   const titular = titularDe(m.datosPago);
   const pista = pistaDeDestino(iban);
   return db.$transaction(async (tx) => {
     const [u] = await tx.$queryRaw<
       Array<{ identidadAprobadaId: string | null; nombreVerificadoCifrado: string | null }>
     >`SELECT \`identidadAprobadaId\`, \`nombreVerificadoCifrado\` FROM \`User\` WHERE \`id\` = ${m.userId} FOR UPDATE`;
-    await tx.$executeRaw`INSERT IGNORE INTO \`IbanHuella\` (\`huella\`, \`userId\`, \`pista\`, \`creadaEn\`) VALUES (${huella}, ${m.userId}, ${pista}, ${ahora})`;
-    const [ligado] = await tx.$queryRaw<
-      Array<{ userId: string }>
-    >`SELECT \`userId\` FROM \`IbanHuella\` WHERE \`huella\` = ${huella} LOCK IN SHARE MODE`;
-    const deOtra = ligado !== undefined && ligado.userId !== m.userId;
-    const datos = deOtra
-      ? datosDeComprobacion("REVISION", null, ahora)
-      : comprobarTitular(u ?? null, titular, ahora).datos;
+    // «UN IBAN, UNA CUENTA», con el mismo helper que guardar un método (`ligarIban`). El método guarda
+    // la huella con la que el IBAN está ligado, sea de esta cuenta o de otra.
+    const ligado = await ligarIban(tx, { huellas, userId: m.userId, pista, ahora });
+    const datos =
+      ligado.cuenta === "OTRA"
+        ? datosDeComprobacion("REVISION", null, ahora)
+        : comprobarTitular(u ?? null, titular, ahora).datos;
     const r = await tx.paymentMethod.updateMany({
       where: { id: m.id, ibanHuella: "" },
-      data: { ibanHuella: huella, ...datos },
+      data: { ibanHuella: ligado.huella, ...datos },
     });
     return r.count > 0;
   });
