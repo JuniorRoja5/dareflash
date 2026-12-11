@@ -33,6 +33,8 @@ const H = vi.hoisted(() => ({
   lecturasPerfil: [] as unknown[],
   lecturasMonedero: [] as unknown[],
   saldo: 0,
+  /** PRC: la persona tiene un descuadre de saldo abierto. */
+  descuadre: false,
   metodos: [] as {
     id: string;
     metodo: string;
@@ -79,6 +81,8 @@ vi.mock("@/server/db/client", () => ({
       },
     },
     withdrawal: { groupBy: async () => [] },
+    // PRC: un descuadre abierto, cuando el caso lo pide.
+    descuadreSaldo: { findFirst: async () => (H.descuadre ? { id: "d1" } : null) },
   },
 }));
 vi.mock("@/server/services/retirada", () => ({
@@ -114,6 +118,7 @@ const APROBADA_SANDBOX = {
 const MENOR = { ...SIN_NADA, identidadMenorEn: new Date("2026-12-01T00:00:00Z") };
 
 beforeEach(() => {
+  H.descuadre = false;
   H.config = APAGADA;
   H.identidad = SIN_NADA;
   H.lecturasPerfil = [];
@@ -316,6 +321,20 @@ describe("el monedero, con la puerta encendida", () => {
     expect(formPedirCobro(lleno)).not.toBeNull();
     expect(botonAnadir(lleno)).not.toBeUndefined();
     expect(botonReemplazar(lleno)).not.toBeUndefined();
+  });
+
+  it("con un descuadre de saldo abierto (PRC) → la frase de la API en el sitio de pedir el cobro", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    H.identidad = APROBADA_SANDBOX;
+    H.descuadre = true;
+    conSaldoYMetodo();
+    const c = await monedero();
+    expect(formPedirCobro(c)).toBeNull();
+    expect(c.querySelector("[data-saldo-en-revision]")?.textContent).toBe(
+      "Estamos revisando tu saldo. Te escribiremos en cuanto esté listo.",
+    );
+    // Lo demás sigue: los métodos se pueden gestionar.
+    expect(botonAnadir(c)).not.toBeUndefined();
   });
 
   it("aprobada en sandbox con Didit en live → el aviso sale (la misma regla que la puerta)", async () => {

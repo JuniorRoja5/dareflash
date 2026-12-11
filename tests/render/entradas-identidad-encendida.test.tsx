@@ -61,6 +61,8 @@ vi.mock("@/server/db/client", () => ({
       findUniqueOrThrow: async () => ({ walletBalanceCents: 0, ...SIN_IDENTIDAD }),
     },
     withdrawal: { groupBy: async () => [] },
+    // PRC: sin descuadre abierto (el monedero de siempre).
+    descuadreSaldo: { findFirst: async () => null },
   },
 }));
 vi.mock("@/server/services/retirada", () => ({

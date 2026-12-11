@@ -60,6 +60,8 @@ vi.mock("@/server/db/client", () => ({
   prisma: {
     user: { findUniqueOrThrow: async () => ({ walletBalanceCents: H.saldo }) },
     withdrawal: { groupBy: async () => H.porEstado },
+    // PRC: sin descuadre abierto (el monedero de siempre).
+    descuadreSaldo: { findFirst: async () => null },
   },
 }));
 vi.mock("@/server/services/retirada", () => ({

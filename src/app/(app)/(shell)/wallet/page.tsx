@@ -66,6 +66,7 @@ export default async function WalletPage({
   const { prisma } = await import("@/server/db/client");
   const { misMovimientosMonedero, misRetiradas } = await import("@/server/services/retirada");
   const { misMetodosPago } = await import("@/server/services/metodos-pago");
+  const { tieneDescuadreAbierto } = await import("@/server/services/reconciliacion-saldos");
 
   let userId: string;
   try {
@@ -96,7 +97,7 @@ export default async function WalletPage({
   // mueve la otra. Ver `lib/paginas-monedero`.
   const paginas = leerPaginasMonedero(await searchParams);
 
-  const [metodos, historial, movimientos, porEstado] = await Promise.all([
+  const [metodos, historial, movimientos, porEstado, saldoEnRevision] = await Promise.all([
     misMetodosPago(prisma, userId, usuario.identidadAprobadaId),
     // UNA PÁGINA del histórico, la que dice la URL, por keyset. Se REEMPLAZA al pasar de página,
     // no se acumula: traerlo entero —o ir sumando— es una pantalla cada vez más lenta.
@@ -118,6 +119,9 @@ export default async function WalletPage({
       where: { userId },
       _sum: { amountCents: true },
     }),
+    // UN DESCUADRE ABIERTO (PRC): la retirada lo rechaza dentro de su transacción; aquí solo se evita
+    // pintar un formulario que va a fallar. Una lectura por índice.
+    tieneDescuadreAbierto(prisma, userId),
   ]);
 
   const sumaDe = (estados: readonly string[]): number =>
@@ -163,8 +167,19 @@ export default async function WalletPage({
           {/* PEDIR EL COBRO: al llegar al mínimo Y con algún método guardado. Sin método no hay a dónde
             mandarlo, así que el formulario diría "elige uno" sobre una lista vacía. Va pegado al
             saldo: es la acción de la pantalla. */}
-          {llegaAlMinimo && cobrables.length > 0 && !cobroCerrado ? (
+          {llegaAlMinimo && cobrables.length > 0 && !cobroCerrado && !saldoEnRevision ? (
             <PedirCobro saldoCents={saldo} metodos={cobrables} />
+          ) : null}
+          {/* SU SALDO EN REVISIÓN (PRC): la misma frase que diría la API, en el sitio de pedir el cobro.
+            Sin botón: no hay nada que la persona tenga que hacer. */}
+          {saldoEnRevision && !cobroCerrado ? (
+            <p
+              data-saldo-en-revision
+              role="status"
+              className="rounded-sm border border-line bg-surface/60 p-5 text-sm text-text backdrop-blur-md"
+            >
+              {tapi("saldoEnRevision")}
+            </p>
           ) : null}
           {llegaAlMinimo && soloPendientes && !cobroCerrado ? (
             <p
