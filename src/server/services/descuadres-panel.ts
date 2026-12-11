@@ -15,6 +15,8 @@ import type { CuentaDescuadre, MotivoDescuadre, SaldoDescuadre } from "@/config/
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { Db } from "@/server/db/types";
 
+import { saldoGuardado, sumaDelLedger } from "./reconciliacion-saldos";
+
 /** Filas por página. */
 const LIMITE = 25;
 
@@ -123,4 +125,27 @@ export async function listarDescuadres(
     items,
     proximoCursor: hayMas && ultima && marca ? `${marca.getTime()}.${ultima.id}` : null,
   };
+}
+
+/**
+ * LAS CIFRAS DE AHORA de cada descuadre abierto que se puede recalcular, para la confirmación del
+ * panel: el saldo guardado y lo que suman sus movimientos. No son las del día que se detectó: el
+ * saldo puede haberse movido desde entonces. El recálculo las vuelve a leer con la cuenta bloqueada;
+ * esto es lo que se le enseña al admin antes de pulsar.
+ */
+export async function cifrasParaRecalcular(
+  db: PrismaClient,
+  items: readonly DescuadrePanel[],
+): Promise<Map<string, { antes: number; despues: number }>> {
+  const fuera = new Map<string, { antes: number; despues: number }>();
+  for (const d of items) {
+    if (d.resueltoEn !== null || d.motivo !== "DESCUADRE") continue;
+    const antes = await saldoGuardado(db, d.saldo, d.cuentaId);
+    if (antes === null) continue;
+    fuera.set(d.id, {
+      antes: Number(antes),
+      despues: Number(await sumaDelLedger(db, d.saldo, d.cuentaId)),
+    });
+  }
+  return fuera;
 }

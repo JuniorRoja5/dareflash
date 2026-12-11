@@ -3,8 +3,13 @@ import Link from "next/link";
 import { PasosKeyset } from "@/components/ui/pasos-keyset";
 import { leerPila, type Paginacion } from "@/lib/paginacion-pila";
 
+import { DEFAULT_CURRENCY } from "@/config/constants";
+import { importeConMoneda } from "@/lib/dinero";
+
 import { requireSeccion } from "../../panel-guard";
-import { fechaPanel } from "@/app/panel/formato-panel";
+import { fechaPanel, IDIOMA_PANEL, numeroPanel } from "@/app/panel/formato-panel";
+
+import { RecalcularDescuadre } from "./recalcular-descuadre";
 
 export const metadata = { title: "Descuadres de saldo" };
 export const dynamic = "force-dynamic";
@@ -28,12 +33,22 @@ const MOTIVO: Record<string, string> = {
   SIN_CUENTA: "Filas del ledger de una cuenta que no existe",
 };
 
+/** Un saldo como lo lee una persona: el monedero en dinero, lo demás con su unidad. */
+function cifra(saldo: string, n: number): string {
+  if (saldo === "MONEDERO") return importeConMoneda(n, IDIOMA_PANEL, DEFAULT_CURRENCY);
+  if (saldo === "PUNTOS") return `${numeroPanel(n)} puntos`;
+  if (saldo === "BOOST") return `${numeroPanel(n)} Boost`;
+  return `${numeroPanel(n)} créditos`;
+}
+
 /**
  * DESCUADRES DE SALDO (PRC) — lo que la reconciliación diaria confirmó entre un saldo y su ledger.
  *
- * SOLO LECTURA, A PROPÓSITO: no hay botón de «resolver». Un incidente lo cierra la reconciliación cuando
- * vuelve a ver ese saldo cuadrado, con la cuenta bloqueada; mientras está abierto, la persona no puede
- * retirar. Un botón aquí desbloquearía la retirada sin que nadie haya comprobado nada.
+ * NO HAY BOTÓN DE «RESOLVER»: un incidente lo cierra una revisión de la cuenta que lo ve cuadrado, con la
+ * cuenta bloqueada. Lo único que se puede hacer desde aquí, en un DESCUADRE abierto, es RECALCULAR el
+ * saldo desde sus movimientos (`regularizacion-saldo`): el saldo es un caché del ledger, y eso lo arregla
+ * sin inventar cifras; la misma transacción revisa la cuenta y cierra el incidente. NEGATIVO y SIN_CUENTA
+ * no llevan botón, sino una línea con qué hacer.
  *
  * Abiertos y resueltos son dos vistas de la misma ruta (`?estado=`), cada una con su keyset.
  */
@@ -52,12 +67,13 @@ export default async function Pagina({
   };
 
   const { prisma } = await import("@/server/db/client");
-  const { listarDescuadres, contarDescuadresAbiertos } =
+  const { listarDescuadres, contarDescuadresAbiertos, cifrasParaRecalcular } =
     await import("@/server/services/descuadres-panel");
   const [pagina, abiertos] = await Promise.all([
     listarDescuadres(prisma, { estado, cursor: aqui.cursor }),
     contarDescuadresAbiertos(prisma),
   ]);
+  const cifras = await cifrasParaRecalcular(prisma, pagina.items);
 
   return (
     <div className="space-y-8">
@@ -67,9 +83,9 @@ export default async function Pagina({
         </h1>
         <p className="mt-2 max-w-prose text-sm text-text-dim">
           Cada noche, a las 02:30 UTC, se compara cada saldo con la suma de su ledger. Lo que no
-          cuadra se confirma con la cuenta bloqueada y se apunta aquí; no se corrige nada. Mientras
-          una persona tenga uno abierto, <span className="text-text">no puede retirar</span>. Se
-          cierra solo cuando una reconciliación posterior ve ese saldo cuadrado.
+          cuadra se confirma con la cuenta bloqueada y se apunta aquí. Mientras una persona tenga
+          uno abierto, <span className="text-text">no puede retirar</span>. Se cierra cuando una
+          reconciliación posterior ve ese saldo cuadrado, o al recalcularlo desde sus movimientos.
         </p>
         <p className="mt-3 text-sm text-text-dim">
           {abiertos === 0
@@ -156,6 +172,7 @@ export default async function Pagina({
                   </>
                 ) : null}
               </dl>
+              {d.resueltoEn === null ? <QueHacer d={d} cifras={cifras.get(d.id)} /> : null}
             </li>
           ))}
         </ul>
@@ -172,5 +189,40 @@ export default async function Pagina({
         filtro={{ estado: estado === "resueltos" ? "resueltos" : undefined }}
       />
     </div>
+  );
+}
+
+/**
+ * QUÉ HACER con un incidente abierto. Un DESCUADRE se recalcula desde sus movimientos; los demás no:
+ * recalcular un NEGATIVO no cambiaría nada (ya cuadra con su ledger), y un SIN_CUENTA no tiene saldo.
+ */
+function QueHacer({
+  d,
+  cifras,
+}: {
+  d: { id: string; motivo: string; saldo: string };
+  cifras: { antes: number; despues: number } | undefined;
+}) {
+  if (d.motivo === "DESCUADRE" && cifras) {
+    return (
+      <RecalcularDescuadre
+        incidenteId={d.id}
+        antes={cifra(d.saldo, cifras.antes)}
+        despues={cifra(d.saldo, cifras.despues)}
+      />
+    );
+  }
+  const texto =
+    d.motivo === "NEGATIVO"
+      ? "Se arregla con un ajuste positivo normal de ese saldo, hasta dejarlo en cero o más. La siguiente reconciliación lo cerrará."
+      : d.motivo === "SIN_CUENTA"
+        ? "Hay movimientos de una cuenta que no existe: escríbele a Junior para mirarlo a mano."
+        : d.motivo === "MONEDA"
+          ? "Hay movimientos en una moneda que no vale: escríbele a Junior para mirarlo a mano."
+          : "La cuenta ya no existe: escríbele a Junior para mirarlo a mano.";
+  return (
+    <p data-que-hacer={d.motivo} className="text-xs text-text-dim">
+      {texto}
+    </p>
   );
 }

@@ -93,7 +93,7 @@ export function claveDescuadre(
 
 // ─── Las tablas, en un solo sitio ───────────────────────────────────────────────────────────────────
 
-interface SaldoDeCuenta {
+export interface SaldoDeCuenta {
   saldo: SaldoDescuadre;
   tipoCuenta: CuentaDescuadre;
   /** La tabla y la columna del saldo guardado. */
@@ -145,6 +145,43 @@ const SALDOS: readonly SaldoDeCuenta[] = [
 ];
 
 const id = (nombre: string) => Prisma.raw(`\`${nombre}\``);
+
+/** Dónde vive cada saldo: su tabla, su columna y su ledger. Fuente única (la usa también el recálculo). */
+export function dondeViveElSaldo(saldo: SaldoDescuadre): Readonly<SaldoDeCuenta> {
+  const s = SALDOS.find((x) => x.saldo === saldo);
+  if (!s) throw new Error(`saldo desconocido: ${saldo}`);
+  return s;
+}
+
+/** LA SUMA DEL LEDGER de un saldo de una cuenta, ahora (por índice). Solo lee. */
+export async function sumaDelLedger(
+  tx: Db,
+  saldo: SaldoDescuadre,
+  cuentaId: string,
+): Promise<bigint> {
+  const s = dondeViveElSaldo(saldo);
+  const [fila] = await tx.$queryRaw<Array<{ suma: unknown }>>(
+    Prisma.sql`SELECT COALESCE(CAST(SUM(${id(s.importe)}) AS SIGNED), 0) AS suma
+                 FROM ${id(s.ledger)} WHERE ${id(s.cuenta)} = ${cuentaId}`,
+  );
+  return entero(fila?.suma);
+}
+
+/**
+ * EL SALDO GUARDADO de una cuenta, ahora, SIN bloquear: lo que el panel enseña antes de confirmar.
+ * `null` si la cuenta no existe. Quien va a escribir lee con `FOR UPDATE` (el recálculo), no con esto.
+ */
+export async function saldoGuardado(
+  tx: Db,
+  saldo: SaldoDescuadre,
+  cuentaId: string,
+): Promise<bigint | null> {
+  const s = dondeViveElSaldo(saldo);
+  const [fila] = await tx.$queryRaw<Array<{ valor: unknown }>>(
+    Prisma.sql`SELECT ${id(s.columna)} AS valor FROM ${id(s.tabla)} WHERE \`id\` = ${cuentaId}`,
+  );
+  return fila ? entero(fila.valor) : null;
+}
 
 /** Un número de la BD (INT, BIGINT o DECIMAL según la consulta y el driver) como `bigint`. */
 function entero(v: unknown): bigint {
@@ -334,7 +371,25 @@ export async function revisarCuenta(
   cuentaId: string,
   ahora: Date,
 ): Promise<CambiosCuenta> {
-  return db.$transaction(async (tx) => {
+  return db.$transaction(
+    (tx) => revisarCuentaEnTx(tx, tipoCuenta, cuentaId, ahora),
+    OPCIONES_CUENTA,
+  );
+}
+
+/**
+ * EL NÚCLEO de `revisarCuenta`, dentro de una transacción ajena. Lo reutiliza el recálculo del saldo
+ * (`regularizacion-saldo`), para que el incidente se cierre en la MISMA transacción que arregla el
+ * saldo. Quien llama tiene que haber bloqueado ya la cuenta como su primera sentencia, o dejar que
+ * esto sea lo primero que hace.
+ */
+export async function revisarCuentaEnTx(
+  tx: Db,
+  tipoCuenta: CuentaDescuadre,
+  cuentaId: string,
+  ahora: Date,
+): Promise<CambiosCuenta> {
+  {
     const guardados = await bloquearCuenta(tx, tipoCuenta, cuentaId);
     const vistos = await hallazgosDeCuenta(tx, tipoCuenta, cuentaId, guardados);
 
@@ -379,7 +434,7 @@ export async function revisarCuenta(
       siguen: abiertosAntes.length - aResolver.length,
       resueltos: aResolver.length,
     };
-  }, OPCIONES_CUENTA);
+  }
 }
 
 // ─── 3. EL AVISO ────────────────────────────────────────────────────────────────────────────────────
@@ -429,6 +484,43 @@ async function avisarIncidente(
     }),
     { idempotencyKey: `descuadre:${incidente.id}` },
   );
+}
+
+/**
+ * LOS AVISOS de los incidentes recién abiertos: uno por incidente hasta el tope, y uno de resumen con el
+ * resto. Los usan la reconciliación y el recálculo del saldo (que puede abrir uno, p. ej. un NEGATIVO).
+ */
+export async function avisarNuevos(
+  db: Db,
+  nuevos: CambiosCuenta["abiertos"],
+  adminEmail: string | undefined,
+  log?: (m: string) => void,
+): Promise<void> {
+  if (nuevos.length === 0) return;
+  if (!adminEmail) {
+    log?.(
+      `[reconciliacion] *** ${nuevos.length} descuadre(s) nuevo(s) y sin ADMIN_EMAIL: nadie recibe el aviso.`,
+    );
+    return;
+  }
+  for (const n of nuevos.slice(0, CORREOS_DESCUADRE_MAX)) {
+    await avisarIncidente(db, n, adminEmail);
+  }
+  const resto = nuevos.length - CORREOS_DESCUADRE_MAX;
+  if (resto > 0) {
+    await enqueueEmail(
+      db,
+      correoAlEquipo({
+        to: adminEmail,
+        subject: `${MARCA}: ${resto} saldos más no cuadran con su ledger`,
+        text:
+          `Además de los ${CORREOS_DESCUADRE_MAX} avisos anteriores, la reconciliación de hoy ha ` +
+          `confirmado ${resto} descuadres más. Un número así suele ser un fallo de un escritor, no de ` +
+          "una cuenta: están todos en el panel, en Monedero › Descuadres.",
+      }),
+      { idempotencyKey: `descuadre:resto:${nuevos[CORREOS_DESCUADRE_MAX]!.id}` },
+    );
+  }
 }
 
 // ─── 4. LA RECONCILIACIÓN ENTERA ────────────────────────────────────────────────────────────────────
@@ -497,32 +589,7 @@ export async function reconciliarSaldos(
   }
   r.abiertos = nuevos.length;
 
-  if (nuevos.length > 0) {
-    if (!o.adminEmail) {
-      o.log?.(
-        `[reconciliacion] *** ${nuevos.length} descuadre(s) nuevo(s) y sin ADMIN_EMAIL: nadie recibe el aviso.`,
-      );
-    } else {
-      for (const n of nuevos.slice(0, CORREOS_DESCUADRE_MAX)) {
-        await avisarIncidente(db, n, o.adminEmail);
-      }
-      const resto = nuevos.length - CORREOS_DESCUADRE_MAX;
-      if (resto > 0) {
-        await enqueueEmail(
-          db,
-          correoAlEquipo({
-            to: o.adminEmail,
-            subject: `${MARCA}: ${resto} saldos más no cuadran con su ledger`,
-            text:
-              `Además de los ${CORREOS_DESCUADRE_MAX} avisos anteriores, la reconciliación de hoy ha ` +
-              `confirmado ${resto} descuadres más. Un número así suele ser un fallo de un escritor, no de ` +
-              "una cuenta: están todos en el panel, en Monedero › Descuadres.",
-          }),
-          { idempotencyKey: `descuadre:resto:${nuevos[CORREOS_DESCUADRE_MAX]!.id}` },
-        );
-      }
-    }
-  }
+  await avisarNuevos(db, nuevos, o.adminEmail, o.log);
 
   o.log?.(`[reconciliacion] ${JSON.stringify(r)}`);
   if (fallos > 0) throw new Error(`reconciliación: ${fallos} cuenta(s) sin confirmar`);
@@ -581,6 +648,24 @@ export async function encolarReconciliacion(
     }
     throw e;
   }
+}
+
+/**
+ * A MANO, sin esperar a las 02:30 (`scripts/reconciliar-ahora.ts`): encola un `LEDGER_RECONCILE` con una
+ * clave propia de este instante. Corre por el MISMO camino que el diario (la cola, el mismo handler, el
+ * mismo log del worker): nada de ejecutarla fuera del worker, donde se cruzaría con la del día.
+ */
+export async function encolarReconciliacionManual(db: PrismaClient, ahora: Date): Promise<string> {
+  const clave = `ledger-reconcile:manual:${ahora.toISOString()}`;
+  await db.job.create({
+    data: {
+      type: TIPO_JOB_RECONCILIACION,
+      payload: { manual: ahora.toISOString() },
+      runAt: ahora,
+      idempotencyKey: clave,
+    },
+  });
+  return clave;
 }
 
 // ─── 6. EL BLOQUEO DE LA RETIRADA ───────────────────────────────────────────────────────────────────

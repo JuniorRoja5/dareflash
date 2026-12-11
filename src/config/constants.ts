@@ -2412,6 +2412,8 @@ export const VALORES_AUDIT_ACCION = [
   // Dinero.
   "WALLET_PRIZE_CREDIT",
   "WALLET_ADJUST",
+  // PRC: el saldo de un descuadre recalculado desde su ledger (el único escritor de saldo sin fila).
+  "SALDO_RECALCULADO",
   "WALLET_EXPORT",
   "WITHDRAWAL_TRANSITION",
   "SPONSOR_EXPORT",
@@ -3173,3 +3175,10 @@ export type SaldoDescuadre = (typeof VALORES_SALDO_DESCUADRE)[number];
  */
 export const VALORES_MOTIVO_DESCUADRE = ["DESCUADRE", "NEGATIVO", "MONEDA", "SIN_CUENTA"] as const;
 export type MotivoDescuadre = (typeof VALORES_MOTIVO_DESCUADRE)[number];
+
+/**
+ * El motivo que escribe el admin al recalcular un saldo desde su ledger (PRC): obligatorio, y con un
+ * mínimo que obliga a decir algo («arreglado» no explica nada a quien lo lea dentro de un año).
+ */
+export const RECALCULO_MOTIVO_MIN = 10;
+export const RECALCULO_MOTIVO_MAX = 500;
