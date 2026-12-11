@@ -29,6 +29,8 @@ export interface FilaTopReto {
   esVip: boolean;
   /** CLAVE del color de nombre (nunca un hex). Solo pinta si `esVip`. */
   colorNombre: string | null;
+  /** Cuenta borrada (PBC): conserva el puesto y sale como «Cuenta eliminada». */
+  cuentaEliminada: boolean;
 }
 
 export interface DatosRanking {
@@ -201,6 +203,7 @@ export function RankingVistas({ datos }: { datos: DatosRanking }) {
                   activo={f.userId === datos.yo}
                   esVip={f.esVip}
                   colorNombre={f.colorNombre}
+                  sustituto={f.cuentaEliminada ? t("cuentaEliminada") : undefined}
                 />
               ))
             )}

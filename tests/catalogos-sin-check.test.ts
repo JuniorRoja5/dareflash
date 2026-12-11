@@ -32,6 +32,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACCIONES_PUNTOS,
   RAZON_AJUSTE_ADMIN,
+  RAZON_BAJA_CUENTA,
   REF_BOOST_ACTIVACION,
   REF_BOOST_STRIPE,
   REF_BOOST_VIP,
@@ -115,18 +116,22 @@ describe("cada escritura usa un valor de su unión", () => {
     LENTO,
   );
 
-  /** El primitivo de cada ledger: escribe el `refType` que le pasan, y por eso se censa a quien llama. */
+  /**
+   * El primitivo de cada ledger: escribe el `refType` que le pasan, y por eso se censa a quien llama.
+   * Desde la PBC la fila la arma `params…` (la comparten `apply…` y `apply…EnTx`, la versión que corre
+   * dentro de la transacción del borrado): las llamadas se censan a las DOS.
+   */
   const PRIMITIVOS: Record<string, string[]> = {
-    pointsLedger: ["src/server/services/ledger.ts#applyPoints"],
-    walletLedger: ["src/server/services/ledger.ts#applyWallet"],
-    boostLedger: ["src/server/services/ledger.ts#applyBoostCredits"],
+    pointsLedger: ["src/server/services/ledger.ts#paramsPuntos"],
+    walletLedger: ["src/server/services/ledger.ts#paramsWallet"],
+    boostLedger: ["src/server/services/ledger.ts#paramsBoost"],
     creditoLedger: ["src/server/services/creditos.ts#aplicarCreditosEnTx"],
   };
 
   it.each([
-    ["pointsLedger", ["applyPoints"], VALORES_REF_PUNTOS],
-    ["walletLedger", ["applyWallet"], VALORES_REF_WALLET],
-    ["boostLedger", ["applyBoostCredits"], VALORES_REF_BOOST],
+    ["pointsLedger", ["applyPoints", "applyPointsEnTx"], VALORES_REF_PUNTOS],
+    ["walletLedger", ["applyWallet", "applyWalletEnTx"], VALORES_REF_WALLET],
+    ["boostLedger", ["applyBoostCredits", "applyBoostCreditsEnTx"], VALORES_REF_BOOST],
     ["creditoLedger", ["aplicarCreditosEnTx", "aplicarCreditos"], VALORES_REF_CREDITO],
   ] as const)(
     "%s.refType: solo lo escribe su primitivo, y cada llamada pasa un valor de la unión",
@@ -152,7 +157,9 @@ describe("cada escritura usa un valor de su unión", () => {
       expect(directas, "otra escritura del ledger fuera de su primitivo").toEqual(
         PRIMITIVOS.pointsLedger,
       );
-      const llamadas = escriturasEnLlamadas("applyPoints", 1, "reason");
+      const llamadas = ["applyPoints", "applyPointsEnTx"].flatMap((f) =>
+        escriturasEnLlamadas(f, 1, "reason"),
+      );
       // Control: ve las siete llamadas de hoy, también las dos del cierre (una sola línea, un `map`).
       expect(llamadas.length).toBeGreaterThanOrEqual(7);
       expect(llamadas.map((e) => e.funcion)).toContain(
@@ -163,9 +170,9 @@ describe("cada escritura usa un valor de su unión", () => {
     LENTO,
   );
 
-  it("la unión de razones es la tabla de puntos más el ajuste del admin", () => {
+  it("la unión de razones es la tabla de puntos más el ajuste del admin y la baja", () => {
     expect([...VALORES_RAZON_PUNTOS].sort()).toEqual(
-      [...ACCIONES_PUNTOS.map((a) => a.razon), RAZON_AJUSTE_ADMIN].sort(),
+      [...ACCIONES_PUNTOS.map((a) => a.razon), RAZON_AJUSTE_ADMIN, RAZON_BAJA_CUENTA].sort(),
     );
   });
 

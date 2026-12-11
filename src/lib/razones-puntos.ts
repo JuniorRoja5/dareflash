@@ -15,12 +15,14 @@
  * exige que toda razón del catálogo tenga las dos, así que el caso solo se da con una razón nueva sin
  * declarar.
  */
-import { ACCIONES_PUNTOS, RAZON_AJUSTE_ADMIN } from "@/config/constants";
+import { ACCIONES_PUNTOS, RAZON_AJUSTE_ADMIN, RAZON_BAJA_CUENTA } from "@/config/constants";
 
 /** Todas las razones que el producto puede escribir en el ledger: el catálogo + el ajuste manual. */
 export const RAZONES_CONOCIDAS: readonly string[] = [
   ...ACCIONES_PUNTOS.map((a) => a.razon),
   RAZON_AJUSTE_ADMIN,
+  // PBC: la fila que deja los puntos a 0 al borrar la cuenta (la renuncia).
+  RAZON_BAJA_CUENTA,
 ];
 
 /** Copy del PANEL: tercera persona, porque se está mirando la cuenta de otra persona. */
@@ -33,6 +35,7 @@ const EN_TERCERA: Record<string, string> = {
   RACHA_7_DIAS: "Racha de 7 días",
   VIDEO_50_LIKES: "50 likes en un vídeo",
   [RAZON_AJUSTE_ADMIN]: "Ajuste manual",
+  [RAZON_BAJA_CUENTA]: "Borró su cuenta (renunció a ellos)",
 };
 
 /** Motivo en tercera persona (panel). Una razón desconocida se devuelve tal cual. */
@@ -56,6 +59,7 @@ export type ClaveRazonPropia =
   | "RACHA_7_DIAS"
   | "VIDEO_50_LIKES"
   | "ADMIN_AJUSTE"
+  | "BAJA_CUENTA"
   | "ajusteSuma"
   | "ajusteResta";
 

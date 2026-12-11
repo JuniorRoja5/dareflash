@@ -532,6 +532,57 @@ export const en = conMarcasConocidas({
     enviando: "Sending…",
     enviar: "Send link",
   },
+  borrarCuenta: {
+    palabra: "DELETE",
+    titulo: "Delete my account",
+    intro: "It's deleted straight away and can't be undone.",
+    seBorraTitulo: "What gets deleted",
+    seBorra_perfil: "Your profile: name, photo, bio, links and your @username.",
+    seBorra_videos: "Your videos, your comments and your likes.",
+    seBorra_banco: "The bank account you saved for payouts.",
+    seBorra_acceso: "Your email, your password and all your open sessions.",
+    seQuedaTitulo: "What stays, without your name",
+    seQueda_retos: "Your place in challenges that have already closed, as “Deleted account”.",
+    seQueda_votos: "The votes you cast, which still count without your name.",
+    seQueda_dinero: "Money movements, because the law requires us to keep them.",
+    saldoTitulo: "Your balance",
+    saldoTexto: "Deleting your account means losing what you have left: {saldo}.",
+    renuncio: "I give up {saldo}. I know I won't be able to get it back.",
+    parteMonedero: "{importe} in your wallet",
+    partePuntos: { one: "{n} point", other: "{n} points" },
+    parteBoost: { one: "{n} Boost", other: "{n} Boosts" },
+    confirmarTitulo: "Confirm it",
+    palabraEtiqueta: "Type {palabra} to confirm",
+    claveEtiqueta: "Your password",
+    boton: "Delete my account for good",
+    borrando: "Deleting…",
+    sinClaveTexto:
+      "Your account has no password because you sign in with Google. We'll send a link to {email} and you confirm it from there.",
+    enviarEnlace: "Send me the link",
+    enviando: "Sending…",
+    enlaceEnviado: "We've sent you the link. It expires in 30 minutes.",
+    noSePuedeTitulo: "It can't be deleted right now",
+    demasiados: "Too many attempts. Wait a few minutes and try again.",
+    ocupado: "The service is busy. Try again in a few seconds.",
+    reintenta: "We couldn't delete the account. Try again.",
+    sinConexion: "We couldn't connect. Try again later.",
+    sesionCaducada: "Your session has expired. Sign in again.",
+    volver: "Back",
+    enlaceAjustesTitulo: "Delete the account",
+    enlaceAjustesTexto: "Delete your account and your data for good.",
+    enlaceAjustes: "Delete my account",
+    confirmarEnlaceTitulo: "Confirm deleting your account",
+    enlaceInvalidoTitulo: "This link no longer works",
+    enlaceInvalidoTexto: "It may have expired or already been used. Ask for another one.",
+    pedirOtro: "Ask for another link",
+    pedirTitulo: "Delete your account",
+    pedirTexto:
+      "Type your account's email and we'll send you a link to confirm it. It also works if you can't sign in.",
+    hechaTitulo: "Your account has been deleted",
+    hechaTexto:
+      "We've deleted your data, your videos and your comments. We've sent you a confirmation email.",
+    irPortada: "Go to the home page",
+  },
   restablecer: {
     titulo: "New password",
     hecho: "Password updated. You can now log in with the new one.",
@@ -677,6 +728,7 @@ export const en = conMarcasConocidas({
     cargando: "Loading…",
     verMas: "See more",
     sinParticipaciones: "That challenge closed without any published entries.",
+    cuentaEliminada: "Deleted account",
   },
   crear: {
     titulo: "Upload your video",
@@ -782,6 +834,7 @@ export const en = conMarcasConocidas({
     propia_RACHA_7_DIAS: "You kept a 7-day streak",
     propia_VIDEO_50_LIKES: "Your video reached 50 likes",
     propia_ADMIN_AJUSTE: "Team adjustment",
+    propia_BAJA_CUENTA: "Account deleted: you gave them up",
     propia_ajusteSuma: "The team added points",
     propia_ajusteResta: "The team removed points",
   },
@@ -1001,6 +1054,7 @@ export const en = conMarcasConocidas({
     propia_ACTIVATION: "You featured your profile",
     propia_REFUND: "Refund of a purchase",
     propia_ADMIN_ADJUST: "Team adjustment",
+    propia_BAJA_CUENTA: "Account deleted: you gave them up",
     propia_ajusteSuma: "The team added Boosts",
     propia_ajusteResta: "The team removed Boosts",
   },
@@ -2040,6 +2094,29 @@ export const en = conMarcasConocidas({
     sesionCaducadaRecarga: "Your session has expired. Reload the page and try again.",
     cuentaEmpresaNoParticipa:
       "This is a business account: it can see everything, but it can't take part. If you want to upload videos and compete, create a regular account with a different email.",
+    bajaRechazo_PALABRA_NO_VALIDA: "Type the word exactly as shown to confirm.",
+    bajaRechazo_CUENTA_NO_EXISTE: "This account no longer exists.",
+    bajaRechazo_NO_ES_PARTICIPANTE:
+      "A team account can't be deleted from here. Write to us and we'll do it with you.",
+    bajaRechazo_ES_EMPRESA:
+      "This account runs a business and can't be deleted from here. Write to us and we'll do it with you.",
+    bajaRechazo_RETIRADA_EN_CURSO:
+      "You have a payout in progress. Once it's finished, you can delete your account.",
+    bajaRechazo_SUSCRIPCION_ACTIVA:
+      "You have VIP Mythic active. Cancel it first, so you aren't charged again, and then you can delete your account.",
+    bajaRechazo_SALDO_EN_REVISION:
+      "We're reviewing your balance. Write to us and we'll sort it out before deleting your account.",
+    bajaRechazo_SALDO_NEGATIVO:
+      "Something in your balance needs clearing up. Write to us and we'll sort it out before deleting your account.",
+    bajaRechazo_FALTA_RENUNCIA: "Tick the box to confirm you give up your balance.",
+    bajaRechazo_SALDO_CAMBIADO:
+      "Your balance has changed since you opened the page. Check it and confirm again.",
+    bajaRechazo_ENLACE_NO_VALIDO:
+      "This link isn't valid or has already been used. Ask for another one.",
+    bajaRechazo_ENLACE_CADUCADO: "This link has expired. Ask for another one.",
+    bajaClaveIncorrecta: "The password isn't correct.",
+    bajaEnlaceEnviado:
+      "If there's an account with that email, we've sent you a link to delete it. It expires in 30 minutes.",
   },
   correos: {
     pieEnlace: "If the button doesn't work, copy and paste this link into your browser:",
@@ -2067,6 +2144,24 @@ export const en = conMarcasConocidas({
     restablecer_cta: "Choose a new password",
     restablecer_noLoHasPedido:
       "If you didn't ask for this, ignore this email: your password stays the same.",
+    bajaEnlace_asunto: "Confirm you want to delete your {marca} account",
+    bajaEnlace_hasPedido: "You asked to delete your {marca} account.",
+    bajaEnlace_instruccion: "To confirm, open this link:",
+    bajaEnlace_caduca: "The link expires in 30 minutes and only works once.",
+    bajaEnlace_titulo: "Confirm you want to delete your account",
+    bajaEnlace_pulsa:
+      "The button takes you to a page where you see what gets deleted and confirm it. Nothing is deleted until then.",
+    bajaEnlace_cta: "Review and confirm",
+    bajaEnlace_noLoHasPedido:
+      "If you didn't ask for this, ignore this email: your account stays the same.",
+    bajaHecha_asunto: "Your {marca} account has been deleted",
+    bajaHecha_titulo: "Your account has been deleted",
+    bajaHecha_intro:
+      "We've deleted your {marca} account, as you asked. Your personal data, your videos and your comments are no longer on the platform.",
+    bajaHecha_conservamos:
+      "We only keep what the law requires us to (money movements), without your name or your email.",
+    bajaHecha_volver: "You can sign up again with this email whenever you like.",
+    bajaHecha_noHasSido: "If this wasn't you, write to us as soon as possible.",
     desbloqueo_asunto: "Your {marca} account has been temporarily locked",
     desbloqueo_intentos:
       "There have been too many login attempts on your account, so we've temporarily locked it for your security.",

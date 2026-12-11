@@ -32,6 +32,13 @@ const API_DIR = join(process.cwd(), "src", "app", "api");
 //  - confirmar-email: el dueño confirma su direccion NUEVA desde el correo, donde no hay sesion de
 //    DareFlash (la sesion que tuviera es de la cuenta VIEJA, y ademas se revoca al aplicar). El token
 //    es de un solo uso, de 256 bits, caduca en 24 h y su proposito va dentro del WHERE.
+//  - baja-enlace (PBC): pedir el enlace para BORRAR la cuenta. Lo usa una cuenta SUSPENDIDA, que no
+//    puede entrar y no tiene sesion (y tiene el mismo derecho a borrarse). Mismo patron que
+//    forgot-password: respuesta uniforme, rate-limit por IP y por direccion, trabajo en segundo plano.
+//    El enlace solo lleva a una pagina: no borra nada.
+//  - baja-confirmar (PBC): borrar con ese enlace, sin sesion por lo mismo. El token es de un solo uso,
+//    de 256 bits, caduca en 30 min, va atado a la direccion de la cuenta y se gasta DENTRO de la
+//    transaccion del borrado; y hace falta escribir la palabra.
 //  - boost/webhook: lo llama el SERVIDOR de Stripe, no un navegador. No hay Origin, ni cookie, ni
 //    token al que atar un CSRF; con `mutatingRoute` se rechazarian TODOS los webhooks y los pagos
 //    se cobrarian sin acreditarse. Su proteccion es mas fuerte que el CSRF: la FIRMA
@@ -66,6 +73,8 @@ const EXEMPT = new Set([
   "auth/forgot-password",
   "auth/reset-password",
   "auth/confirmar-email",
+  "auth/baja-enlace",
+  "auth/baja-confirmar",
 ]);
 
 const METHODS = ["POST", "PUT", "PATCH", "DELETE"] as const;

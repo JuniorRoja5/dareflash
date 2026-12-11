@@ -218,6 +218,11 @@ export interface FilaTopReto {
   esVip: boolean;
   /** CLAVE del color de nombre (nunca un hex). Solo pinta si `esVip`. */
   colorNombre: string | null;
+  /**
+   * La cuenta se borró (PBC): conserva su puesto y sus votos, pero sin nada de la persona —ni nombre,
+   * ni foto, ni marca VIP—. La vista pinta «Cuenta eliminada» en su lugar, sin enlace.
+   */
+  cuentaEliminada: boolean;
 }
 
 /**
@@ -229,7 +234,14 @@ export interface FilaTopReto {
  */
 export const PARTICIPACION_QUE_CUENTA = {
   status: "PUBLISHED",
-  video: { is: { status: "PUBLISHED" } },
+  OR: [
+    { video: { is: { status: "PUBLISHED" } } },
+    // LA DE UNA CUENTA BORRADA (PBC): su vídeo se borra de Bunny y queda REMOVED, pero en un reto
+    // CERRADO la participación sigue PUBLISHED —es su resultado— y conserva su puesto como «Cuenta
+    // eliminada». En un reto abierto el borrado la retira (REMOVED), así que esta rama no la cuela.
+    // Una retirada por su dueño o por moderación tampoco: las dos ponen la participación en REMOVED.
+    { user: { is: { deletedAt: { not: null } } } },
+  ],
 } as const satisfies Prisma.SubmissionWhereInput;
 
 /**
@@ -283,7 +295,15 @@ export async function topDelReto(
       createdAt: true,
       // El avatar viene en la MISMA consulta, con el resto del usuario: Prisma resuelve la relación
       // de todas las filas de una vez (un `IN`), no una consulta por participación.
-      user: { select: { username: true, displayName: true, image: true, colorNombre: true } },
+      user: {
+        select: {
+          username: true,
+          displayName: true,
+          image: true,
+          colorNombre: true,
+          deletedAt: true,
+        },
+      },
     },
   });
 
@@ -308,20 +328,21 @@ export async function topDelReto(
     .slice(0, Math.max(limite, 0))
     .flatMap((p, i) => {
       const f = porId.get(p.submissionId);
-      return f
-        ? [
-            {
-              submissionId: p.submissionId,
-              userId: p.userId,
-              username: f.user.username,
-              displayName: f.user.displayName,
-              image: f.user.image,
-              votos: p.voteCount,
-              puesto: i + 1,
-              esVip: vips.has(p.userId),
-              colorNombre: f.user.colorNombre,
-            },
-          ]
-        : [];
+      if (!f) return [];
+      const borrada = f.user.deletedAt !== null;
+      return [
+        {
+          submissionId: p.submissionId,
+          userId: p.userId,
+          username: f.user.username,
+          displayName: borrada ? null : f.user.displayName,
+          image: borrada ? null : f.user.image,
+          votos: p.voteCount,
+          puesto: i + 1,
+          esVip: borrada ? false : vips.has(p.userId),
+          colorNombre: borrada ? null : f.user.colorNombre,
+          cuentaEliminada: borrada,
+        },
+      ];
     });
 }

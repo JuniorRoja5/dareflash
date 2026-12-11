@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { ACCIONES_PUNTOS, RAZON_AJUSTE_ADMIN } from "../src/config/constants";
+import { ACCIONES_PUNTOS, RAZON_AJUSTE_ADMIN, RAZON_BAJA_CUENTA } from "../src/config/constants";
 import { razonHumana, RAZONES_CONOCIDAS } from "../src/lib/razones-puntos";
 import { es } from "../src/textos/es";
 import { crearT } from "../src/textos/plantilla";
@@ -25,10 +25,11 @@ const tRazones = crearT(es.razonesPuntos, "es");
 const razonHumanaPropia = (razon: string, delta?: number) => razonPropia(tRazones, razon, delta);
 
 describe("el catálogo de razones está completo", () => {
-  it("son las nueve acciones más el ajuste manual, sin repetidos", () => {
-    expect(RAZONES_CONOCIDAS).toHaveLength(ACCIONES_PUNTOS.length + 1);
+  it("son las nueve acciones más el ajuste manual y la baja de la cuenta, sin repetidos", () => {
+    expect(RAZONES_CONOCIDAS).toHaveLength(ACCIONES_PUNTOS.length + 2);
     expect(new Set(RAZONES_CONOCIDAS).size).toBe(RAZONES_CONOCIDAS.length);
     expect(RAZONES_CONOCIDAS).toContain(RAZON_AJUSTE_ADMIN);
+    expect(RAZONES_CONOCIDAS).toContain(RAZON_BAJA_CUENTA);
     for (const a of ACCIONES_PUNTOS) expect(RAZONES_CONOCIDAS).toContain(a.razon);
   });
 });

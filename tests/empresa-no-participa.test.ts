@@ -181,6 +181,9 @@ const PERMITEN = new Set([
   "empresa/publicidad",
   "empresa/publicidad/[id]",
   "empresa/creditos/checkout",
+  // Borrar la propia cuenta (PBC) es gobierno de la cuenta: la ruta deja pasar a la empresa para que
+  // el SERVICIO la rechace con su frase («escríbenos»), no con un «no participa» que no le dice nada.
+  "cuenta/borrar",
 ]);
 
 describe("el censo de rutas mutantes", () => {

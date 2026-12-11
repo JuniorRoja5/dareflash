@@ -336,6 +336,7 @@ describe("/ranking", () => {
                 puesto: 1,
                 esVip: false,
                 colorNombre: null,
+                cuentaEliminada: false,
               },
               {
                 submissionId: "s2",
@@ -346,6 +347,7 @@ describe("/ranking", () => {
                 puesto: 2,
                 esVip: false,
                 colorNombre: null,
+                cuentaEliminada: false,
               },
             ],
           },

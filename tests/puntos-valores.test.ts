@@ -22,7 +22,12 @@ import { extname, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ACCIONES_PUNTOS, POINTS, RAZON_AJUSTE_ADMIN } from "../src/config/constants";
+import {
+  ACCIONES_PUNTOS,
+  POINTS,
+  RAZON_AJUSTE_ADMIN,
+  RAZON_BAJA_CUENTA,
+} from "../src/config/constants";
 import { razonHumana, RAZONES_CONOCIDAS } from "../src/lib/razones-puntos";
 import { es } from "../src/textos/es";
 import { crearT } from "../src/textos/plantilla";
@@ -91,9 +96,10 @@ describe("la tabla de /puntos tras la retirada", () => {
     }
   });
 
-  it("y el catalogo de razones es el de las acciones mas el ajuste manual, sin sobras", () => {
+  it("y el catalogo de razones es el de las acciones mas el ajuste manual y la baja, sin sobras", () => {
+    // La baja de la cuenta (PBC) deja los puntos a 0 con su propia fila: es una razón, no una acción.
     expect([...RAZONES_CONOCIDAS].sort()).toEqual(
-      [...ACCIONES_PUNTOS.map((a) => a.razon), RAZON_AJUSTE_ADMIN].sort(),
+      [...ACCIONES_PUNTOS.map((a) => a.razon), RAZON_AJUSTE_ADMIN, RAZON_BAJA_CUENTA].sort(),
     );
   });
 });

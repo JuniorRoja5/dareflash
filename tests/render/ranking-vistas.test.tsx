@@ -61,6 +61,7 @@ const conTop = (titulo = TITULO_LARGO): DatosRanking["reto"] => ({
       puesto: 1,
       esVip: false,
       colorNombre: null,
+      cuentaEliminada: false,
     },
   ],
 });
@@ -191,6 +192,7 @@ describe("los avatares llegan a TODAS las filas", () => {
               puesto: 1,
               esVip: false,
               colorNombre: null,
+              cuentaEliminada: false,
             },
             {
               submissionId: "s2",
@@ -201,6 +203,7 @@ describe("los avatares llegan a TODAS las filas", () => {
               puesto: 2,
               esVip: false,
               colorNombre: null,
+              cuentaEliminada: false,
             },
           ],
         })}
@@ -210,6 +213,37 @@ describe("los avatares llegan a TODAS las filas", () => {
     const seccion = screen.getByRole("region", { name: cabeceraReto("Reto") });
     expect(srcs(seccion)).toEqual([foto(2)]);
     expect(within(seccion).getByText("A")).toBeDefined();
+  });
+
+  it("una cuenta borrada (PBC) conserva su puesto y sus votos como «Cuenta eliminada»: sin @, ni foto", () => {
+    render(
+      <RankingVistas
+        datos={datos({
+          titulo: "Reto",
+          codigo: "ABC234",
+          top: [
+            {
+              submissionId: "s1",
+              userId: "u9",
+              username: "del_0123456789abcdef",
+              // Aunque llegara una foto, la fila de una cuenta borrada no la pinta.
+              image: foto(9),
+              votos: 12,
+              puesto: 1,
+              esVip: true,
+              colorNombre: null,
+              cuentaEliminada: true,
+            },
+          ],
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: ETIQUETAS_VISTA.reto }));
+    const seccion = screen.getByRole("region", { name: cabeceraReto("Reto") });
+    expect(within(seccion).getByText(es.ranking.cuentaEliminada)).toBeDefined();
+    expect(seccion.textContent).not.toContain("del_");
+    expect(seccion.textContent).toContain("12");
+    expect(srcs(seccion)).toEqual([]);
   });
 });
 

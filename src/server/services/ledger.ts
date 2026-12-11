@@ -101,59 +101,73 @@ interface CoreParams {
  * Nucleo comun: bloquea el User, comprueba idempotencia, valida el saldo, inserta
  * el movimiento y escribe el saldo, TODO en una transaccion.
  */
-async function applyLedgerCore(
+function applyLedgerCore(
   db: PrismaClient,
+  params: CoreParams,
+  seams: LedgerTestSeams = {},
+): Promise<LedgerResult> {
+  return db.$transaction((tx) => applyLedgerCoreEnTx(tx, params, seams), LEDGER_TX_OPTIONS);
+}
+
+/**
+ * EL MISMO NUCLEO, DENTRO DE UNA TRANSACCION QUE YA ESTA ABIERTA (PBC). Prisma no anida transacciones
+ * interactivas: quien necesita mover un saldo DENTRO de la suya (el borrado de cuenta, que deja los
+ * tres saldos a 0 con el User bloqueado y todo lo demás en la misma transacción) no puede llamar a
+ * `applyPoints` —abriría otra conexión, que esperaría al cerrojo que la primera ya tiene—. Es el
+ * cuerpo de `applyLedgerCore` tal cual: bloquear el User PRIMERO sigue siendo su primera sentencia
+ * (si el llamante ya lo bloqueó, volver a pedirlo no espera: el cerrojo es suyo).
+ */
+async function applyLedgerCoreEnTx(
+  tx: Prisma.TransactionClient,
   params: CoreParams,
   seams: LedgerTestSeams = {},
 ): Promise<LedgerResult> {
   const { userId, balanceColumn, delta, allowNegative, idempotencyExists, insertMovement } = params;
   const col = Prisma.raw(`\`${balanceColumn}\``);
 
-  return db.$transaction(async (tx) => {
-    // 1) BLOQUEO: la fila del User, SIEMPRE lo primero (ver regla de orden).
-    //    FOR UPDATE serializa a los concurrentes sobre este usuario y devuelve el
-    //    saldo actual ya bloqueado.
-    const locked = await tx.$queryRaw<Array<{ balance: number | bigint }>>(
-      Prisma.sql`SELECT ${col} AS balance FROM \`User\` WHERE \`id\` = ${userId} FOR UPDATE`,
+  // 1) BLOQUEO: la fila del User, SIEMPRE lo primero (ver regla de orden).
+  //    FOR UPDATE serializa a los concurrentes sobre este usuario y devuelve el
+  //    saldo actual ya bloqueado.
+  const locked = await tx.$queryRaw<Array<{ balance: number | bigint }>>(
+    Prisma.sql`SELECT ${col} AS balance FROM \`User\` WHERE \`id\` = ${userId} FOR UPDATE`,
+  );
+  if (locked.length === 0 || locked[0] === undefined) {
+    throw new LedgerError("USER_NOT_FOUND", `Usuario ${userId} no existe.`);
+  }
+  const current = Number(locked[0].balance);
+
+  // 2) IDEMPOTENCIA (despues del bloqueo): si ya se aplico, no-op.
+  if (await idempotencyExists(tx)) {
+    return { applied: false, balance: current };
+  }
+
+  // 2b) COMPROBACION PREVIA del llamante (si la hay), con el User bloqueado. Si lanza, nada se escribe.
+  if (params.antesDeAplicar) await params.antesDeAplicar(tx, current);
+
+  // (semilla de test) ensancha la ventana lectura->escritura.
+  if (seams.holdMs) await sleep(seams.holdMs);
+
+  // 3) VALIDACION de saldo.
+  const next = current + delta;
+  if (!allowNegative && next < 0) {
+    throw new LedgerError(
+      "INSUFFICIENT_BALANCE",
+      `Saldo insuficiente para ${userId}: ${current} + (${delta}) < 0.`,
     );
-    if (locked.length === 0 || locked[0] === undefined) {
-      throw new LedgerError("USER_NOT_FOUND", `Usuario ${userId} no existe.`);
-    }
-    const current = Number(locked[0].balance);
+  }
 
-    // 2) IDEMPOTENCIA (despues del bloqueo): si ya se aplico, no-op.
-    if (await idempotencyExists(tx)) {
-      return { applied: false, balance: current };
-    }
+  // 4) INSERCION del movimiento (solo-insercion).
+  await insertMovement(tx);
 
-    // 2b) COMPROBACION PREVIA del llamante (si la hay), con el User bloqueado. Si lanza, nada se escribe.
-    if (params.antesDeAplicar) await params.antesDeAplicar(tx, current);
+  // 5) ESCRITURA del saldo (valor absoluto calculado). Se escribe el valor
+  //    computado, no un INCREMENT: por eso el FOR UPDATE es imprescindible; sin el,
+  //    dos operaciones concurrentes perderian actualizaciones.
+  await tx.$executeRaw(Prisma.sql`UPDATE \`User\` SET ${col} = ${next} WHERE \`id\` = ${userId}`);
 
-    // (semilla de test) ensancha la ventana lectura->escritura.
-    if (seams.holdMs) await sleep(seams.holdMs);
+  // 6) Efecto extra del movimiento (si lo hay), con el saldo de antes y el de despues EXACTOS.
+  if (params.trasAplicar) await params.trasAplicar(tx, current, next);
 
-    // 3) VALIDACION de saldo.
-    const next = current + delta;
-    if (!allowNegative && next < 0) {
-      throw new LedgerError(
-        "INSUFFICIENT_BALANCE",
-        `Saldo insuficiente para ${userId}: ${current} + (${delta}) < 0.`,
-      );
-    }
-
-    // 4) INSERCION del movimiento (solo-insercion).
-    await insertMovement(tx);
-
-    // 5) ESCRITURA del saldo (valor absoluto calculado). Se escribe el valor
-    //    computado, no un INCREMENT: por eso el FOR UPDATE es imprescindible; sin el,
-    //    dos operaciones concurrentes perderian actualizaciones.
-    await tx.$executeRaw(Prisma.sql`UPDATE \`User\` SET ${col} = ${next} WHERE \`id\` = ${userId}`);
-
-    // 6) Efecto extra del movimiento (si lo hay), con el saldo de antes y el de despues EXACTOS.
-    if (params.trasAplicar) await params.trasAplicar(tx, current, next);
-
-    return { applied: true, balance: next };
-  }, LEDGER_TX_OPTIONS);
+  return { applied: true, balance: next };
 }
 
 // ============================================================================
@@ -178,48 +192,56 @@ export function applyPoints(
   input: PointsInput,
   seams?: LedgerTestSeams,
 ): Promise<LedgerResult> {
-  return applyLedgerCore(
-    db,
-    {
-      userId: input.userId,
-      balanceColumn: "pointsBalance",
-      delta: input.delta,
-      allowNegative: false, // los puntos nunca son negativos
-      idempotencyExists: async (tx) =>
-        (await tx.pointsLedger.findUnique({
-          where: { idempotencyKey: input.idempotencyKey },
-          select: { id: true },
-        })) !== null,
-      insertMovement: (tx) =>
-        tx.pointsLedger
-          .create({
-            data: {
-              ...(input.movementId ? { id: input.movementId } : {}),
-              userId: input.userId,
-              delta: input.delta,
-              reason: input.reason,
-              refType: input.refType ?? null,
-              refId: input.refId ?? null,
-              idempotencyKey: input.idempotencyKey,
-              nota: input.nota ?? null,
-            },
-          })
-          .then(() => undefined),
-      // AVISO DE NIVEL. Va AQUI, en el primitivo y dentro de su transaccion, por dos razones:
-      //  - es el UNICO sitio donde "antes" y "despues" son exactos: el saldo esta bloqueado con FOR
-      //    UPDATE, asi que ningun otro otorgamiento concurrente puede colarse entre los dos numeros;
-      //  - asi TODA via de puntos (cierre, hito de videos, las que vengan) avisa igual, sin que cada
-      //    una tenga que acordarse.
-      // Se emite al CRUZAR un umbral, no en cada otorgamiento (`nivelAlcanzado`), y la clave es el
-      // nivel: llegar a Challenger avisa una vez en la vida. Si el aviso fallara, revierte con los
-      // puntos y el llamante reintenta: nunca queda un nivel sin avisar ni un aviso sin sus puntos.
-      trasAplicar: async (tx, antes, despues) => {
-        const nivel = nivelAlcanzado(antes, despues);
-        if (nivel) await emitirAviso(tx, input.userId, avisoSubisteNivel(nivel.clave));
-      },
+  return applyLedgerCore(db, paramsPuntos(input), seams);
+}
+
+/** `applyPoints` dentro de una transacción ya abierta (ver `applyLedgerCoreEnTx`). */
+export function applyPointsEnTx(
+  tx: Prisma.TransactionClient,
+  input: PointsInput,
+): Promise<LedgerResult> {
+  return applyLedgerCoreEnTx(tx, paramsPuntos(input));
+}
+
+function paramsPuntos(input: PointsInput): CoreParams {
+  return {
+    userId: input.userId,
+    balanceColumn: "pointsBalance",
+    delta: input.delta,
+    allowNegative: false, // los puntos nunca son negativos
+    idempotencyExists: async (tx) =>
+      (await tx.pointsLedger.findUnique({
+        where: { idempotencyKey: input.idempotencyKey },
+        select: { id: true },
+      })) !== null,
+    insertMovement: (tx) =>
+      tx.pointsLedger
+        .create({
+          data: {
+            ...(input.movementId ? { id: input.movementId } : {}),
+            userId: input.userId,
+            delta: input.delta,
+            reason: input.reason,
+            refType: input.refType ?? null,
+            refId: input.refId ?? null,
+            idempotencyKey: input.idempotencyKey,
+            nota: input.nota ?? null,
+          },
+        })
+        .then(() => undefined),
+    // AVISO DE NIVEL. Va AQUI, en el primitivo y dentro de su transaccion, por dos razones:
+    //  - es el UNICO sitio donde "antes" y "despues" son exactos: el saldo esta bloqueado con FOR
+    //    UPDATE, asi que ningun otro otorgamiento concurrente puede colarse entre los dos numeros;
+    //  - asi TODA via de puntos (cierre, hito de videos, las que vengan) avisa igual, sin que cada
+    //    una tenga que acordarse.
+    // Se emite al CRUZAR un umbral, no en cada otorgamiento (`nivelAlcanzado`), y la clave es el
+    // nivel: llegar a Challenger avisa una vez en la vida. Si el aviso fallara, revierte con los
+    // puntos y el llamante reintenta: nunca queda un nivel sin avisar ni un aviso sin sus puntos.
+    trasAplicar: async (tx, antes, despues) => {
+      const nivel = nivelAlcanzado(antes, despues);
+      if (nivel) await emitirAviso(tx, input.userId, avisoSubisteNivel(nivel.clave));
     },
-    seams,
-  );
+  };
 }
 
 export interface WalletInput {
@@ -252,40 +274,48 @@ export function applyWallet(
   input: WalletInput,
   seams?: LedgerTestSeams,
 ): Promise<LedgerResult> {
-  return applyLedgerCore(
-    db,
-    {
-      userId: input.userId,
-      balanceColumn: "walletBalanceCents",
-      ...(input.antesDeAplicar ? { antesDeAplicar: input.antesDeAplicar } : {}),
-      delta: input.amountCents,
-      allowNegative: input.allowNegative ?? false,
-      idempotencyExists: async (tx) =>
-        (await tx.walletLedger.findUnique({
-          where: { idempotencyKey: input.idempotencyKey },
-          select: { id: true },
-        })) !== null,
-      insertMovement: (tx) =>
-        tx.walletLedger
-          .create({
-            data: {
-              ...(input.movementId ? { id: input.movementId } : {}),
-              userId: input.userId,
-              amountCents: input.amountCents,
-              currency: input.currency,
-              entryType: input.entryType,
-              ...(input.status ? { status: input.status } : {}),
-              refType: input.refType ?? null,
-              refId: input.refId ?? null,
-              idempotencyKey: input.idempotencyKey,
-            },
-          })
-          .then(() => undefined),
-      // Pasa TAL CUAL al núcleo: corre con el User bloqueado y dentro de la misma transacción.
-      ...(input.trasAplicar ? { trasAplicar: input.trasAplicar } : {}),
-    },
-    seams,
-  );
+  return applyLedgerCore(db, paramsWallet(input), seams);
+}
+
+/** `applyWallet` dentro de una transacción ya abierta (ver `applyLedgerCoreEnTx`). */
+export function applyWalletEnTx(
+  tx: Prisma.TransactionClient,
+  input: WalletInput,
+): Promise<LedgerResult> {
+  return applyLedgerCoreEnTx(tx, paramsWallet(input));
+}
+
+function paramsWallet(input: WalletInput): CoreParams {
+  return {
+    userId: input.userId,
+    balanceColumn: "walletBalanceCents",
+    ...(input.antesDeAplicar ? { antesDeAplicar: input.antesDeAplicar } : {}),
+    delta: input.amountCents,
+    allowNegative: input.allowNegative ?? false,
+    idempotencyExists: async (tx) =>
+      (await tx.walletLedger.findUnique({
+        where: { idempotencyKey: input.idempotencyKey },
+        select: { id: true },
+      })) !== null,
+    insertMovement: (tx) =>
+      tx.walletLedger
+        .create({
+          data: {
+            ...(input.movementId ? { id: input.movementId } : {}),
+            userId: input.userId,
+            amountCents: input.amountCents,
+            currency: input.currency,
+            entryType: input.entryType,
+            ...(input.status ? { status: input.status } : {}),
+            refType: input.refType ?? null,
+            refId: input.refId ?? null,
+            idempotencyKey: input.idempotencyKey,
+          },
+        })
+        .then(() => undefined),
+    // Pasa TAL CUAL al núcleo: corre con el User bloqueado y dentro de la misma transacción.
+    ...(input.trasAplicar ? { trasAplicar: input.trasAplicar } : {}),
+  };
 }
 
 export interface BoostCreditsInput {
@@ -317,38 +347,46 @@ export function applyBoostCredits(
   input: BoostCreditsInput,
   seams?: LedgerTestSeams,
 ): Promise<LedgerResult> {
-  return applyLedgerCore(
-    db,
-    {
-      userId: input.userId,
-      balanceColumn: "boostBalance",
-      delta: input.delta,
-      allowNegative: false, // no se puede gastar mas boosts de los que se tienen
-      idempotencyExists: async (tx) =>
-        (await tx.boostLedger.findUnique({
-          where: { idempotencyKey: input.idempotencyKey },
-          select: { id: true },
-        })) !== null,
-      insertMovement: (tx) =>
-        tx.boostLedger
-          .create({
-            data: {
-              ...(input.movementId ? { id: input.movementId } : {}),
-              userId: input.userId,
-              delta: input.delta,
-              reason: input.reason,
-              amountCents: input.amountCents ?? null,
-              currency: input.currency ?? null,
-              refType: input.refType ?? null,
-              refId: input.refId ?? null,
-              idempotencyKey: input.idempotencyKey,
-              nota: input.nota ?? null,
-            },
-          })
-          .then(() => undefined),
-      // Pasa TAL CUAL al núcleo: corre con el User bloqueado y dentro de la misma transacción.
-      ...(input.trasAplicar ? { trasAplicar: input.trasAplicar } : {}),
-    },
-    seams,
-  );
+  return applyLedgerCore(db, paramsBoost(input), seams);
+}
+
+/** `applyBoostCredits` dentro de una transacción ya abierta (ver `applyLedgerCoreEnTx`). */
+export function applyBoostCreditsEnTx(
+  tx: Prisma.TransactionClient,
+  input: BoostCreditsInput,
+): Promise<LedgerResult> {
+  return applyLedgerCoreEnTx(tx, paramsBoost(input));
+}
+
+function paramsBoost(input: BoostCreditsInput): CoreParams {
+  return {
+    userId: input.userId,
+    balanceColumn: "boostBalance",
+    delta: input.delta,
+    allowNegative: false, // no se puede gastar mas boosts de los que se tienen
+    idempotencyExists: async (tx) =>
+      (await tx.boostLedger.findUnique({
+        where: { idempotencyKey: input.idempotencyKey },
+        select: { id: true },
+      })) !== null,
+    insertMovement: (tx) =>
+      tx.boostLedger
+        .create({
+          data: {
+            ...(input.movementId ? { id: input.movementId } : {}),
+            userId: input.userId,
+            delta: input.delta,
+            reason: input.reason,
+            amountCents: input.amountCents ?? null,
+            currency: input.currency ?? null,
+            refType: input.refType ?? null,
+            refId: input.refId ?? null,
+            idempotencyKey: input.idempotencyKey,
+            nota: input.nota ?? null,
+          },
+        })
+        .then(() => undefined),
+    // Pasa TAL CUAL al núcleo: corre con el User bloqueado y dentro de la misma transacción.
+    ...(input.trasAplicar ? { trasAplicar: input.trasAplicar } : {}),
+  };
 }

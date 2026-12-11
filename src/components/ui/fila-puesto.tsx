@@ -42,6 +42,7 @@ export function FilaPuesto({
   puntos,
   esVip = false,
   colorNombre,
+  sustituto,
 }: {
   puesto: number;
   username: string;
@@ -61,10 +62,19 @@ export function FilaPuesto({
   esVip?: boolean;
   /** CLAVE del color de nombre (nunca un hex). Solo pinta si `esVip`. */
   colorNombre?: string | null;
+  /**
+   * Lo que se pinta EN LUGAR del nombre (PBC: «Cuenta eliminada»). Con él no hay `@`, ni foto, ni
+   * marca VIP, ni anillo: el puesto y la cifra son lo único que queda de esa fila.
+   */
+  sustituto?: string;
 }) {
+  const borrada = sustituto !== undefined;
+  const conVip = borrada ? false : esVip;
+  const foto = borrada ? null : imagen;
+  const conPuntos = borrada ? undefined : puntos;
   const esPodio = tokenPuesto(puesto) === "rank";
   // El marcador de puesto del podio va en ORO; fuera del podio no marca nada con color.
-  const nivelFila = puntos === undefined ? null : nivelPorPuntos(puntos);
+  const nivelFila = conPuntos === undefined ? null : nivelPorPuntos(conPuntos);
   const sePisa = anilloSePisaConPuesto(nivelFila, esPodio ? "--df-rank" : null);
   return (
     <div
@@ -74,7 +84,7 @@ export function FilaPuesto({
          cifra, que son lo que decide el puesto.
          `pl-2` solo cuando hay halo: la barra de la izquierda necesita ese hueco, y sin VIP la
          fila se queda EXACTAMENTE donde estaba. */
-      className={`flex items-center gap-3 border-b border-line py-2.5 last:border-b-0 ${activo ? "bg-raised" : ""} ${esVip ? `${claseHaloVip(esVip, "fila")} rounded-xs pl-2` : ""}`}
+      className={`flex items-center gap-3 border-b border-line py-2.5 last:border-b-0 ${activo ? "bg-raised" : ""} ${conVip ? `${claseHaloVip(conVip, "fila")} rounded-xs pl-2` : ""}`}
     >
       {/* El podio se marca con el ORO. En claro el oro metálico no se lee como texto pequeño, así que
           `df-puesto-podio` lo convierte en chip (número oscuro SOBRE el oro): el mismo significado,
@@ -94,19 +104,23 @@ export function FilaPuesto({
         tokens, y aquí solo se aplica.
       */}
       <Avatar
-        nombre={username}
-        imagen={imagen}
+        nombre={sustituto ?? username}
+        imagen={foto}
         tamano="sm"
         perezosa
-        puntos={sePisa ? undefined : puntos}
+        puntos={sePisa ? undefined : conPuntos}
       />
-      <NombreUsuario
-        username={username}
-        prefijo
-        esVip={esVip}
-        colorNombre={colorNombre}
-        clase="min-w-0 flex-1 truncate font-medium"
-      />
+      {sustituto !== undefined ? (
+        <span className="min-w-0 flex-1 truncate font-medium text-text-dim">{sustituto}</span>
+      ) : (
+        <NombreUsuario
+          username={username}
+          prefijo
+          esVip={esVip}
+          colorNombre={colorNombre}
+          clase="min-w-0 flex-1 truncate font-medium"
+        />
+      )}
       {insignia ? <span className="shrink-0">{insignia}</span> : null}
       {/* la cifra: NEUTRO, jamas --df-money (ni victorias ni puntos son dinero) */}
       <span className="shrink-0 text-sm tabular-nums text-text-dim">

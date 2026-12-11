@@ -89,7 +89,18 @@ interface Sitio {
   fichero: string;
   funcion: string;
   campo: string;
+  /** ¿El valor escrito es el literal `null`? (solo lo sabe una propiedad `campo: null`). */
+  nulo?: true;
 }
+
+/**
+ * BORRAR LA CUENTA (PBC): la fila se anonimiza y la aprobación se BORRA —los tres campos a `null`—. No
+ * aprueba nada: solo esa función y solo el literal `null`; cualquier otro valor escrito ahí es rojo.
+ */
+const esBorradoDeCuenta = (e: Sitio) =>
+  e.fichero === "src/server/services/baja-cuenta.ts" &&
+  e.funcion === "borrarCuenta" &&
+  e.nulo === true;
 
 function censar(): { escrituras: Sitio[]; payloads: { fichero: string; claves: string[] }[] } {
   const escrituras: Sitio[] = [];
@@ -105,7 +116,14 @@ function censar(): { escrituras: Sitio[]; payloads: { fichero: string; claves: s
           ts.isPropertyAssignment(n) && n.initializer.kind === ts.SyntaxKind.TrueKeyword;
         const exceptuada = EXCEPCIONES.has(constanteDe(n, fichero) ?? "");
         if (campo && CAMPOS.has(campo) && !esSelect && !exceptuada) {
-          escrituras.push({ fichero, funcion: funcionDe(n), campo });
+          const nulo =
+            ts.isPropertyAssignment(n) && n.initializer.kind === ts.SyntaxKind.NullKeyword;
+          escrituras.push({
+            fichero,
+            funcion: funcionDe(n),
+            campo,
+            ...(nulo ? { nulo: true as const } : {}),
+          });
         }
       }
       // Asignación: `x.campo = …` o `x["campo"] = …`.
@@ -180,9 +198,21 @@ describe("solo aplicarAprobacion escribe la aprobación", () => {
   it("nadie más las escribe", () => {
     expect(
       escrituras.filter(
-        (e) => (e.fichero !== UNICO.fichero || e.funcion !== UNICO.funcion) && !esRecifrado(e),
+        (e) =>
+          (e.fichero !== UNICO.fichero || e.funcion !== UNICO.funcion) &&
+          !esRecifrado(e) &&
+          !esBorradoDeCuenta(e),
       ),
     ).toEqual([]);
+  });
+
+  it("borrar la cuenta solo los pone a NULL (control: el detector ve los tres)", () => {
+    expect(
+      escrituras
+        .filter(esBorradoDeCuenta)
+        .map((e) => e.campo)
+        .sort(),
+    ).toEqual([...CAMPOS].sort());
   });
 
   it("la rotación de PAGOS_SECRET solo RECIFRA el nombre (control: el detector la ve)", () => {

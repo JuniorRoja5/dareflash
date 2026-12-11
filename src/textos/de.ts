@@ -538,6 +538,58 @@ export const de = conMarcasConocidas({
     enviando: "Wird gesendet…",
     enviar: "Link senden",
   },
+  borrarCuenta: {
+    palabra: "LÖSCHEN",
+    titulo: "Mein Konto löschen",
+    intro: "Es wird sofort gelöscht und lässt sich nicht rückgängig machen.",
+    seBorraTitulo: "Was gelöscht wird",
+    seBorra_perfil: "Dein Profil: Name, Foto, Bio, Links und dein @Benutzername.",
+    seBorra_videos: "Deine Videos, deine Kommentare und deine Likes.",
+    seBorra_banco: "Das Bankkonto, das du für Auszahlungen gespeichert hast.",
+    seBorra_acceso: "Deine E-Mail, dein Passwort und alle deine offenen Sitzungen.",
+    seQuedaTitulo: "Was bleibt, ohne deinen Namen",
+    seQueda_retos: "Dein Platz in bereits beendeten Challenges, als „Gelöschtes Konto“.",
+    seQueda_votos: "Die Stimmen, die du abgegeben hast; sie zählen weiter, ohne deinen Namen.",
+    seQueda_dinero: "Die Geldbewegungen, weil wir sie gesetzlich aufbewahren müssen.",
+    saldoTitulo: "Dein Guthaben",
+    saldoTexto: "Wenn du dein Konto löschst, verlierst du, was dir noch bleibt: {saldo}.",
+    renuncio: "Ich verzichte auf {saldo}. Mir ist klar, dass ich es nicht zurückbekomme.",
+    parteMonedero: "{importe} im Wallet",
+    partePuntos: { one: "{n} Punkt", other: "{n} Punkte" },
+    parteBoost: { one: "{n} Boost", other: "{n} Boosts" },
+    confirmarTitulo: "Bestätige es",
+    palabraEtiqueta: "Gib {palabra} ein, um zu bestätigen",
+    claveEtiqueta: "Dein Passwort",
+    boton: "Mein Konto endgültig löschen",
+    borrando: "Wird gelöscht…",
+    sinClaveTexto:
+      "Dein Konto hat kein Passwort, weil du dich mit Google anmeldest. Wir schicken einen Link an {email}, dort bestätigst du es.",
+    enviarEnlace: "Link schicken",
+    enviando: "Wird gesendet…",
+    enlaceEnviado: "Wir haben dir den Link geschickt. Er läuft in 30 Minuten ab.",
+    noSePuedeTitulo: "Gerade lässt es sich nicht löschen",
+    demasiados: "Zu viele Versuche. Warte ein paar Minuten und versuch es noch einmal.",
+    ocupado: "Der Dienst ist ausgelastet. Versuch es in ein paar Sekunden noch einmal.",
+    reintenta: "Das Konto konnte nicht gelöscht werden. Versuch es noch einmal.",
+    sinConexion: "Keine Verbindung. Versuch es später noch einmal.",
+    sesionCaducada: "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
+    volver: "Zurück",
+    enlaceAjustesTitulo: "Konto löschen",
+    enlaceAjustesTexto: "Lösche dein Konto und deine Daten endgültig.",
+    enlaceAjustes: "Mein Konto löschen",
+    confirmarEnlaceTitulo: "Bestätige das Löschen deines Kontos",
+    enlaceInvalidoTitulo: "Dieser Link funktioniert nicht mehr",
+    enlaceInvalidoTexto:
+      "Vielleicht ist er abgelaufen oder wurde schon benutzt. Fordere einen neuen an.",
+    pedirOtro: "Neuen Link anfordern",
+    pedirTitulo: "Dein Konto löschen",
+    pedirTexto:
+      "Gib die E-Mail deines Kontos ein und wir schicken dir einen Link zur Bestätigung. Das geht auch, wenn du dich nicht anmelden kannst.",
+    hechaTitulo: "Dein Konto wurde gelöscht",
+    hechaTexto:
+      "Wir haben deine Daten, deine Videos und deine Kommentare gelöscht. Wir haben dir eine Bestätigung per E-Mail geschickt.",
+    irPortada: "Zur Startseite",
+  },
   restablecer: {
     titulo: "Neues Passwort",
     hecho: "Passwort aktualisiert. Du kannst dich jetzt mit dem neuen anmelden.",
@@ -688,6 +740,7 @@ export const de = conMarcasConocidas({
     cargando: "Lädt…",
     verMas: "Mehr anzeigen",
     sinParticipaciones: "Diese Challenge endete ohne veröffentlichte Beiträge.",
+    cuentaEliminada: "Gelöschtes Konto",
   },
   crear: {
     titulo: "Lade dein Video hoch",
@@ -797,6 +850,7 @@ export const de = conMarcasConocidas({
     propia_RACHA_7_DIAS: "Du hattest eine 7-Tage-Serie",
     propia_VIDEO_50_LIKES: "Dein Video hat 50 Likes erreicht",
     propia_ADMIN_AJUSTE: "Anpassung durch das Team",
+    propia_BAJA_CUENTA: "Konto gelöscht: Du hast darauf verzichtet",
     propia_ajusteSuma: "Das Team hat dir Punkte gutgeschrieben",
     propia_ajusteResta: "Das Team hat dir Punkte abgezogen",
   },
@@ -1021,6 +1075,7 @@ export const de = conMarcasConocidas({
     propia_ACTIVATION: "Du hast dein Profil hervorgehoben",
     propia_REFUND: "Erstattung eines Kaufs",
     propia_ADMIN_ADJUST: "Anpassung durch das Team",
+    propia_BAJA_CUENTA: "Konto gelöscht: Du hast darauf verzichtet",
     propia_ajusteSuma: "Das Team hat dir Boosts gutgeschrieben",
     propia_ajusteResta: "Das Team hat dir Boosts abgezogen",
   },
@@ -2096,6 +2151,31 @@ export const de = conMarcasConocidas({
       "Deine Sitzung ist abgelaufen. Lade die Seite neu und versuch es noch mal.",
     cuentaEmpresaNoParticipa:
       "Das ist ein Unternehmenskonto: Es kann alles ansehen, aber nicht mitmachen. Wenn du Videos hochladen und antreten willst, erstelle ein normales Konto mit einer anderen E-Mail.",
+    bajaRechazo_PALABRA_NO_VALIDA:
+      "Gib das Wort genau so ein, wie es angezeigt wird, um zu bestätigen.",
+    bajaRechazo_CUENTA_NO_EXISTE: "Dieses Konto gibt es nicht mehr.",
+    bajaRechazo_NO_ES_PARTICIPANTE:
+      "Ein Team-Konto lässt sich hier nicht löschen. Schreib uns und wir erledigen das gemeinsam mit dir.",
+    bajaRechazo_ES_EMPRESA:
+      "Zu diesem Konto gehört ein Unternehmen, es lässt sich hier nicht löschen. Schreib uns und wir erledigen das gemeinsam mit dir.",
+    bajaRechazo_RETIRADA_EN_CURSO:
+      "Du hast eine laufende Auszahlung. Sobald sie abgeschlossen ist, kannst du dein Konto löschen.",
+    bajaRechazo_SUSCRIPCION_ACTIVA:
+      "Du hast VIP Mythic aktiv. Kündige es zuerst, damit dir nichts mehr berechnet wird, dann kannst du dein Konto löschen.",
+    bajaRechazo_SALDO_EN_REVISION:
+      "Wir prüfen gerade dein Guthaben. Schreib uns und wir klären das, bevor dein Konto gelöscht wird.",
+    bajaRechazo_SALDO_NEGATIVO:
+      "Bei deinem Guthaben ist etwas zu klären. Schreib uns und wir klären das, bevor dein Konto gelöscht wird.",
+    bajaRechazo_FALTA_RENUNCIA:
+      "Setze das Häkchen, um zu bestätigen, dass du auf dein Guthaben verzichtest.",
+    bajaRechazo_SALDO_CAMBIADO:
+      "Dein Guthaben hat sich geändert, seit du die Seite geöffnet hast. Prüfe es und bestätige noch einmal.",
+    bajaRechazo_ENLACE_NO_VALIDO:
+      "Dieser Link ist ungültig oder wurde schon benutzt. Fordere einen neuen an.",
+    bajaRechazo_ENLACE_CADUCADO: "Dieser Link ist abgelaufen. Fordere einen neuen an.",
+    bajaClaveIncorrecta: "Das Passwort ist nicht korrekt.",
+    bajaEnlaceEnviado:
+      "Falls es ein Konto mit dieser E-Mail gibt, haben wir dir einen Link zum Löschen geschickt. Er läuft in 30 Minuten ab.",
   },
   correos: {
     pieEnlace: "Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:",
@@ -2124,6 +2204,24 @@ export const de = conMarcasConocidas({
     restablecer_cta: "Neues Passwort wählen",
     restablecer_noLoHasPedido:
       "Falls du das nicht angefordert hast, ignoriere diese E-Mail: Dein Passwort bleibt gleich.",
+    bajaEnlace_asunto: "Bestätige, dass du dein {marca}-Konto löschen willst",
+    bajaEnlace_hasPedido: "Du hast beantragt, dein {marca}-Konto zu löschen.",
+    bajaEnlace_instruccion: "Öffne zur Bestätigung diesen Link:",
+    bajaEnlace_caduca: "Der Link läuft in 30 Minuten ab und funktioniert nur einmal.",
+    bajaEnlace_titulo: "Bestätige, dass du dein Konto löschen willst",
+    bajaEnlace_pulsa:
+      "Der Button führt dich zu einer Seite, auf der du siehst, was gelöscht wird, und es bestätigst. Bis dahin wird nichts gelöscht.",
+    bajaEnlace_cta: "Prüfen und bestätigen",
+    bajaEnlace_noLoHasPedido:
+      "Falls du das nicht angefordert hast, ignoriere diese E-Mail: Dein Konto bleibt, wie es ist.",
+    bajaHecha_asunto: "Dein {marca}-Konto wurde gelöscht",
+    bajaHecha_titulo: "Dein Konto wurde gelöscht",
+    bajaHecha_intro:
+      "Wir haben dein {marca}-Konto gelöscht, wie du es wolltest. Deine persönlichen Daten, deine Videos und deine Kommentare sind nicht mehr auf der Plattform.",
+    bajaHecha_conservamos:
+      "Wir behalten nur, was wir gesetzlich aufbewahren müssen (die Geldbewegungen), ohne deinen Namen und deine E-Mail.",
+    bajaHecha_volver: "Du kannst dich mit dieser E-Mail jederzeit neu registrieren.",
+    bajaHecha_noHasSido: "Falls du das nicht warst, schreib uns so schnell wie möglich.",
     desbloqueo_asunto: "Dein {marca}-Konto wurde vorübergehend gesperrt",
     desbloqueo_intentos:
       "Es gab zu viele Anmeldeversuche bei deinem Konto, deshalb haben wir es zur Sicherheit vorübergehend gesperrt.",

@@ -18,7 +18,7 @@
  * arregla, una etiqueta inventada ("Bonus") se queda para siempre diciendo algo que no es. El test exige
  * que toda razón de `BoostReasonSchema` tenga la suya, así que solo pasa con una razón nueva sin declarar.
  */
-import { RAZON_BOOST_COMPRA } from "@/config/constants";
+import { RAZON_BAJA_CUENTA, RAZON_BOOST_COMPRA } from "@/config/constants";
 
 /** Clave del ajuste manual de boosts. Vive aquí porque es la única que no escribe el producto. */
 export const RAZON_BOOST_AJUSTE = "ADMIN_ADJUST";
@@ -30,6 +30,7 @@ export type ClaveRazonBoost =
   | "ACTIVATION"
   | "REFUND"
   | "ADMIN_ADJUST"
+  | "BAJA_CUENTA"
   | "ajusteSuma"
   | "ajusteResta";
 
@@ -41,6 +42,8 @@ const CONOCIDAS = new Set<string>([
   "ACTIVATION",
   "REFUND",
   RAZON_BOOST_AJUSTE,
+  // PBC: la fila que deja los Boost a 0 al borrar la cuenta (la renuncia).
+  RAZON_BAJA_CUENTA,
 ]);
 
 /**

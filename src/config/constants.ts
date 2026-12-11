@@ -893,6 +893,13 @@ export const PARAM_REFERIDO = "ref";
 export const RAZON_AJUSTE_ADMIN = "ADMIN_AJUSTE";
 
 /**
+ * LA BAJA DE UNA CUENTA (PBC): la razón de la fila que deja el saldo a 0 cuando la persona borra su
+ * cuenta y renuncia a lo que tenía. La MISMA en los tres ledgers (puntos, Boost y, como `refType`, el
+ * monedero): el saldo nunca se pone a cero con un UPDATE suelto, y así la reconciliación sigue cuadrando.
+ */
+export const RAZON_BAJA_CUENTA = "BAJA_CUENTA";
+
+/**
  * TODOS LOS `reason` DEL PointsLedger: las acciones de la tabla de puntos y el ajuste del admin. Lista
  * cerrada; SIN CHECK en la BD a propósito. La tabla está hecha para crecer (cada acción nueva es una fila
  * de `ACCIONES_PUNTOS`), y en MariaDB añadir o rehacer un CHECK solo se puede con ALGORITHM=COPY: copia
@@ -909,6 +916,7 @@ export const VALORES_RAZON_PUNTOS = [
   RAZON_RACHA,
   RAZON_HITO_LIKES,
   RAZON_AJUSTE_ADMIN,
+  RAZON_BAJA_CUENTA,
 ] as const;
 export type RazonPuntos = (typeof VALORES_RAZON_PUNTOS)[number];
 /** Largo de la nota del ajuste: lo bastante para que diga algo; el tope es la columna (VarChar 500). */
@@ -985,6 +993,23 @@ export const LOGIN_UNLOCK_TTL_MS = 2 * 60 * 60 * 1000; // 2 h (ver acoplamiento 
  * contrasena, y minimiza la ventana en la que un enlace filtrado sigue siendo util.
  */
 export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000; // 30 min
+
+/**
+ * ┌─ BORRAR LA CUENTA (PBC) ────────────────────────────────────────────────────────────────────────┐
+ * │ Inmediato y sin vuelta atrás. Se confirma con la CONTRASEÑA y una PALABRA escrita a mano; quien   │
+ * │ no tiene contraseña (solo Google) o no puede entrar (suspendida) lo hace con un ENLACE de correo  │
+ * │ y la palabra. Ver `server/services/baja-cuenta.ts`.                                                │
+ * └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+ *
+ * El enlace dura lo mismo que el de restablecer la contraseña: es igual de definitivo.
+ */
+export const BAJA_CUENTA_TTL_MS = 30 * 60 * 1000; // 30 min
+/**
+ * LA PALABRA que hay que escribir, una por idioma publicado. El servidor acepta cualquiera de ellas
+ * (sin distinguir mayúsculas): lo que se pide es un gesto deliberado, no adivinar en qué idioma está la
+ * página que lo manda. Cada diccionario enseña la suya, y un test exige que esté aquí.
+ */
+export const PALABRAS_BORRAR_CUENTA = ["BORRAR", "DELETE", "LÖSCHEN"] as const;
 
 /**
  * EDAD MINIMA PARA USAR REVOLFLASH. 18, global: no se varia por pais a proposito — una tabla de
@@ -1398,6 +1423,13 @@ export const RATE_LIMITS = {
   // una victima; por IP frena disparar resets hacia MUCHAS direcciones desde una sola IP.
   FORGOT_PASSWORD_PER_EMAIL: { limit: 3, windowMs: 60 * 60 * 1000 }, // 3 / hora por direccion
   FORGOT_PASSWORD_PER_IP: { limit: 10, windowMs: 60 * 60 * 1000 }, // 10 / hora por IP
+  // El ENLACE para borrar la cuenta (PBC): manda un correo a una dirección, el mismo abuso que el
+  // restablecer, y los mismos números.
+  BAJA_ENLACE_PER_EMAIL: { limit: 3, windowMs: 60 * 60 * 1000 }, // 3 / hora por direccion
+  BAJA_ENLACE_PER_IP: { limit: 10, windowMs: 60 * 60 * 1000 }, // 10 / hora por IP
+  // Borrar con CONTRASEÑA: cada intento paga un argon2 y adivina la contraseña de una sesión abierta.
+  // Por usuario, como el cambio de contraseña: una sesión robada no puede probar a ciegas.
+  BAJA_PASSWORD_PER_USER: { limit: 5, windowMs: 15 * 60 * 1000 }, // 5 / 15 min por usuario
   // Crear objeto de video en Bunny (credencial de subida). Cada peticion crea un objeto en Bunny
   // (coste + posible huerfano si se abandona): por USUARIO autenticado, acota la creacion en masa.
   CREATE_VIDEO_PER_USER: { limit: 10, windowMs: 60 * 60 * 1000 }, // 10 / hora por usuario
@@ -1657,6 +1689,8 @@ export const VALORES_BOOST_REASON = [
   "ACTIVATION",
   "REFUND",
   "ADMIN_ADJUST",
+  // La baja de la cuenta (PBC): deja los Boost a 0. Ver `RAZON_BAJA_CUENTA`.
+  RAZON_BAJA_CUENTA,
 ] as const;
 export type BoostReason = (typeof VALORES_BOOST_REASON)[number];
 
@@ -1863,6 +1897,9 @@ export const VALORES_VERIFICATION_PURPOSE = [
   // Confirmar una direccion NUEVA antes de aplicarla. Proposito PROPIO: un token de verificacion de
   // alta no puede servir para cambiar el correo de una cuenta, ni al reves.
   "EMAIL_CHANGE",
+  // BORRAR LA CUENTA por un enlace de correo (PBC): la cuenta sin contraseña (solo Google) y la que no
+  // puede entrar (suspendida). Propósito propio: ningún otro enlace borra una cuenta.
+  "ACCOUNT_DELETE",
 ] as const;
 export type VerificationPurpose = (typeof VALORES_VERIFICATION_PURPOSE)[number];
 
@@ -2414,6 +2451,8 @@ export const VALORES_AUDIT_ACCION = [
   "WALLET_ADJUST",
   // PRC: el saldo de un descuadre recalculado desde su ledger (el único escritor de saldo sin fila).
   "SALDO_RECALCULADO",
+  // PBC: una persona borró su cuenta. Solo el id (actorId = targetId), nada que la nombre.
+  "CUENTA_BORRADA",
   "WALLET_EXPORT",
   "WITHDRAWAL_TRANSITION",
   "SPONSOR_EXPORT",
@@ -2454,6 +2493,8 @@ export const VALORES_REF_WALLET = [
   "ADMIN",
   "WITHDRAWAL",
   "WITHDRAWAL_REFUND",
+  // El DEBIT que deja el monedero a 0 al borrar la cuenta (PBC): la renuncia. Ver `RAZON_BAJA_CUENTA`.
+  RAZON_BAJA_CUENTA,
 ] as const;
 /** `BoostLedger.refType`: `REF_BOOST_STRIPE`, `REF_BOOST_ACTIVACION`, `REF_BOOST_VIP` y el ajuste. */
 export const VALORES_REF_BOOST = [

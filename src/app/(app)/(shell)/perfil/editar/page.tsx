@@ -38,7 +38,11 @@ export default async function EditarPerfilPage() {
   const { prisma } = await import("@/server/db/client");
 
   const sesion = await getCurrentUser();
-  const [t, tf] = await Promise.all([textos("editarPerfil"), textos("formAcceso")]);
+  const [t, tf, tb] = await Promise.all([
+    textos("editarPerfil"),
+    textos("formAcceso"),
+    textos("borrarCuenta"),
+  ]);
 
   if (!sesion) {
     return (
@@ -132,6 +136,17 @@ export default async function EditarPerfilPage() {
           ) : null}
         </FormularioEditarPerfil>
       </TextosProvider>
+
+      {/* BORRAR LA CUENTA (PBC): abajo del todo y aparte, con su propia página que explica antes. */}
+      <section className="mt-8 flex flex-col gap-3 rounded-sm border border-alarm/40 bg-surface/60 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-base font-semibold text-text">{tb("enlaceAjustesTitulo")}</h2>
+          <p className="mt-1 text-sm text-text-dim">{tb("enlaceAjustesTexto")}</p>
+        </div>
+        <Boton href="/perfil/borrar-cuenta" variante="peligro" className="shrink-0 px-5 py-2.5">
+          {tb("enlaceAjustes")}
+        </Boton>
+      </section>
     </div>
   );
 }

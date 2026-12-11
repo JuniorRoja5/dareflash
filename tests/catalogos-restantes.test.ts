@@ -24,7 +24,7 @@
  * quitar un `DROP CONSTRAINT IF EXISTS` (rojo 3 en su migración); cambiar una etiqueta en `CATEGORIES`
  * sin regenerar su UPDATE (rojo 4).
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -111,6 +111,16 @@ function sentenciasDe(migracion: string): string[] {
     .filter((l) => l.trim() !== "" && !l.startsWith("--"));
 }
 
+/** Las migraciones POSTERIORES a `migracion` que vuelven a definir alguno de esos CHECK, en orden. */
+function posterioresQueRedefinen(migracion: string, nombres: string[]): string[] {
+  return readdirSync(path.join("prisma", "migrations"))
+    .filter((d) => d > migracion && /^\d{14}_/.test(d))
+    .sort()
+    .filter((d) =>
+      sentenciasDe(d).some((l) => nombres.some((n) => l.includes(`ADD CONSTRAINT \`${n}\``))),
+    );
+}
+
 /** Los CHECK de esa lista que hay en la BD, con su cláusula. */
 async function checksEnBd(nombres: string[]): Promise<Record<string, string>> {
   const filas = await prisma.$queryRawUnsafe<
@@ -145,10 +155,16 @@ describe("3 · cada migración se puede volver a lanzar", () => {
     async (m) => {
       const suyos = checksPck2().filter((c) => c.migracion === m);
       const nombres = suyos.map((c) => c.nombre);
-      const antes = await checksEnBd(nombres);
       // Control: los ve todos (si la consulta mirara otra BD, comparar vacío con vacío saldría verde).
-      expect(Object.keys(antes).sort()).toEqual([...nombres].sort());
+      expect(Object.keys(await checksEnBd(nombres)).sort()).toEqual([...nombres].sort());
       try {
+        // LA REFERENCIA es lo que deja ESTA migración aplicada entera, no lo que hay hoy en la BD: una
+        // migración posterior puede ampliar uno de sus catálogos (PBC: `ACCOUNT_DELETE`, `BAJA_CUENTA`),
+        // y entonces el CHECK de hoy ya no es el suyo. Lo que se prueba sigue siendo lo mismo: a medias
+        // y relanzada, acaba igual que entera.
+        await lanzar(m);
+        const antes = await checksEnBd(nombres);
+        expect(Object.keys(antes).sort()).toEqual([...nombres].sort());
         // «A medias»: como si hubiera fallado después de su primer CHECK.
         for (const c of suyos) {
           await prisma.$executeRawUnsafe(
@@ -164,8 +180,13 @@ describe("3 · cada migración se puede volver a lanzar", () => {
         await expect(lanzar(m), "relanzarla entera falla").resolves.toBe(0);
         expect(await checksEnBd(nombres)).toEqual(antes);
       } finally {
-        // Pase lo que pase, la BD de este worker vuelve a tener todos sus CHECK.
+        // Pase lo que pase, la BD de este worker vuelve a tener todos sus CHECK, en su versión de HOY:
+        // esta migración y, detrás, las posteriores que redefinen alguno (si no, el worker se quedaría
+        // con el catálogo viejo y fallaría otro fichero que corra después en él).
         await lanzar(m).catch(() => undefined);
+        for (const posterior of posterioresQueRedefinen(m, nombres)) {
+          await lanzar(posterior).catch(() => undefined);
+        }
       }
     },
   );

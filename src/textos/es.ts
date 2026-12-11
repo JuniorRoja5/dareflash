@@ -656,6 +656,62 @@ export const es = conMarcasConocidas({
     enviando: "Enviando…",
     enviar: "Enviar enlace",
   },
+  /**
+   * BORRAR LA CUENTA (PBC): la página de Ajustes, la de pedir el enlace, la de confirmar con él y la de
+   * después. `palabra` es la que se escribe para confirmar, una por idioma; el servidor acepta las de
+   * todos (`PALABRAS_BORRAR_CUENTA`), y un test exige que coincidan.
+   */
+  borrarCuenta: {
+    palabra: "BORRAR",
+    titulo: "Borrar mi cuenta",
+    intro: "Se borra en el acto y no se puede deshacer.",
+    seBorraTitulo: "Lo que se borra",
+    seBorra_perfil: "Tu perfil: nombre, foto, biografía, enlaces y tu @usuario.",
+    seBorra_videos: "Tus vídeos, tus comentarios y tus me gusta.",
+    seBorra_banco: "La cuenta bancaria que guardaste para cobrar.",
+    seBorra_acceso: "Tu correo, tu contraseña y todas tus sesiones abiertas.",
+    seQuedaTitulo: "Lo que se queda, sin tu nombre",
+    seQueda_retos: "Tu puesto en los retos ya cerrados, como «Cuenta eliminada».",
+    seQueda_votos: "Los votos que diste, que siguen contando sin llevar tu nombre.",
+    seQueda_dinero: "Los movimientos de dinero, porque la ley nos obliga a guardarlos.",
+    saldoTitulo: "Tu saldo",
+    saldoTexto: "Al borrar la cuenta pierdes lo que te queda: {saldo}.",
+    renuncio: "Renuncio a {saldo}. Sé que no lo podré recuperar.",
+    parteMonedero: "{importe} del monedero",
+    partePuntos: { one: "{n} punto", other: "{n} puntos" },
+    parteBoost: { one: "{n} Boost", other: "{n} Boost" },
+    confirmarTitulo: "Confírmalo",
+    palabraEtiqueta: "Escribe {palabra} para confirmar",
+    claveEtiqueta: "Tu contraseña",
+    boton: "Borrar mi cuenta para siempre",
+    borrando: "Borrando…",
+    sinClaveTexto:
+      "Tu cuenta no tiene contraseña porque entras con Google. Te mandamos un enlace a {email} y lo confirmas desde allí.",
+    enviarEnlace: "Mandarme el enlace",
+    enviando: "Enviando…",
+    enlaceEnviado: "Te hemos mandado el enlace. Caduca en 30 minutos.",
+    noSePuedeTitulo: "Ahora mismo no se puede borrar",
+    demasiados: "Demasiados intentos. Espera unos minutos y vuelve a probar.",
+    ocupado: "El servicio está ocupado. Reinténtalo en unos segundos.",
+    reintenta: "No se pudo borrar la cuenta. Inténtalo de nuevo.",
+    sinConexion: "No se pudo conectar. Inténtalo de nuevo más tarde.",
+    sesionCaducada: "Tu sesión ha caducado. Vuelve a iniciar sesión.",
+    volver: "Volver",
+    enlaceAjustesTitulo: "Borrar la cuenta",
+    enlaceAjustesTexto: "Borra tu cuenta y tus datos para siempre.",
+    enlaceAjustes: "Borrar mi cuenta",
+    confirmarEnlaceTitulo: "Confirma el borrado de tu cuenta",
+    enlaceInvalidoTitulo: "Este enlace ya no sirve",
+    enlaceInvalidoTexto: "Puede que haya caducado o que ya se haya usado. Pide otro.",
+    pedirOtro: "Pedir otro enlace",
+    pedirTitulo: "Borrar tu cuenta",
+    pedirTexto:
+      "Escribe el correo de tu cuenta y te mandamos un enlace para confirmarlo. Sirve también si no puedes entrar.",
+    hechaTitulo: "Tu cuenta se ha borrado",
+    hechaTexto:
+      "Hemos borrado tus datos, tus vídeos y tus comentarios. Te hemos mandado un correo de confirmación.",
+    irPortada: "Ir a la portada",
+  },
   restablecer: {
     titulo: "Nueva contraseña",
     hecho: "Contraseña actualizada. Ya puedes iniciar sesión con la nueva.",
@@ -817,6 +873,8 @@ export const es = conMarcasConocidas({
     cargando: "Cargando…",
     verMas: "Ver más",
     sinParticipaciones: "Ese reto cerró sin participaciones publicadas.",
+    /** En el lugar del nombre de una cuenta borrada (PBC): conserva su puesto, sin nada de la persona. */
+    cuentaEliminada: "Cuenta eliminada",
   },
   /** /crear (servidor). */
   crear: {
@@ -949,6 +1007,7 @@ export const es = conMarcasConocidas({
     propia_RACHA_7_DIAS: "Mantuviste una racha de 7 días",
     propia_VIDEO_50_LIKES: "Tu vídeo llegó a 50 likes",
     propia_ADMIN_AJUSTE: "Ajuste del equipo",
+    propia_BAJA_CUENTA: "Cuenta borrada: renunciaste a ellos",
     propia_ajusteSuma: "El equipo te añadió puntos",
     propia_ajusteResta: "El equipo te retiró puntos",
   },
@@ -1212,6 +1271,7 @@ export const es = conMarcasConocidas({
     propia_ACTIVATION: "Destacaste tu perfil",
     propia_REFUND: "Devolución de una compra",
     propia_ADMIN_ADJUST: "Ajuste del equipo",
+    propia_BAJA_CUENTA: "Cuenta borrada: renunciaste a ellos",
     propia_ajusteSuma: "El equipo te añadió Boosts",
     propia_ajusteResta: "El equipo te retiró Boosts",
   },
@@ -2377,6 +2437,29 @@ export const es = conMarcasConocidas({
     sesionCaducadaRecarga: "Tu sesión ha caducado. Recarga la página e inténtalo de nuevo.",
     cuentaEmpresaNoParticipa:
       "Esta es una cuenta de empresa: puede mirarlo todo, pero no participar. Si quieres subir vídeos y competir, crea una cuenta normal con otro correo.",
+    // Borrar la cuenta (PBC): un mensaje por cada `RechazoBaja` (la ruta los nombra por el código).
+    bajaRechazo_PALABRA_NO_VALIDA: "Escribe la palabra tal y como aparece para confirmar.",
+    bajaRechazo_CUENTA_NO_EXISTE: "Esta cuenta ya no existe.",
+    bajaRechazo_NO_ES_PARTICIPANTE:
+      "Una cuenta del equipo no se borra desde aquí. Escríbenos y lo hacemos contigo.",
+    bajaRechazo_ES_EMPRESA:
+      "Esta cuenta lleva una empresa y no se borra desde aquí. Escríbenos y lo hacemos contigo.",
+    bajaRechazo_RETIRADA_EN_CURSO:
+      "Tienes un cobro en curso. Cuando termine, podrás borrar la cuenta.",
+    bajaRechazo_SUSCRIPCION_ACTIVA:
+      "Tienes VIP Mythic activo. Cancélalo primero, para que no se te vuelva a cobrar, y después podrás borrar la cuenta.",
+    bajaRechazo_SALDO_EN_REVISION:
+      "Estamos revisando tu saldo. Escríbenos y lo resolvemos antes de borrar la cuenta.",
+    bajaRechazo_SALDO_NEGATIVO:
+      "Hay algo que aclarar en tu saldo. Escríbenos y lo resolvemos antes de borrar la cuenta.",
+    bajaRechazo_FALTA_RENUNCIA: "Marca la casilla para confirmar que renuncias a tu saldo.",
+    bajaRechazo_SALDO_CAMBIADO:
+      "Tu saldo ha cambiado desde que abriste la página. Revísalo y vuelve a confirmar.",
+    bajaRechazo_ENLACE_NO_VALIDO: "Este enlace no es válido o ya se ha usado. Pide otro.",
+    bajaRechazo_ENLACE_CADUCADO: "Este enlace ha caducado. Pide otro.",
+    bajaClaveIncorrecta: "La contraseña no es correcta.",
+    bajaEnlaceEnviado:
+      "Si hay una cuenta con ese correo, te hemos mandado un enlace para borrarla. Caduca en 30 minutos.",
   },
   /**
    * LOS CORREOS A PERSONAS Y A EMPRESAS (Fase 11 · P7), en el idioma GUARDADO del destinatario. El
@@ -2415,6 +2498,24 @@ export const es = conMarcasConocidas({
     restablecer_cta: "Elegir contraseña nueva",
     restablecer_noLoHasPedido:
       "Si no lo has pedido tú, ignora este correo: tu contraseña sigue igual.",
+    // Borrar la cuenta (PBC): el enlace (cuentas sin contraseña, o que no pueden entrar) y la confirmación.
+    bajaEnlace_asunto: "Confirma que quieres borrar tu cuenta de {marca}",
+    bajaEnlace_hasPedido: "Has pedido borrar tu cuenta de {marca}.",
+    bajaEnlace_instruccion: "Para confirmarlo, abre este enlace:",
+    bajaEnlace_caduca: "El enlace caduca en 30 minutos y solo sirve una vez.",
+    bajaEnlace_titulo: "Confirma que quieres borrar tu cuenta",
+    bajaEnlace_pulsa:
+      "El botón te lleva a una página donde ves lo que se borra y lo confirmas. Hasta entonces no se borra nada.",
+    bajaEnlace_cta: "Revisar y confirmar",
+    bajaEnlace_noLoHasPedido: "Si no lo has pedido tú, ignora este correo: tu cuenta sigue igual.",
+    bajaHecha_asunto: "Tu cuenta de {marca} se ha borrado",
+    bajaHecha_titulo: "Tu cuenta se ha borrado",
+    bajaHecha_intro:
+      "Hemos borrado tu cuenta de {marca}, como pediste. Tus datos personales, tus vídeos y tus comentarios ya no están en la plataforma.",
+    bajaHecha_conservamos:
+      "Conservamos solo lo que la ley nos obliga a guardar (los movimientos de dinero), sin tu nombre ni tu correo.",
+    bajaHecha_volver: "Puedes volver a registrarte con este correo cuando quieras.",
+    bajaHecha_noHasSido: "Si no has sido tú, escríbenos cuanto antes.",
     // Desbloqueo de la cuenta.
     desbloqueo_asunto: "Tu cuenta de {marca} se ha bloqueado temporalmente",
     desbloqueo_intentos:

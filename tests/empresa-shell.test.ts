@@ -134,6 +134,8 @@ const PARTICIPANTE: Record<string, "/empresa" | "/empresa/cuenta"> = {
   "/crear": "/empresa",
   "/perfil": "/empresa",
   "/perfil/editar": "/empresa/cuenta",
+  // PBC: la dueña de una empresa no se borra por aquí (por soporte); su cuenta está en el portal.
+  "/perfil/borrar-cuenta": "/empresa/cuenta",
   "/puntos": "/empresa",
   "/referidos": "/empresa",
   "/vip": "/empresa",

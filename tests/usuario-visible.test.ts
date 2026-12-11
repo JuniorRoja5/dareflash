@@ -157,7 +157,7 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/gobierno-cuentas.ts#cuentaDestino": "panel",
   // P5c1: el idioma ELEGIDO de la propia cuenta, para hablarle sin petición (sus correos, P7).
   "src/server/services/idioma-usuario.ts#idiomaDeUsuario": "la propia cuenta",
-  "src/server/services/ledger.ts#applyLedgerCore": "interno (cerrojo del saldo)",
+  "src/server/services/ledger.ts#applyLedgerCoreEnTx": "interno (cerrojo del saldo)",
   // PV1: la puerta de identidad de la propia cuenta, al guardar o cambiar su método de pago. Desde la
   // PV4, en la misma lectura que la bloquea (FOR UPDATE) y con el nombre verificado para el titular.
   "src/server/services/metodos-pago.ts#bloquearUsuario": "la propia sesión",
@@ -194,6 +194,13 @@ const PRIVADAS: Record<string, string> = {
   // PV4: el relleno de las huellas de IBAN de antes de la PV4, al arrancar el worker.
   "src/server/titular-verificado.ts#rellenarUno":
     "interno (worker al arrancar, un método de rellenarHuellasIban)",
+  // PBC: borrar la propia cuenta. La página (con sesión) y el enlace (por su token) leen SU fila; la
+  // ruta del enlace solo mira si existe, fuera del tiempo de respuesta (sin enumeración).
+  "src/app/api/auth/baja-enlace/route.ts#POST": "autenticación",
+  "src/app/api/cuenta/borrar/route.ts#<módulo>": "la propia sesión",
+  "src/server/services/baja-cuenta.ts#borrarCuenta": "la propia cuenta (sesión o token)",
+  "src/server/services/baja-cuenta.ts#cuentaDelEnlace": "la propia cuenta (token)",
+  "src/server/services/baja-cuenta.ts#estadoParaBorrar": "la propia cuenta (sesión o token)",
   // PV3: el aviso del resultado lee correo e idioma de la dueña de la fila, para escribirle a ella.
   "src/server/services/verificacion-resultado.ts#avisarResultadoIdentidad":
     "interno (job de Didit)",

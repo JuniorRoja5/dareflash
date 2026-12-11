@@ -65,6 +65,7 @@ export default async function RankingPage() {
               puesto: t.puesto,
               esVip: t.esVip,
               colorNombre: t.colorNombre,
+              cuentaEliminada: t.cuentaEliminada,
             })),
           }
         : null,
