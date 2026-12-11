@@ -21,7 +21,11 @@ const RAIZ = path.resolve(__dirname, "..");
 const leerJson = (rel: string): Record<string, unknown> =>
   JSON.parse(readFileSync(path.join(RAIZ, rel), "utf8")) as Record<string, unknown>;
 
-/** Primera versión de `effect` con el arreglo. */
+/**
+ * Primera versión de `effect` con el arreglo, según el aviso GHSA-7589-6fvf-x4pw
+ * (`vulnerable: <= 3.22.0`, `first_patched_version: 3.22.1`). La MISMA cifra que el override de
+ * package.json (`^3.22.1`): el test de abajo exige que casen.
+ */
 const MINIMA_PARCHEADA = "3.22.1";
 
 /** Compara `a.b.c` numéricamente. Negativo si x < y. Suficiente para versiones sin prerelease. */
@@ -36,9 +40,10 @@ function compararVersion(x: string, y: string): number {
 }
 
 describe("override de effect", () => {
-  it("está declarado en package.json, dentro del major 3", () => {
+  it("está declarado en package.json con la primera versión parcheada", () => {
     const overrides = (leerJson("package.json").overrides ?? {}) as Record<string, string>;
-    expect(overrides.effect).toMatch(/^\^3\./);
+    // Una sola cifra: el override pide exactamente la primera parcheada, con el mismo `^`.
+    expect(overrides.effect).toBe(`^${MINIMA_PARCHEADA}`);
     // Y convive con los que ya había.
     expect(overrides.sharp).toBeDefined();
     expect(overrides["find-my-way"]).toBeDefined();

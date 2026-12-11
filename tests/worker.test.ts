@@ -1,5 +1,8 @@
 import { falso } from "./helpers/valores-falsos";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createServer, type AddressInfo, type Server } from "node:net";
+
+import { createTransport } from "nodemailer";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { CONFIRM_WAKE_KEY } from "../src/config/constants";
 import type { PrismaClient } from "../src/generated/prisma/client";
@@ -486,5 +489,115 @@ describe("upload-credential: la marca de wake es ATOMICA con la fila Video", () 
 
     // Pese a haberse escrito dentro de la tx, la marca revirtio con el fallo del create.
     expect(await leerEstado(prisma, CONFIRM_WAKE_KEY)).toBeNull();
+  });
+});
+
+/**
+ * EL NODEMAILER DE VERDAD, CONTRA UN SMTP FALSO (PNX, nodemailer 9 → 10).
+ *
+ * Los tests de arriba fabrican el error a mano (`errorSmtp("CONN")`): fijan la REGLA del worker, pero
+ * no que la librería siga dando la forma que la regla lee. El salto de major de nodemailer (reescrita
+ * en TypeScript, ESM + CJS) es justo lo que podría cambiarla en silencio: si `error.command` dejara de
+ * llegar, todo fallo pasaría a AMBIGUO y un corte transitorio dejaría de reintentarse. Aquí el error lo
+ * produce nodemailer, hablando SMTP con un servidor que contesta lo que le pedimos.
+ */
+describe("worker: SEND_EMAIL con el nodemailer real", () => {
+  type Respuestas = { rcpt?: string; datos?: string };
+  let servidor: Server | undefined;
+
+  /** Un SMTP mínimo en 127.0.0.1: sin TLS ni AUTH; RCPT y el final de DATA contestan lo pedido. */
+  async function smtpFalso(r: Respuestas): Promise<number> {
+    servidor = createServer((s) => {
+      let buffer = "";
+      let enDatos = false;
+      s.write("220 falso ESMTP\r\n");
+      s.on("data", (trozo) => {
+        buffer += trozo.toString("latin1");
+        let fin: number;
+        while ((fin = buffer.indexOf("\r\n")) >= 0) {
+          const linea = buffer.slice(0, fin);
+          buffer = buffer.slice(fin + 2);
+          if (enDatos) {
+            if (linea === ".") {
+              enDatos = false;
+              s.write(`${r.datos ?? "250 aceptado"}\r\n`);
+            }
+            continue;
+          }
+          const orden = linea.toUpperCase();
+          if (orden.startsWith("EHLO")) s.write("250-falso\r\n250 OK\r\n");
+          else if (orden.startsWith("MAIL FROM")) s.write("250 OK\r\n");
+          else if (orden.startsWith("RCPT TO")) s.write(`${r.rcpt ?? "250 OK"}\r\n`);
+          else if (orden === "DATA") {
+            enDatos = true;
+            s.write("354 adelante\r\n");
+          } else if (orden === "QUIT") s.end("221 adios\r\n");
+          else s.write("250 OK\r\n");
+        }
+      });
+    });
+    await new Promise<void>((ok) => servidor!.listen(0, "127.0.0.1", ok));
+    return (servidor!.address() as AddressInfo).port;
+  }
+
+  afterEach(async () => {
+    await new Promise<void>((ok) => (servidor ? servidor.close(() => ok()) : ok()));
+    servidor = undefined;
+  });
+
+  /** El adaptador, con el transporte REAL apuntando al puerto dado (sin TLS: es local). */
+  function adaptadorReal(puerto: number): EmailAdapter {
+    const transporte = createTransport({
+      host: "127.0.0.1",
+      port: puerto,
+      secure: false,
+      ignoreTLS: true,
+      connectionTimeout: 3_000,
+      greetingTimeout: 3_000,
+      socketTimeout: 3_000,
+    });
+    return {
+      name: "smtp-real",
+      async send(m) {
+        await transporte.sendMail({
+          from: "origen@test.com",
+          to: m.to,
+          subject: m.subject,
+          text: m.text,
+        });
+      },
+    };
+  }
+
+  async function procesarUno(adapter: EmailAdapter) {
+    await encolarEmail("a@test.com");
+    await procesarLote(prisma, registroFake(adapter), { workerToken: "w1", limit: 10 });
+    return prisma.job.findFirstOrThrow({ where: { type: "SEND_EMAIL" } });
+  }
+
+  it("aceptado: DONE", async () => {
+    const job = await procesarUno(adaptadorReal(await smtpFalso({})));
+    expect(job.status).toBe("DONE");
+  });
+
+  it("RCPT TO rechazado (antes de los datos): PENDING para reintentar, igual que hoy", async () => {
+    const job = await procesarUno(adaptadorReal(await smtpFalso({ rcpt: "451 pruebe luego" })));
+    expect(job.status, "un fallo limpio de nodemailer ya no se reintenta").toBe("PENDING");
+    expect(job.attempts).toBe(1);
+  });
+
+  it("sin servidor (conexión rechazada, fase CONN): PENDING para reintentar", async () => {
+    const puerto = await smtpFalso({});
+    await new Promise<void>((ok) => servidor!.close(() => ok()));
+    servidor = undefined;
+    const job = await procesarUno(adaptadorReal(puerto));
+    expect(job.status).toBe("PENDING");
+    expect(job.attempts).toBe(1);
+  });
+
+  it("rechazo al final de DATA (pudo salir): FAILED sin reintento", async () => {
+    const job = await procesarUno(adaptadorReal(await smtpFalso({ datos: "451 fallo local" })));
+    expect(job.status).toBe("FAILED");
+    expect(job.attempts).toBe(1);
   });
 });
