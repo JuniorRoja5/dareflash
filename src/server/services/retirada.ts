@@ -21,6 +21,7 @@ import {
 } from "@/lib/retirada";
 
 import { applyWallet, LedgerError } from "./ledger";
+import { tieneDescuadreAbierto } from "./reconciliacion-saldos";
 
 /**
  * SOLICITAR UNA RETIRADA. El dinero sale del monedero EN ESTE MISMO INSTANTE.
@@ -60,7 +61,12 @@ export type RechazoRetiradaMotivo =
    * El titular del método no está comprobado contra la identidad verificada de AHORA (PV4): sin
    * comprobar, de una aprobación antigua o pendiente de revisión.
    */
-  | "TITULAR_SIN_COMPROBAR";
+  | "TITULAR_SIN_COMPROBAR"
+  /**
+   * La reconciliación diaria (PRC) ha confirmado un descuadre en un saldo de esta persona y sigue
+   * abierto: no se le deja sacar dinero hasta que vuelva a cuadrar.
+   */
+  | "SALDO_EN_REVISION";
 
 /** El nombre de siempre, para quien ya lo importaba. */
 export type RechazoRetirada = RechazoRetiradaMotivo;
@@ -118,6 +124,13 @@ export async function solicitarRetirada(
       refId: retiradaId,
       idempotencyKey,
       antesDeAplicar: async (tx, saldo) => {
+        // UN DESCUADRE ABIERTO (PRC), lo PRIMERO: si su saldo está en revisión, nada de lo que la
+        // persona pueda hacer (otro método, otro importe) cambia la respuesta. Con el `User` ya
+        // bloqueado: la reconciliación abre y cierra el incidente con ese mismo cerrojo.
+        if (await tieneDescuadreAbierto(tx, input.userId)) {
+          throw new RechazoDentro({ rechazo: "SALDO_EN_REVISION", saldoCents: saldo });
+        }
+
         // LA AUTORIZACIÓN VA EN EL `where`, no en un `if` después de leer: un método de otra persona
         // sencillamente no se encuentra, y se responde lo mismo que si no existiera.
         const metodo = await tx.paymentMethod.findFirst({

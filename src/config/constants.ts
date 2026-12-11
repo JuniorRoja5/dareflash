@@ -3141,3 +3141,35 @@ export const CLAVE_CANDADO_COPIAS = "copias:candado";
 export const CLAVE_ESTADO_COPIAS = "copias:estado";
 /** La histéresis del aviso de copias (un correo por incidente). */
 export const CLAVE_AVISO_COPIAS = "copias:aviso";
+
+// ============================================================================
+// RECONCILIACIÓN DE SALDOS (PRC)
+// ============================================================================
+
+/**
+ * La reconciliación diaria de los saldos contra sus ledgers: cada día a esta hora UTC, ANTES de la copia de
+ * las 03:15 (`COPIAS_HORA_UTC`). Así la copia de esa noche sale de una base que se acaba de mirar, y un
+ * descuadre que aparezca se conoce antes de que la copia lo congele.
+ */
+export const RECONCILIACION_HORA_UTC = { hora: 2, minuto: 30 } as const;
+
+/** De quién es el saldo descuadrado: una persona (`User`) o una empresa (`Empresa`). */
+export const VALORES_CUENTA_DESCUADRE = ["USER", "EMPRESA"] as const;
+export type CuentaDescuadre = (typeof VALORES_CUENTA_DESCUADRE)[number];
+
+/** Qué saldo: los tres del `User` y los créditos de la `Empresa`, cada uno con su ledger. */
+export const VALORES_SALDO_DESCUADRE = ["PUNTOS", "MONEDERO", "BOOST", "CREDITOS"] as const;
+export type SaldoDescuadre = (typeof VALORES_SALDO_DESCUADRE)[number];
+
+/**
+ * Qué se ha visto:
+ *  - DESCUADRE: el saldo guardado no es la suma de su ledger.
+ *  - NEGATIVO: el saldo es negativo, y ninguno de los cuatro lo puede ser por diseño (los primitivos no
+ *    lo permiten y nadie llama con `allowNegative`).
+ *  - MONEDA: el monedero de la persona tiene movimientos en más de una moneda, o en una que no está en
+ *    `MONEDAS_PREMIO` (`walletBalanceCents` es UN número: sumar monedas distintas no significa nada).
+ *  - SIN_CUENTA: filas del ledger cuya persona o empresa NO EXISTE (una cuenta borrada con `deletedAt`
+ *    SÍ existe: eso no es esto).
+ */
+export const VALORES_MOTIVO_DESCUADRE = ["DESCUADRE", "NEGATIVO", "MONEDA", "SIN_CUENTA"] as const;
+export type MotivoDescuadre = (typeof VALORES_MOTIVO_DESCUADRE)[number];

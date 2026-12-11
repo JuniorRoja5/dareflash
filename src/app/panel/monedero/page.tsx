@@ -105,8 +105,9 @@ export default async function Pagina({
   const { fichaMonedero } = await import("@/server/services/monedero-admin");
   const { buscarUsuarios } = await import("@/server/services/buscar");
   const { contarTitularesPorRevisar } = await import("@/server/services/titulares-panel");
+  const { contarDescuadresAbiertos } = await import("@/server/services/descuadres-panel");
 
-  const [pagina, pendientes, resultados, ficha, titulares] = await Promise.all([
+  const [pagina, pendientes, resultados, ficha, titulares, descuadres] = await Promise.all([
     listarRetiradas(prisma, { ...(estado ? { estado } : {}), cursor: aqui.cursor }),
     // EL RECUENTO DE PENDIENTES ES SU PROPIA CONSULTA desde que la lista está paginada: contarlas
     // sobre la página visible daría "3 pendientes" cuando hay treinta, y esa cifra es justo la que
@@ -116,6 +117,8 @@ export default async function Pagina({
     u ? fichaMonedero(prisma, u) : Promise.resolve(null),
     // PV4: los titulares que no coinciden con el documento, con la MISMA cuenta que su lista.
     contarTitularesPorRevisar(prisma),
+    // PRC: los descuadres de saldo abiertos (las personas afectadas no pueden retirar).
+    contarDescuadresAbiertos(prisma),
   ]);
   const retiradas = pagina.items;
   /** El filtro viaja con la posición: sin esto, "Siguiente" salta a la lista sin filtrar. */
@@ -151,6 +154,21 @@ export default async function Pagina({
             <span className="text-text-dim"> · no pueden cobrar hasta que los mires</span>
           </p>
         ) : null}
+        {/* Siempre visible: también lleva al historial de los resueltos. */}
+        <p className="mt-1 text-sm">
+          <Link
+            href="/panel/monedero/descuadres"
+            data-enlace-descuadres
+            className={`underline underline-offset-2 ${descuadres > 0 ? "text-alarm" : "text-text-dim"}`}
+          >
+            {descuadres > 0
+              ? `${descuadres} descuadre${descuadres === 1 ? "" : "s"} de saldo abierto${descuadres === 1 ? "" : "s"}`
+              : "Descuadres de saldo"}
+          </Link>
+          {descuadres > 0 ? (
+            <span className="text-text-dim"> · esas personas no pueden retirar</span>
+          ) : null}
+        </p>
       </header>
 
       {/* EL FILTRO, ARRIBA: lo que el admin viene a hacer es despachar PENDIENTES, y en una cola

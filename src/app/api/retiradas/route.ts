@@ -39,6 +39,8 @@ const MENSAJE: Record<string, ClaveApi> = {
   METODO_NO_EXISTE: "retiradaMetodoNoExiste",
   // PV4: el titular del método no está comprobado contra la identidad verificada de ahora.
   TITULAR_SIN_COMPROBAR: "titularSinComprobar",
+  // PRC: un descuadre de su saldo sigue abierto. La frase dice qué pasa y qué viene, sin «descuadre».
+  SALDO_EN_REVISION: "saldoEnRevision",
 };
 /**
  * POST /api/retiradas — pide cobrar parte de tu saldo a un método guardado.

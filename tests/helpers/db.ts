@@ -84,6 +84,8 @@ export const DELETE_ORDER = [
   // Fase 9 · P5. `Ciudad` NO va aquí, a propósito: es el catálogo sembrado en su migración, como las
   // categorías, y los tests lo leen; borrarlo dejaría al resto de la suite sin ciudades.
   "AforoZonaDia",
+  // PRC: sin FK (en SIN_CUENTA apunta a una cuenta que no existe), así que puede ir en cualquier sitio.
+  "DescuadreSaldo",
   "Notification",
   "Announcement",
   "Comment",

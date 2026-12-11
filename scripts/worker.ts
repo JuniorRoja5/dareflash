@@ -100,6 +100,9 @@ async function main(): Promise<void> {
     // La sincronización de las verificaciones de identidad (job VERIFICACION_SINCRONIZAR, PV2). La
     // config se lee al ejecutar: sin ella, el job lanza y se reintenta, nunca decide sin preguntar.
     didit: { cliente: clienteDiditReal, config: configDidit, appUrl: () => env.APP_URL },
+    // La reconciliación de saldos (job LEDGER_RECONCILE, PRC): a quién avisar de un descuadre.
+    adminEmail: () => env.ADMIN_EMAIL,
+    log: (m) => console.log(m),
   });
   const workerToken = randomUUID();
 

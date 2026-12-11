@@ -1399,6 +1399,42 @@ model RateLimit {
   @@index([windowStart])
 }
 
+/// UN DESCUADRE DE SALDO (PRC): lo que la reconciliación diaria (`LEDGER_RECONCILE`) vio y CONFIRMÓ,
+/// con la fila de la cuenta bloqueada, entre un saldo y su ledger. Es el estado del incidente y su
+/// historia: no se borra, se RESUELVE (`resueltoEn`) cuando una pasada posterior ve ese saldo cuadrado.
+///
+/// MIENTRAS HAY UNO ABIERTO de una persona, esa persona NO PUEDE RETIRAR: lo comprueba
+/// `solicitarRetirada` DENTRO de la transacción del débito, con el `User` ya bloqueado.
+///
+/// `claveAbierta` es `motivo:saldo:tipoCuenta:cuentaId` mientras está abierto y NULL al resolverse: con
+/// la UNIQUE (MariaDB admite varios NULL) no puede haber DOS abiertos del mismo descuadre, y el mismo
+/// puede volver a abrirse después de resuelto. Es lo que hace que la alerta sea UNA por incidente.
+///
+/// `cuentaId` no es una FK: en SIN_CUENTA apunta a una cuenta que no existe. Sin datos personales.
+model DescuadreSaldo {
+  id            String    @id @default(cuid())
+  tipoCuenta    String    @db.VarChar(16) // USER, EMPRESA (VALORES_CUENTA_DESCUADRE); CHECK
+  cuentaId      String    @db.VarChar(191)
+  saldo         String    @db.VarChar(16) // VALORES_SALDO_DESCUADRE; CHECK
+  motivo        String    @db.VarChar(16) // VALORES_MOTIVO_DESCUADRE; CHECK
+  /// El saldo guardado al confirmarlo (NULL en SIN_CUENTA: no hay cuenta que lo guarde).
+  valorGuardado BigInt?
+  /// La suma del ledger al confirmarlo (en SIN_CUENTA, la de las filas huérfanas).
+  sumaLedger    BigInt?
+  /// En MONEDA, las monedas vistas («EUR,USD»); en SIN_CUENTA, cuántas filas.
+  detalle       String?   @db.VarChar(191)
+  claveAbierta  String?   @unique @db.VarChar(191)
+  detectadoEn   DateTime
+  resueltoEn    DateTime?
+
+  /// El bloqueo de la retirada: «¿tiene esta persona alguno abierto?».
+  @@index([tipoCuenta, cuentaId, resueltoEn])
+  /// El panel: los abiertos, del más antiguo al más nuevo (keyset).
+  @@index([resueltoEn, detectadoEn, id])
+  /// El panel: los resueltos, del último resuelto hacia atrás (keyset).
+  @@index([resueltoEn, id])
+}
+
 /// Estado interno del sistema (clave-valor DURABLE). Sobrevive a un reinicio del
 /// worker, que es justo lo que necesita la HISTERESIS del aviso de FAILED: avisar al
 /// CRUZAR el umbral y callar hasta que baje y lo cruce otra vez, sin reavisar en cada

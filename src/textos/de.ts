@@ -1930,6 +1930,8 @@ export const de = conMarcasConocidas({
       "Dieses Bankkonto ist schon mit einem anderen {marca}-Konto verknüpft. Wenn du glaubst, dass das ein Fehler ist, schreib uns.",
     titularSinComprobar:
       "Wir können noch kein Geld an dieses Konto senden: Wir prüfen gerade den Kontoinhaber.",
+    saldoEnRevision:
+      "Wir prüfen gerade dein Guthaben. Wir schreiben dir, sobald alles geklärt ist.",
     verificaTuCorreoParaVerificarte:
       "Bestätige zuerst deine E-Mail, dann kannst du deine Identität bestätigen.",
     darUnToque: "Anstupsen gibt es nur mit VIP Mythic. Werde VIP, um es zu nutzen.",

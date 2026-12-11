@@ -188,6 +188,9 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/titulares-panel.ts#listarTitularesPorRevisar": "panel",
   "src/server/services/titulares-panel.ts#revisarTitular": "panel",
   "src/server/services/iban-panel.ts#desligarIban": "panel",
+  // PRC: la reconciliación bloquea la cuenta para confirmar un descuadre; el panel lista los handles.
+  "src/server/services/reconciliacion-saldos.ts#bloquearCuenta": "interno (job, cerrojo del saldo)",
+  "src/server/services/descuadres-panel.ts#listarDescuadres": "panel",
   // PV4: el relleno de las huellas de IBAN de antes de la PV4, al arrancar el worker.
   "src/server/titular-verificado.ts#rellenarUno":
     "interno (worker al arrancar, un método de rellenarHuellasIban)",

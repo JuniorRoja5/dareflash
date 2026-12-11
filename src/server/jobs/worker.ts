@@ -679,6 +679,7 @@ export async function bucleWorker(
   // mientras estaba parado, sin esperar una cadencia entera.
   let proximoCierres = 0;
   let proximoVipBoost = 0;
+  let proximaReconciliacionMs = 0;
   // Ultima marca de wake HONRADA (event-kick). Comparacion por igualdad de STRING, NUNCA contra el
   // reloj: no depende de sincronia web/worker. En reinicio arranca null -> la primera marca existente
   // fuerza UN barrido (recoge PENDING previos).
@@ -1069,6 +1070,25 @@ export async function bucleWorker(
         o.log?.(`[worker] vip-boost: no se pudo arrancar (${sanearError(e)}); reintento luego.`);
       }
       proximoVipBoost = t.getTime() + VIP_BOOST_SEMANAL_CADENCIA_MS;
+    }
+
+    // LA RECONCILIACIÓN DE SALDOS (PRC). Como el regalo del VIP: esto NO reconcilia, solo ENCOLA el
+    // `LEDGER_RECONCILE` del día con su clave, y la UNIQUE decide si hacía falta. A hora FIJA (02:30
+    // UTC, antes de la copia de las 03:15); un worker caído a esa hora lo encola al volver. Si falla
+    // (la base no responde), se intenta otra vez en una hora.
+    if (t.getTime() >= proximaReconciliacionMs) {
+      try {
+        const { encolarReconciliacion, proximaReconciliacion } =
+          await import("@/server/services/reconciliacion-saldos");
+        const { dia, encolado } = await encolarReconciliacion(db, t);
+        if (encolado) o.log?.(`[worker] reconciliacion: encolada la del ${dia}`);
+        proximaReconciliacionMs = proximaReconciliacion(t).getTime();
+      } catch (e) {
+        o.log?.(
+          `[worker] reconciliacion: no se pudo encolar (${sanearError(e)}); reintento en una hora.`,
+        );
+        proximaReconciliacionMs = t.getTime() + 60 * 60 * 1000;
+      }
     }
 
     if (o.parar()) break;

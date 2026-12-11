@@ -175,8 +175,10 @@ const ANADIDOS: Record<string, readonly string[]> = {
     "DEMASIADO_GRANDE → Cuerpo de la petición inválido.",
   ],
   // PV4 (8 dic): pedir un cobro a un método cuyo titular no está comprobado con la identidad.
+  // PRC (11 dic): pedir un cobro con un descuadre de saldo abierto.
   "src/app/api/retiradas/route.ts": [
     '‹r.rechazo ?? "RECHAZO"› → [TITULAR_SIN_COMPROBAR] Todavía no podemos enviar dinero a esta cuenta: estamos revisando su titular.',
+    '‹r.rechazo ?? "RECHAZO"› → [SALDO_EN_REVISION] Estamos revisando tu saldo. Te escribiremos en cuanto esté listo.',
   ],
 };
 

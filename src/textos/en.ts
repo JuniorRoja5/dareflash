@@ -1888,6 +1888,7 @@ export const en = conMarcasConocidas({
       "This bank account is already linked to another {marca} account. If you think this is a mistake, get in touch.",
     titularSinComprobar:
       "We can't send money to this account yet: we're checking its account holder.",
+    saldoEnRevision: "We're reviewing your balance. We'll write to you as soon as it's sorted.",
     verificaTuCorreoParaVerificarte: "Verify your email before verifying your identity.",
     darUnToque: "Nudging is a VIP Mythic feature. Go VIP to use it.",
     noPuedesDarte: "You can't nudge yourself.",

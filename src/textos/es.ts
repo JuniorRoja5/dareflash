@@ -2220,6 +2220,8 @@ export const es = conMarcasConocidas({
       "Esta cuenta bancaria ya está asociada a otra cuenta de {marca}. Si crees que es un error, escríbenos.",
     titularSinComprobar:
       "Todavía no podemos enviar dinero a esta cuenta: estamos revisando su titular.",
+    // Un descuadre de saldo abierto (PRC): sin jerga, y diciendo qué va a pasar.
+    saldoEnRevision: "Estamos revisando tu saldo. Te escribiremos en cuanto esté listo.",
     verificaTuCorreoParaVerificarte: "Verifica tu correo antes de verificar tu identidad.",
     darUnToque: "Dar un toque es de VIP Mythic. Hazte VIP para usarlo.",
     noPuedesDarte: "No puedes darte un toque a ti mismo.",

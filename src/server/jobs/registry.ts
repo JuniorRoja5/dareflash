@@ -89,6 +89,13 @@ export interface DepsRegistro {
     /** `APP_URL`, para los enlaces del correo del resultado de la verificación (PV3). */
     appUrl: () => string;
   };
+  /**
+   * A quién avisar de un descuadre de saldo (PRC, `LEDGER_RECONCILE`). Se lee al ejecutar; sin él, el
+   * incidente se apunta y bloquea igual, y el log dice que nadie recibe el aviso.
+   */
+  adminEmail?: () => string | undefined;
+  /** El log del worker, para los jobs que cuentan lo que han hecho (la reconciliación). */
+  log?: (m: string) => void;
 }
 
 /** Construye el registro de tipos con sus dependencias. */
@@ -182,6 +189,24 @@ export function construirRegistro(deps: DepsRegistro): Registro {
       resumenFallo(job) {
         const p = VipBoostPayloadSchema.safeParse(job.payload);
         return p.success ? { semana: p.data.semana, continuacion: Boolean(p.data.desde) } : null;
+      },
+    },
+
+    /**
+     * LA RECONCILIACIÓN DE SALDOS (PRC), una vez al día: cada saldo contra su ledger. Solo LEE; lo que
+     * escribe son sus incidentes (`DescuadreSaldo`) y sus correos, los dos con su clave. REQUEUE:
+     * re-ejecutarla no duplica nada (un incidente abierto no se abre dos veces; el correo lleva el id
+     * del incidente), y perderla sí dolería: un descuadre que nadie mira sigue dejando cobrar.
+     */
+    LEDGER_RECONCILE: {
+      reaper: "REQUEUE",
+      async handler() {
+        const { reconciliarSaldos } = await import("@/server/services/reconciliacion-saldos");
+        await reconciliarSaldos(deps.db, {
+          ahora: new Date(),
+          adminEmail: deps.adminEmail?.(),
+          log: deps.log,
+        });
       },
     },
 
