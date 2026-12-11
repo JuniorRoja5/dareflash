@@ -255,6 +255,31 @@ const serverSchema = z.object({
     .optional(),
   MARIADB_ROOT_PASSWORD: z.string().min(1).optional(),
   /**
+   * EL AVISO DE LAS COPIAS EN EL WORKER (PBK), con una clave de SOLO LECTURA. Las cuatro de arriba y el
+   * root viven en `secretos-bd.env`, que solo cargan `mariadb` y `copias`: ni la web ni el worker pueden
+   * tenerlas. Pero el «hombre muerto» del worker tiene que MIRAR el destino, así que lleva su propio trío
+   * en el `.env` general, todos o ninguno (`reglasDeCopias`):
+   *  - `COPIAS_LECTURA_ZONA` y `COPIAS_LECTURA_HOST`: los mismos valores que `COPIAS_BUNNY_ZONA` y
+   *    `COPIAS_BUNNY_HOST`. Si no casaran, el worker no vería copias y AVISARÍA (falla del lado seguro).
+   *  - `COPIAS_LECTURA_CLAVE`: la contraseña de SOLO LECTURA de la zona (Bunny: FTP & API Access >
+   *    Read-only password). Lista y baja; no sube ni borra. Lo que bajara está cifrado con `COPIAS_CLAVE`.
+   */
+  COPIAS_LECTURA_ZONA: z
+    .string()
+    .regex(
+      /^[a-z0-9][a-z0-9-]*$/,
+      "COPIAS_LECTURA_ZONA: el nombre de la zona, p.ej. revolflash-copias",
+    )
+    .optional(),
+  COPIAS_LECTURA_HOST: z
+    .string()
+    .regex(
+      /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/,
+      "COPIAS_LECTURA_HOST: solo el host, sin https:// ni barra (p.ej. storage.bunnycdn.com)",
+    )
+    .optional(),
+  COPIAS_LECTURA_CLAVE: z.string().min(1).optional(),
+  /**
    * Email por SMTP autenticado (Paso 6). El envio pasa por
    * la cola. Se promueven a obligatorias cuando se conecte el envio real.
    */
@@ -400,15 +425,27 @@ export const VARIABLES_COPIAS = [
   "COPIAS_CLAVE",
 ] as const;
 
-/** LAS COPIAS: o las cuatro o ninguna. Dice cuáles faltan por su NOMBRE, nunca un valor. */
+/** Las tres del aviso de copias en el worker (solo lectura), que también van juntas. */
+export const VARIABLES_COPIAS_LECTURA = [
+  "COPIAS_LECTURA_ZONA",
+  "COPIAS_LECTURA_HOST",
+  "COPIAS_LECTURA_CLAVE",
+] as const;
+
+/** LAS COPIAS: cada grupo, entero o vacío. Dice cuáles faltan por su NOMBRE, nunca un valor. */
 function reglasDeCopias(e: z.output<typeof serverSchema>, ctx: z.RefinementCtx): void {
-  const faltan = VARIABLES_COPIAS.filter((k) => e[k] === undefined);
-  if (faltan.length > 0 && faltan.length < VARIABLES_COPIAS.length) {
-    ctx.addIssue({
-      code: "custom",
-      path: [faltan[0]!],
-      message: `las copias necesitan las cuatro variables o ninguna; faltan: ${faltan.join(", ")}.`,
-    });
+  for (const [grupo, cuantas] of [
+    [VARIABLES_COPIAS, "las copias necesitan las cuatro"],
+    [VARIABLES_COPIAS_LECTURA, "el aviso de las copias necesita las tres"],
+  ] as const) {
+    const faltan = grupo.filter((k) => e[k] === undefined);
+    if (faltan.length > 0 && faltan.length < grupo.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: [faltan[0]!],
+        message: `${cuantas} variables o ninguna; faltan: ${faltan.join(", ")}.`,
+      });
+    }
   }
 }
 

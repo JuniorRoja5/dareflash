@@ -58,7 +58,7 @@ import { reconciliarVerificaciones } from "@/server/services/verificacion-sincro
 import { rellenarHuellasIban } from "@/server/titular-verificado";
 import { sanearError } from "@/server/observability/sanitize-error";
 import { revisarCopias } from "@/server/copias/avisos";
-import { almacenDeConfig, configCopias } from "@/server/copias/config";
+import { almacenDeConfig, configLecturaCopias } from "@/server/copias/config";
 
 const LIMIT = Number(process.env["WORKER_LIMIT"] ?? "5"); // lote pequeño y secuencial
 const INTERVALO_MS = Number(process.env["WORKER_INTERVALO_MS"] ?? "5000"); // sondeo 5 s
@@ -169,12 +169,13 @@ async function main(): Promise<void> {
     console.error("[worker] no se pudieron rellenar las huellas de IBAN:", sanearError(e));
   }
 
-  // LAS COPIAS (PBK): sin sus variables, el worker no puede mirar si existen. En producción eso es un
-  // aviso sin vigilante: se grita en cada arranque, como ADMIN_EMAIL.
-  const copias = configCopias(env);
+  // LAS COPIAS (PBK): el worker MIRA el destino con la clave de SOLO LECTURA (`COPIAS_LECTURA_*`); la
+  // de la zona y la del cifrado no le llegan (viven en secretos-bd.env). Sin ella no puede mirar si
+  // existen: en producción eso es un aviso sin vigilante, y se grita en cada arranque, como ADMIN_EMAIL.
+  const copias = configLecturaCopias(env);
   if (!copias && env.NODE_ENV === "production") {
     console.warn(
-      "[worker] *** ATENCION: las copias de la base de datos no están configuradas (COPIAS_*): nadie " +
+      "[worker] *** ATENCION: las copias de la base de datos no están configuradas (COPIAS_LECTURA_*): nadie " +
         "vigila que existan. Ver «Copias de seguridad» en el README. ***",
     );
   }

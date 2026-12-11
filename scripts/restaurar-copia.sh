@@ -13,9 +13,11 @@
 #
 # Al terminar dice cómo cambiar la app a la base restaurada (ver también el README).
 #
-# Funciona también en un servidor NUEVO: necesita Docker, este repositorio y el .env
-# (~/dareflash-config/.env). Si al .env le falta COPIAS_CLAVE, la pide por teclado (la del PAPEL): no se
-# ve al escribirla, no va en la línea de órdenes y no se guarda en ningún sitio.
+# Funciona también en un servidor NUEVO: necesita Docker, este repositorio y los DOS ficheros de
+# configuración: el general (~/dareflash-config/.env) y el de los secretos de la base
+# (~/dareflash-config/secretos-bd.env: el root de la base y las claves de las copias). Si a
+# secretos-bd.env le falta COPIAS_CLAVE, la pide por teclado (la del PAPEL): no se ve al escribirla, no
+# va en la línea de órdenes y no se guarda en ningún sitio. Si falta el fichero entero, dice qué poner.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=imagenes-comun.sh
@@ -36,8 +38,25 @@ BD="${2:-}"
   || morir "«$BD» no vale como nombre de base (solo letras, números y _)."
 
 ENV_FICHERO="${RESTAURAR_ENV:-$HOME/dareflash-config/.env}"
+SECRETOS_FICHERO="${RESTAURAR_SECRETOS:-$HOME/dareflash-config/secretos-bd.env}"
 [ -f "$ENV_FICHERO" ] || morir "no está el .env en $ENV_FICHERO. Sin él no hay ni base de datos ni Bunny:
        recréalo primero (el runbook dice qué va en él)."
+if [ ! -f "$SECRETOS_FICHERO" ]; then
+  morir "no está $SECRETOS_FICHERO, el fichero con los secretos de la base de datos.
+       Sin él no se puede seguir: la base de datos no arranca sin su contraseña de administrador, y sin la
+       clave de Bunny no se puede bajar ninguna copia. Créalo así:
+         touch $SECRETOS_FICHERO && chmod 600 $SECRETOS_FICHERO
+       y escribe dentro, una por línea:
+         MARIADB_ROOT_PASSWORD=   la contraseña de administrador de la base. En un servidor NUEVO (sin
+                                  base todavía) inventa una con: openssl rand -hex 32. Si la base ya existía,
+                                  tiene que ser la que tenía.
+         COPIAS_BUNNY_ZONA=revolflash-copias
+         COPIAS_BUNNY_HOST=storage.bunnycdn.com
+         COPIAS_BUNNY_CLAVE=      la contraseña de la zona revolflash-copias, en el panel de Bunny
+                                  (Storage > revolflash-copias > FTP & API Access > Password).
+         COPIAS_CLAVE=            la del PAPEL. Si no la escribes aquí, este guion te la pedirá.
+       Después vuelve a lanzar este mismo comando."
+fi
 
 # La imagen: la de la versión EN MARCHA (la que sirve la web). En un servidor nuevo, sin nada en marcha,
 # la del commit que hay en disco: el registro guarda las de todos los commits de main.
@@ -47,11 +66,11 @@ if ! SHA=$(sha_en_marcha 2>/dev/null); then
 fi
 asegurar_imagen worker "$SHA"
 
-# La contraseña del cifrado: la del .env; si no está, por teclado. Se pasa al contenedor por VARIABLE
+# La contraseña del cifrado: la de secretos-bd.env; si no está, por teclado. Se pasa al contenedor por VARIABLE
 # heredada (`-e COPIAS_CLAVE`, sin valor): nunca aparece en la línea de órdenes.
 EXTRA=()
-if ! grep -Eq '^COPIAS_CLAVE=[0-9a-f]{40}[[:space:]]*$' "$ENV_FICHERO"; then
-  echo "El .env no tiene COPIAS_CLAVE. Escribe la contraseña de las copias (la del papel, 40 caracteres;"
+if ! grep -Eq '^COPIAS_CLAVE=[0-9a-f]{40}[[:space:]]*$' "$SECRETOS_FICHERO"; then
+  echo "$SECRETOS_FICHERO no tiene COPIAS_CLAVE. Escribe la contraseña de las copias (la del papel, 40 caracteres;"
   echo "los espacios y guiones no cuentan, mayúsculas o minúsculas da igual). No se verá al escribirla."
   read -rsp "Contraseña: " CLAVE
   echo

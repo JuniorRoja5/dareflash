@@ -46,7 +46,7 @@ import {
 } from "@/server/copias/bd";
 import { conCandado } from "@/server/copias/candado";
 import { cifrarFlujo, descifrarFichero } from "@/server/copias/cifrado";
-import { almacenDeConfig, configCopias } from "@/server/copias/config";
+import { almacenDeConfig, configCopias, configLecturaCopias } from "@/server/copias/config";
 import {
   conReintentos,
   hacerCopia,
@@ -102,19 +102,21 @@ function montar(): {
   usuarioApp: string;
   volcar: ReturnType<typeof volcadorMariadb>;
   cargar: ReturnType<typeof cargadorMariadb>;
+  /** La clave de la ZONA (para comprobar que la de lectura del worker no es ella). */
+  claveZona: string;
 } {
   const cfg = configCopias(env);
   if (!cfg) {
     throw new ErrorCopia(
       "CONFIG",
       "Faltan las variables de las copias (COPIAS_BUNNY_ZONA, COPIAS_BUNNY_HOST, COPIAS_BUNNY_CLAVE y " +
-        "COPIAS_CLAVE) en el .env.",
+        "COPIAS_CLAVE) en ~/dareflash-config/secretos-bd.env.",
     );
   }
   if (!env.MARIADB_ROOT_PASSWORD) {
     throw new ErrorCopia(
       "CONFIG",
-      "Falta MARIADB_ROOT_PASSWORD en el .env (la usa el contenedor de MariaDB).",
+      "Falta MARIADB_ROOT_PASSWORD en ~/dareflash-config/secretos-bd.env (la usa también MariaDB).",
     );
   }
   const { bd, usuarioApp, root } = conexionesCopias({
@@ -139,6 +141,7 @@ function montar(): {
     usuarioApp,
     volcar: volcadorMariadb(op, root, bd, DIR_TRABAJO),
     cargar: cargadorMariadb(op, root, DIR_TRABAJO),
+    claveZona: cfg.claveZona,
   };
 }
 
@@ -370,6 +373,17 @@ async function comprobar(m: Montado): Promise<void> {
   }
   await paso("base de datos como root", () => m.db.$queryRawUnsafe("SELECT 1"));
   await paso("destino (Bunny Storage) accesible", () => m.e.almacen.listar(DIR_COPIAS));
+  // La clave de SOLO LECTURA del aviso del worker (`COPIAS_LECTURA_*`, del .env general, que este
+  // contenedor también carga): si no lista, el worker no ve las copias y nadie vigila que existan.
+  await paso("clave de solo lectura del aviso (COPIAS_LECTURA_*)", async () => {
+    const lectura = configLecturaCopias(env);
+    if (!lectura) throw new Error("faltan COPIAS_LECTURA_ZONA, _HOST y _CLAVE en el .env general");
+    // La de la ZONA en su lugar le daría al worker la llave de BORRAR las copias.
+    if (lectura.claveZona === m.claveZona) {
+      throw new Error("COPIAS_LECTURA_CLAVE es la contraseña de la zona, no la de SOLO LECTURA");
+    }
+    await almacenDeConfig(lectura).listar(DIR_COPIAS);
+  });
   await paso("cifrar y descifrar con COPIAS_CLAVE", async () => {
     const { mkdtemp, readFile } = await import("node:fs/promises");
     const { Readable } = await import("node:stream");

@@ -19,8 +19,9 @@
 #      claramente y sale con error: lo que sirve NO es lo que se pidió. Y después, que el WORKER
 #      (su latido en el health) es ese commit y sigue vivo: sin él no hay correos ni tareas de fondo.
 #      Y después, que CADDY sirve el Caddyfile de ese commit: lo valida dentro de su contenedor y
-#      solo entonces lo recarga (sin recargar si no valida; ver el paso 6c). Y por último, que las COPIAS
-#      de la base de datos están listas con ese commit (paso 6d).
+#      solo entonces lo recarga (sin recargar si no valida; ver el paso 6c). Y que ni la web ni el worker
+#      tienen los secretos de la base (paso 6e). Y por último, que las COPIAS de la base de datos están
+#      listas con ese commit (paso 6d).
 #
 # VOLVER ATRÁS Y LAS MIGRACIONES. Prisma no deshace migraciones: volver a un SHA anterior cambia el
 # CÓDIGO, nunca el ESQUEMA. La versión vieja arranca contra un esquema más nuevo que el suyo, y eso es
@@ -78,6 +79,22 @@ for a in "$@"; do
     *) [ -z "$PEDIDO" ] || morir "solo se despliega un SHA cada vez"; PEDIDO="$a" ;;
   esac
 done
+
+# --- Los dos ficheros de configuración (PBK) ---------------------------------------------------------
+# ~/dareflash-config/.env es el GENERAL (lo cargan todos). ~/dareflash-config/secretos-bd.env lleva el
+# root de la base y las cuatro COPIAS_*, y SOLO lo cargan `mariadb` y `copias`: si la web tuviera esas
+# claves, un fallo en ella daría la base entera y la llave para BORRAR las copias. Ver el README.
+ENV_GENERAL="${DEPLOY_ENV_GENERAL:-$HOME/dareflash-config/.env}"
+SECRETOS_BD="${DEPLOY_SECRETOS_BD:-$HOME/dareflash-config/secretos-bd.env}"
+VARIABLES_SECRETOS_BD=(MARIADB_ROOT_PASSWORD COPIAS_BUNNY_ZONA COPIAS_BUNNY_HOST COPIAS_BUNNY_CLAVE COPIAS_CLAVE)
+# Si el compose del disco lo pide y no está, `docker compose` falla en cualquier orden: se para ANTES de
+# tocar nada, y se dice cómo crearlo.
+if grep -q 'secretos-bd\.env' docker-compose.prod.yml && [ ! -f "$SECRETOS_BD" ]; then
+  morir "falta $SECRETOS_BD (el root de la base y las claves de las copias, aparte del .env general).
+       Créalo con: touch $SECRETOS_BD && chmod 600 $SECRETOS_BD
+       y mueve a él, desde $ENV_GENERAL, estas líneas: ${VARIABLES_SECRETOS_BD[*]}.
+       Los pasos exactos están en el README, «Configuración: dos ficheros»."
+fi
 
 # Lo que responde la versión EN MARCHA: "<commit> <status> <worker.commit> <worker.haceS> <worker.vivoS>",
 # o nada si `web` no responde. Sin latido del worker, sus tres campos salen `null`.
@@ -392,6 +409,41 @@ if [ "$(tail -1 "$HISTORIAL" 2>/dev/null || true)" != "$SHA" ]; then
   echo "$SHA" >>"$HISTORIAL"
 fi
 
+# --- 6e. La WEB y el WORKER no tienen los secretos de la base (PBK) ------------------------------------
+# Va ANTES de las copias: si las copias fallan (6d sale con 9), esto ya se ha mirado. Dos capas:
+#  1. Si alguna de las cinco sigue en el .env GENERAL, AVISA con el número de línea y el NOMBRE (nunca la
+#     línea entera: lleva el valor). Es lo que hay que mover a secretos-bd.env.
+#  2. Dentro de los contenedores EN MARCHA de web y worker, `printenv` no puede tener ninguna. Solo se
+#     miran los NOMBRES (lo que va antes del primer `=`); los valores no salen de la tubería. Si alguna
+#     aparece, ERROR (código 10): lo desplegado funciona, pero con las claves donde no deben estar.
+paso "La web y el worker, sin los secretos de la base"
+if [ -f "$ENV_GENERAL" ]; then
+  while IFS=: read -r linea nombre; do
+    echo "AVISO: $ENV_GENERAL, línea $linea: $nombre tiene que estar en $SECRETOS_BD, no aquí. Muévela."
+  done < <(grep -nE "^[[:space:]]*(export[[:space:]]+)?($(IFS='|'; echo "${VARIABLES_SECRETOS_BD[*]}"))=" "$ENV_GENERAL" \
+    | sed -E 's/^([0-9]+):[[:space:]]*(export[[:space:]]+)?([A-Z_]+)=.*/\1:\3/' || true)
+fi
+SECRETOS_FUERA=()
+for s in web worker; do
+  NOMBRES=$("${COMPOSE[@]}" exec -T "$s" printenv | cut -d= -f1 | tr -d '\r') || {
+    echo >&2
+    echo "ERROR: no se pudo mirar el entorno del contenedor $s. No se sabe si tiene los secretos de la base." >&2
+    exit 10
+  }
+  for v in "${VARIABLES_SECRETOS_BD[@]}"; do
+    if grep -qx "$v" <<<"$NOMBRES"; then SECRETOS_FUERA+=("$s: $v"); fi
+  done
+done
+if [ "${#SECRETOS_FUERA[@]}" -gt 0 ]; then
+  echo >&2
+  echo "ERROR: estos contenedores tienen secretos de la base que solo pueden tener mariadb y copias:" >&2
+  printf '    %s\n' "${SECRETOS_FUERA[@]}" >&2
+  echo "Lo desplegado funciona, pero así un fallo en la web daría el root de la base y la llave de las" >&2
+  echo "copias. Muévelas del .env general a $SECRETOS_BD y vuelve a desplegar este SHA." >&2
+  exit 10
+fi
+echo "    ni web ni worker tienen ninguna de: ${VARIABLES_SECRETOS_BD[*]}"
+
 # --- 6d. Y las COPIAS de la base de datos tienen que estar listas con ESTE commit (PBK) ----------------
 # El servicio `copias` lo ha arrancado el `up -d` de arriba (está en el compose: no hay nada que instalar
 # en el host). Aquí se le pide que se COMPRUEBE a sí mismo dentro de su contenedor: las variables, las
@@ -441,7 +493,7 @@ else
 fi
 
 echo
-echo "DESPLEGADO $SHA (el health responde ok con ese commit, $WORKER_DICHO, Caddy sirve su Caddyfile y $COPIAS_DICHO)."
+echo "DESPLEGADO $SHA (el health responde ok con ese commit, $WORKER_DICHO, Caddy sirve su Caddyfile, web y worker sin secretos de la base, y $COPIAS_DICHO)."
 if [ -n "$ACTUAL" ] && [ "$ACTUAL" != "$SHA" ]; then
   echo "Para volver a la versión anterior: ./scripts/deploy.sh $ACTUAL"
 fi

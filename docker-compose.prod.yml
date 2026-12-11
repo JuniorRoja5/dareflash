@@ -34,8 +34,12 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+    # Los DOS ficheros: el general (MARIADB_DATABASE, MARIADB_USER, MARIADB_PASSWORD) y el de secretos de
+    # la base (MARIADB_ROOT_PASSWORD). secretos-bd.env lo cargan SOLO mariadb y copias: ni la web ni el
+    # worker pueden tener el root ni las claves de las copias (lo vigilan un test y deploy.sh, paso 6e).
     env_file:
-      - ${HOME}/dareflash-config/.env # MARIADB_ROOT_PASSWORD, MARIADB_DATABASE, MARIADB_USER, MARIADB_PASSWORD
+      - ${HOME}/dareflash-config/.env
+      - ${HOME}/dareflash-config/secretos-bd.env
     volumes:
       - mariadb_data:/var/lib/mysql
     healthcheck:
@@ -176,7 +180,8 @@ services:
     mem_reservation: 64m
     cpu_shares: 128 # lo ULTIMO bajo contencion
     env_file:
-      - ${HOME}/dareflash-config/.env # COPIAS_*, MARIADB_ROOT_PASSWORD, DATABASE_URL, ADMIN_EMAIL
+      - ${HOME}/dareflash-config/.env # DATABASE_URL, ADMIN_EMAIL, ...
+      - ${HOME}/dareflash-config/secretos-bd.env # COPIAS_* y MARIADB_ROOT_PASSWORD (solo mariadb y copias)
     command: ["node", "--conditions=react-server", "--import", "tsx", "scripts/copias.ts"]
     depends_on:
       mariadb:

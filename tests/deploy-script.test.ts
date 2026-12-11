@@ -21,6 +21,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { sinComentarios } from "./helpers/grafo-imports";
+import { falso } from "./helpers/valores-falsos";
 
 const RAIZ = path.resolve(__dirname, "..");
 const VIEJO = "a".repeat(40);
@@ -85,6 +86,13 @@ case "$1" in
         sha=$(grep -oE 'dareflash-web:[0-9a-f]{40} ' "$FAKE_LOG" | tail -1 | cut -d: -f2 | tr -d ' ')
         echo "  ok  destino (Bunny Storage) accesible"
         echo "copias comprobadas \${FAKE_COPIAS_SHA:-$sha}"; exit 0 ;;
+      *" exec -T web printenv"|*" exec -T worker printenv")
+        # El entorno de un contenedor en marcha (paso 6e). Por defecto, sin ningún secreto de la base.
+        [ "\${FAKE_PRINTENV_FALLA:-0}" = 1 ] && { echo "service is not running" >&2; exit 1; }
+        case "$*" in *" web "*) e="\${FAKE_ENV_WEB:-}" ;; *) e="\${FAKE_ENV_WORKER:-}" ;; esac
+        printf 'PATH=/usr/local/bin\\nNODE_ENV=production\\nDATABASE_URL=mysql://app@mariadb/x\\n'
+        [ -n "$e" ] && printf '%b\\n' "$e"
+        exit 0 ;;
       *" exec "*)
         if grep -q " up -d" "$FAKE_LOG"; then h="\${FAKE_HEALTH_DESPUES:-}"; else h="\${FAKE_HEALTH_ANTES:-}"; fi
         [ -n "$h" ] && { echo "$h"; exit 0; }
@@ -168,6 +176,12 @@ printf '%s' "\${FAKE_CI_CODIGO:-200}"
   { mode: 0o755 },
 );
 
+/** Los ficheros de configuración de la prueba (su contenido da igual: el `docker` falso no los lee). */
+const SECRETOS_BD_FALSO = path.join(FALSOS, "secretos-bd.env");
+writeFileSync(SECRETOS_BD_FALSO, "");
+const ENV_GENERAL_LIMPIO = path.join(FALSOS, "env-general.env");
+writeFileSync(ENV_GENERAL_LIMPIO, "APP_URL=https://ejemplo.test\nNODE_ENV=production\n");
+
 const ci = (status: string, conclusion: string | null) =>
   JSON.stringify({ total_count: 1, workflow_runs: [{ id: 1, status, conclusion }] }, null, 2);
 
@@ -198,6 +212,9 @@ function ejecutar(script: string, args: string[], env: Record<string, string>) {
       DEPLOY_HEALTH_PASO_S: "0",
       // Nunca en el repositorio: cada ejecución, su historial.
       DEPLOY_HISTORIAL: path.join(FALSOS, `historial-${n}.txt`),
+      // Los dos ficheros de configuración (PBK): por defecto, bien separados.
+      DEPLOY_SECRETOS_BD: SECRETOS_BD_FALSO,
+      DEPLOY_ENV_GENERAL: ENV_GENERAL_LIMPIO,
       ...env,
     },
   });
@@ -758,5 +775,111 @@ describe("deploy.sh: las copias de la base de datos, listas con ESTE commit", ()
     expect(copias(r)).toBe(-1);
     expect(r.salida).toContain("anterior a las copias de la base de datos");
     expect(r.salida).toMatch(new RegExp(`DESPLEGADO ${VIEJO} .*SIN copias`));
+  });
+});
+
+/**
+ * LOS SECRETOS DE LA BASE, FUERA DE LA WEB Y DEL WORKER (PBK, paso 6e). El root de la base y las cuatro
+ * COPIAS_* viven en secretos-bd.env, que solo cargan mariadb y copias. deploy.sh lo mira en los
+ * contenedores EN MARCHA (por nombre, nunca por valor) y avisa de lo que siga en el .env general.
+ */
+describe("deploy.sh: web y worker sin los secretos de la base", () => {
+  const bueno = {
+    FAKE_HEALTH_ANTES: `${VIEJO} ok`,
+    FAKE_HEALTH_DESPUES: sano(NUEVO),
+    FAKE_ANCESTROS: `${VIEJO}>${NUEVO}`,
+  };
+  const VALOR = falso("pbk-secreto-que-no-sale");
+
+  it("sin ninguno: lo dice, comprueba las copias después y DESPLEGADO", () => {
+    const r = desplegar([NUEVO], bueno);
+    expect(r.codigo).toBe(0);
+    expect(r.salida).toContain("ni web ni worker tienen ninguna de: MARIADB_ROOT_PASSWORD");
+    const i = (re: RegExp) => r.llamadas.findIndex((l) => re.test(l));
+    expect(i(/ exec -T web printenv$/)).toBeGreaterThan(-1);
+    expect(i(/ exec -T worker printenv$/)).toBeGreaterThan(-1);
+    // Antes que las copias: un fallo de las copias (error 9) no se salta esta comprobación.
+    expect(i(/ exec -T worker printenv$/)).toBeLessThan(i(/ exec -T copias /));
+    expect(r.salida).toMatch(new RegExp(`DESPLEGADO ${NUEVO} .*sin secretos de la base`));
+  });
+
+  it("la WEB con COPIAS_CLAVE, o el WORKER con el root: error 10, dice cuál y NUNCA el valor", () => {
+    for (const [donde, env] of [
+      ["web: COPIAS_CLAVE", { FAKE_ENV_WEB: `COPIAS_CLAVE=${VALOR}` }],
+      ["worker: MARIADB_ROOT_PASSWORD", { FAKE_ENV_WORKER: `MARIADB_ROOT_PASSWORD=${VALOR}` }],
+    ] as const) {
+      const r = desplegar([NUEVO], { ...bueno, ...env });
+      expect(r.codigo, donde).toBe(10);
+      expect(r.salida).toContain(donde);
+      expect(r.salida).not.toContain(VALOR);
+      expect(r.salida).not.toContain("DESPLEGADO");
+    }
+  });
+
+  it("COPIAS_LECTURA_* en el worker SÍ vale (es la de solo lectura del aviso)", () => {
+    const r = desplegar([NUEVO], {
+      ...bueno,
+      FAKE_ENV_WORKER: `COPIAS_LECTURA_ZONA=z\\nCOPIAS_LECTURA_HOST=h\\nCOPIAS_LECTURA_CLAVE=${VALOR}`,
+    });
+    expect(r.codigo).toBe(0);
+  });
+
+  it("si no puede mirar el entorno de un contenedor: error 10 (no se da por limpio)", () => {
+    const r = desplegar([NUEVO], { ...bueno, FAKE_PRINTENV_FALLA: "1" });
+    expect(r.codigo).toBe(10);
+    expect(r.salida).toContain("no se pudo mirar el entorno del contenedor web");
+  });
+
+  it("una de las cinco en el .env GENERAL: AVISA con la línea y el NOMBRE, sin el valor", () => {
+    const general = path.join(FALSOS, "env-general-sucio.env");
+    writeFileSync(
+      general,
+      `APP_URL=https://ejemplo.test\nCOPIAS_BUNNY_CLAVE=${VALOR}\n# COPIAS_CLAVE=comentada\nexport MARIADB_ROOT_PASSWORD=${VALOR}\n`,
+    );
+    const r = desplegar([NUEVO], { ...bueno, DEPLOY_ENV_GENERAL: general });
+    expect(r.salida).toMatch(/línea 2: COPIAS_BUNNY_CLAVE tiene que estar en .*secretos-bd\.env/);
+    expect(r.salida).toMatch(/línea 4: MARIADB_ROOT_PASSWORD tiene que estar en/);
+    expect(r.salida).not.toMatch(/línea 3/); // la comentada no cuenta
+    expect(r.salida).not.toContain(VALOR);
+  });
+
+  it("si el compose pide secretos-bd.env y NO existe: para ANTES de tocar nada y dice cómo crearlo", () => {
+    const r = desplegar([NUEVO], {
+      ...bueno,
+      DEPLOY_SECRETOS_BD: path.join(FALSOS, "no-existe.env"),
+    });
+    expect(r.codigo).not.toBe(0);
+    expect(r.salida).toContain("chmod 600");
+    expect(r.llamadas.filter((l) => TOCA_PRODUCCION.test(l))).toEqual([]);
+  });
+});
+
+describe("restaurar-copia.sh: los dos ficheros de configuración", () => {
+  const conClave = path.join(FALSOS, "secretos-con-clave.env");
+  writeFileSync(conClave, `COPIAS_CLAVE=${"0f".repeat(20)}\n`);
+
+  it("sin secretos-bd.env: se para, explica qué poner (root y Bunny) y no lanza nada", () => {
+    const r = ejecutar("restaurar-copia.sh", ["ultima"], {
+      RESTAURAR_ENV: ENV_GENERAL_LIMPIO,
+      RESTAURAR_SECRETOS: path.join(FALSOS, "no-existe.env"),
+      FAKE_SHA_WEB: NUEVO,
+    });
+    expect(r.codigo).not.toBe(0);
+    for (const debe of ["MARIADB_ROOT_PASSWORD=", "COPIAS_BUNNY_CLAVE=", "chmod 600", "PAPEL"]) {
+      expect(r.salida, debe).toContain(debe);
+    }
+    expect(r.llamadas.filter((l) => / run --rm/.test(l))).toEqual([]);
+  });
+
+  it("con COPIAS_CLAVE en secretos-bd.env: no la pide, no la pasa por -e, y restaura con copias", () => {
+    const r = ejecutar("restaurar-copia.sh", ["ultima"], {
+      RESTAURAR_ENV: ENV_GENERAL_LIMPIO,
+      RESTAURAR_SECRETOS: conClave,
+      FAKE_SHA_WEB: NUEVO,
+    });
+    expect(r.codigo).toBe(0);
+    const run = r.llamadas.find((l) => / run --rm -T /.test(l)) ?? "";
+    expect(run).toMatch(/ run --rm -T copias node .*scripts\/copias\.ts restaurar ultima$/);
+    expect(run).not.toContain("COPIAS_CLAVE");
   });
 });

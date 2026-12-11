@@ -31,7 +31,24 @@ export function configCopias(
   };
 }
 
+/**
+ * Lo que necesita el AVISO del worker: el destino con la clave de SOLO LECTURA (`COPIAS_LECTURA_*`, del
+ * `.env` general). Nunca la clave de la zona ni la del cifrado: esas no llegan al worker.
+ */
+export function configLecturaCopias(
+  e: Pick<Env, "COPIAS_LECTURA_ZONA" | "COPIAS_LECTURA_HOST" | "COPIAS_LECTURA_CLAVE">,
+): Pick<ConfigCopias, "zona" | "host" | "claveZona"> | null {
+  if (!e.COPIAS_LECTURA_ZONA || !e.COPIAS_LECTURA_HOST || !e.COPIAS_LECTURA_CLAVE) return null;
+  return {
+    zona: e.COPIAS_LECTURA_ZONA,
+    host: e.COPIAS_LECTURA_HOST,
+    claveZona: e.COPIAS_LECTURA_CLAVE,
+  };
+}
+
 /** El destino real, por HTTPS al host de la región. */
-export function almacenDeConfig(c: ConfigCopias): AlmacenCopias {
+export function almacenDeConfig(
+  c: Pick<ConfigCopias, "zona" | "host" | "claveZona">,
+): AlmacenCopias {
   return almacenBunny({ base: `https://${c.host}`, zona: c.zona, clave: c.claveZona });
 }

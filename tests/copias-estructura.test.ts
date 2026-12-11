@@ -29,6 +29,48 @@ const sinComentariosTs = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 const sinComentariosSh = (s: string) => s.replace(/^\s*#.*$/gm, "");
 
+/** Los nombres de los servicios del compose: las claves de dos espacios dentro de `services:`. */
+function servicios(compose: string): string[] {
+  const bloque = compose.split(/^services:\n/m)[1]?.split(/^[a-z]/m)[0] ?? "";
+  return [...bloque.matchAll(/^ {2}([a-z][\w-]*):\n/gm)].map((m) => m[1]!);
+}
+
+/**
+ * LOS SECRETOS DE LA BASE, SOLO DONDE HACEN FALTA (PBK). `secretos-bd.env` (el root de la base y las
+ * cuatro COPIAS_*) lo cargan EXACTAMENTE `mariadb` y `copias`. Si lo cargara la web, un fallo en ella
+ * daría la base entera y la llave para borrar las copias. La segunda capa es deploy.sh (paso 6e).
+ */
+describe("secretos-bd.env: solo mariadb y copias", () => {
+  const compose = leer("docker-compose.prod.yml");
+  const nombres = servicios(compose);
+  // Cada línea de env_file, sin comentarios (un comentario que lo nombra no lo carga).
+  const carga = (s: string) =>
+    sinComentariosSh(servicio(compose, s))
+      .split("\n")
+      .some((l) => /^\s+-\s+\S*\/secretos-bd\.env\s*$/.test(l.replace(/\s#.*$/, "")));
+
+  it("el detector ve los servicios del compose", () => {
+    for (const s of ["mariadb", "redis", "web", "migrate", "worker", "copias", "geoip", "caddy"]) {
+      expect(nombres, s).toContain(s);
+    }
+  });
+
+  it("lo cargan exactamente mariadb y copias", () => {
+    expect(nombres.filter(carga).sort()).toEqual(["copias", "mariadb"]);
+  });
+
+  it("y nadie lo mete por otra puerta (un `environment` con sus variables, otro compose)", () => {
+    for (const f of ["docker-compose.prod.yml", "docker-compose.construir.yml"]) {
+      const codigo = sinComentariosSh(leer(f));
+      for (const s of servicios(codigo).filter((x) => !["mariadb", "copias"].includes(x))) {
+        expect(servicio(codigo, s), `${f}: ${s}`).not.toMatch(
+          /MARIADB_ROOT_PASSWORD|COPIAS_BUNNY_|COPIAS_CLAVE|secretos-bd/,
+        );
+      }
+    }
+  });
+});
+
 describe("el servicio de copias", () => {
   const compose = leer("docker-compose.prod.yml");
   const copias = servicio(compose, "copias");

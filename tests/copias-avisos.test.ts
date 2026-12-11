@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { CLAVE_ESTADO_COPIAS } from "../src/config/constants";
-import { leerEnv, VARIABLES_COPIAS } from "../src/config/env";
+import { leerEnv, VARIABLES_COPIAS, VARIABLES_COPIAS_LECTURA } from "../src/config/env";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { nombreCopia, nombrePrueba } from "../src/lib/copias";
 import { almacenBunny } from "../src/server/copias/almacen";
@@ -84,6 +84,30 @@ describe("env: las variables de las copias", () => {
       [],
     );
     expect(fallos({ ...COPIAS, COPIAS_BUNNY_ZONA: "zona/../otra" })).not.toEqual([]);
+  });
+
+  // El aviso del WORKER, con la clave de SOLO LECTURA (en el .env general, sin las cuatro de arriba).
+  const LECTURA = {
+    COPIAS_LECTURA_ZONA: "revolflash-copias",
+    COPIAS_LECTURA_HOST: "storage.bunnycdn.com",
+    COPIAS_LECTURA_CLAVE: falso("copias-lectura-env"),
+  };
+
+  it("las tres de lectura arrancan SOLAS (el worker no tiene las cuatro), o con las cuatro", () => {
+    expect(fallos(LECTURA)).toEqual([]);
+    expect(fallos({ ...LECTURA, ...COPIAS })).toEqual([]);
+    expect(VARIABLES_COPIAS_LECTURA).toEqual(Object.keys(LECTURA));
+  });
+
+  it("las de lectura a medias NO arrancan, y el mensaje nombra la que falta sin ningún valor", () => {
+    for (const falta of VARIABLES_COPIAS_LECTURA) {
+      const sin: Record<string, string> = { ...LECTURA };
+      delete sin[falta];
+      const f = fallos(sin).join("\n");
+      expect(f, falta).toContain(falta);
+      expect(f).not.toContain(LECTURA.COPIAS_LECTURA_CLAVE);
+    }
+    expect(fallos({ ...LECTURA, COPIAS_LECTURA_HOST: "https://x.test" })).not.toEqual([]);
   });
 });
 
