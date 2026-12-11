@@ -109,6 +109,15 @@ CMD ["node", "server.js"]
 # env, adaptador) en un proceso Node. tini (PID 1) reenvia SIGTERM para el apagado limpio.
 FROM builder AS worker
 ENV NODE_ENV=production
+# LAS COPIAS DE LA BASE DE DATOS (PBK) corren con ESTA imagen, en su propio servicio (`copias` del compose):
+# necesitan el cliente de MariaDB (mariadb-dump para volcar, mariadb para restaurar y la prueba semanal) y
+# gpg para cifrar. `nice` (coreutils) e `ionice` (util-linux) ya vienen en Debian. Van aquí, y no en una
+# imagen aparte, porque el proceso de copias es código de la app (TypeScript, Prisma para el candado y el
+# aviso): una quinta imagen sería esta misma con un CMD distinto.
+# El cliente es el de Debian 12 (10.11) y el servidor es 11.8: el volcado y la carga los prueba de verdad
+# la restauración semanal, con estas mismas herramientas.
+RUN apt-get update && apt-get install -y --no-install-recommends mariadb-client gpg gpg-agent \
+    && rm -rf /var/lib/apt/lists/*
 # EL COMMIT, como en `runner` y por lo mismo: el worker lo anota en su LATIDO, que el health enseña y
 # `deploy.sh` espera (Fase 11 · worker vigilado). Sin él, un worker del commit viejo pasaría por el
 # nuevo. Se exige un SHA de 40 hex: un build sin él falla aquí, no en producción.

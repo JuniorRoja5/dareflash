@@ -215,6 +215,46 @@ const serverSchema = z.object({
   DIDIT_ENTORNO: z.enum(VALORES_ENTORNO_DIDIT).optional(),
   DIDIT_APP_ID: z.string().min(1).optional(),
   /**
+   * LAS COPIAS DE LA BASE DE DATOS (PBK). O están las CUATRO o ninguna (lo exige `reglasDeCopias`, más
+   * abajo): con tres, el proceso de copias no podría ni subir ni cifrar, y lo diría a las 3 de la
+   * madrugada en vez de al arrancar.
+   *
+   *  - `COPIAS_BUNNY_ZONA`: la zona de Bunny Storage (`revolflash-copias`).
+   *  - `COPIAS_BUNNY_HOST`: el host de su región (`storage.bunnycdn.com` es Falkenstein). Solo el host,
+   *    sin `https://` ni barra.
+   *  - `COPIAS_BUNNY_CLAVE`: la CONTRASEÑA DE LA ZONA (no la clave de la cuenta, que lo abre todo).
+   *  - `COPIAS_CLAVE`: la contraseña del cifrado. Exactamente 40 caracteres hex en minúsculas, la salida
+   *    de `openssl rand -hex 20` (160 bits). Hay una copia en PAPEL con el titular del proyecto: sin
+   *    ella, una copia no se puede abrir nunca.
+   *
+   * `MARIADB_ROOT_PASSWORD` (la misma que usa el contenedor de MariaDB) la necesita SOLO el proceso de
+   * copias: volcar con rutinas y eventos, y crear y borrar la BD desechable de la prueba semanal. Ningún
+   * otro proceso la lee.
+   */
+  COPIAS_BUNNY_ZONA: z
+    .string()
+    .regex(
+      /^[a-z0-9][a-z0-9-]*$/,
+      "COPIAS_BUNNY_ZONA: el nombre de la zona, p.ej. revolflash-copias",
+    )
+    .optional(),
+  COPIAS_BUNNY_HOST: z
+    .string()
+    .regex(
+      /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/,
+      "COPIAS_BUNNY_HOST: solo el host, sin https:// ni barra (p.ej. storage.bunnycdn.com)",
+    )
+    .optional(),
+  COPIAS_BUNNY_CLAVE: z.string().min(1).optional(),
+  COPIAS_CLAVE: z
+    .string()
+    .regex(
+      /^[0-9a-f]{40}$/,
+      "COPIAS_CLAVE: exactamente 40 caracteres hex en minúsculas (openssl rand -hex 20)",
+    )
+    .optional(),
+  MARIADB_ROOT_PASSWORD: z.string().min(1).optional(),
+  /**
    * Email por SMTP autenticado (Paso 6). El envio pasa por
    * la cola. Se promueven a obligatorias cuando se conecte el envio real.
    */
@@ -307,6 +347,7 @@ const clientSchema = z.object({});
 const envSchema = serverSchema
   .extend(clientSchema.shape)
   .superRefine(reglasDeRotacion)
+  .superRefine(reglasDeCopias)
   .transform((e) => ({
     ...e,
     // El EHLO nunca se queda sin valor: el del `.env`, o el host de APP_URL (ver su docblock).
@@ -348,6 +389,26 @@ function reglasDeRotacion(e: z.output<typeof serverSchema>, ctx: z.RefinementCtx
         "contiene la clave actual (PAGOS_HUELLA_SECRET): en la lista van solo las retiradas.",
       );
     }
+  }
+}
+
+/** Las cuatro variables de las copias, que van juntas (ver su docblock). */
+export const VARIABLES_COPIAS = [
+  "COPIAS_BUNNY_ZONA",
+  "COPIAS_BUNNY_HOST",
+  "COPIAS_BUNNY_CLAVE",
+  "COPIAS_CLAVE",
+] as const;
+
+/** LAS COPIAS: o las cuatro o ninguna. Dice cuáles faltan por su NOMBRE, nunca un valor. */
+function reglasDeCopias(e: z.output<typeof serverSchema>, ctx: z.RefinementCtx): void {
+  const faltan = VARIABLES_COPIAS.filter((k) => e[k] === undefined);
+  if (faltan.length > 0 && faltan.length < VARIABLES_COPIAS.length) {
+    ctx.addIssue({
+      code: "custom",
+      path: [faltan[0]!],
+      message: `las copias necesitan las cuatro variables o ninguna; faltan: ${faltan.join(", ")}.`,
+    });
   }
 }
 

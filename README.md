@@ -177,6 +177,76 @@ lo nuevo se guarda con la actual.
 No se quita nunca una clave de la lista: un IBAN ligado con ella a una cuenta podría darse de alta en
 otra.
 
+## Copias de seguridad
+
+### Qué se copia y qué no
+
+- **Se copia la base de datos entera**: todas las tablas, con rutinas, triggers y eventos. Es donde está
+  todo lo que no se puede volver a fabricar (usuarios, saldos, ledgers, retiradas, retos, la cola).
+- **No se copia**: los vídeos (viven en Bunny Stream, no en nuestro servidor), Redis (no guarda nada que
+  no se rehaga solo), las portadas y la imagen de publicidad del volumen de portadas, el fichero de
+  GeoIP (se vuelve a descargar) ni el `.env`. El `.env` hay que tenerlo aparte: sin él no se abre nada.
+- **La segunda red** es la copia semanal del VPS entero que hace Hostinger.
+
+### Dónde, cuándo y cuánto tiempo
+
+- **Dónde:** Bunny Storage, zona `revolflash-copias` (UE). Cada copia es un fichero
+  `bd/AAAA/MM/copia-AAAAMMDDTHHMMSSZ.sql.gz.gpg`: el volcado comprimido y **cifrado**. El volcado en
+  claro no sale nunca del servidor.
+- **Cuándo:** todos los días a las **03:15 UTC** (la hora en el nombre también es UTC: el cambio de
+  hora no le afecta). Si el servidor estaba parado a esa hora, la hace al volver. Lo programa el
+  servicio `copias` del compose de producción: el servidor no tiene cron ni nada instalado para esto, y
+  `deploy.sh` comprueba en cada despliegue que el servicio funciona.
+- **Comprobación:** tras subirla, la vuelve a bajar y compara su huella (sha256). Si no casa, la borra y
+  avisa.
+- **Prueba de restauración:** los **domingos a las 04:15 UTC** restaura la copia de esa noche en una base
+  de usar y tirar (`<base de la app>_prueba_copia`, p. ej. `dareflash_prueba_copia`), comprueba que cada tabla tiene las filas que tenía al
+  copiar y que están todas las migraciones, y la borra (también si falla).
+- **Cuánto tiempo:** las 7 últimas diarias, una por semana de las 4 últimas semanas y una por mes de los
+  6 últimos meses. **Nunca se borra nada si la copia de hoy no ha salido bien.**
+- **Avisos al `ADMIN_EMAIL`:** si una copia o una prueba falla, en el momento. Y una vez al día el worker
+  mira Bunny: si la última copia tiene más de 26 h o la última prueba buena más de 8 días, avisa (una
+  vez por problema). `/api/health` lo enseña en `copias: { ultimaHaceH, pruebaOk }`.
+
+### La contraseña
+
+Las copias se cifran con **una sola contraseña**, `COPIAS_CLAVE` (40 caracteres, de
+`openssl rand -hex 20`). Está en **dos sitios y en ninguno más**: el `.env` del servidor y **una copia en
+papel que guarda el titular**. **Nunca en el repositorio**, ni en un correo, ni en un chat. Sin ella las
+copias no se pueden abrir: no hay forma de recuperarla.
+
+### Restaurar
+
+Desde la carpeta del repositorio, en el servidor:
+
+```bash
+./scripts/restaurar-copia.sh ultima                    # la última copia
+./scripts/restaurar-copia.sh 2026-12-10                # la de ese día (UTC)
+./scripts/restaurar-copia.sh ultima dareflash_nueva    # con el nombre de base que elijas
+```
+
+Carga la copia en una **base NUEVA** (por defecto `dareflash_restaurada_AAAAMMDD`): nunca encima de una
+que exista ni de la que usa la app, así que lanzarlo no rompe nada. Comprueba que cada tabla tiene las
+filas que tenía al hacer la copia, da permiso sobre ella al usuario de la app y dice al final que salió
+bien. Si algo falla (contraseña equivocada, copia dañada, carga cortada), lo dice claro y no deja una
+base a medias.
+
+Para que la app pase a usarla:
+
+1. En `~/dareflash-config/.env`, cambiar el final de `DATABASE_URL` (lo que va tras la última `/`) por
+   el nombre de la base restaurada.
+2. Desplegar el mismo SHA: `./scripts/deploy.sh <sha>`. Recrea la web y el worker con el `.env` nuevo.
+3. La base vieja no se borra sola: se borra a mano cuando ya no haga falta.
+
+**En un servidor NUEVO** basta con Docker, este repositorio y el `.env` en `~/dareflash-config/.env`
+(el runbook dice qué va en él). Si el `.env` no tiene `COPIAS_CLAVE`, el guion la pide por teclado: es
+la del papel, no se ve al escribirla y no se guarda en ningún sitio (los espacios y guiones no cuentan;
+mayúsculas o minúsculas da igual).
+
+**Límite conocido:** la clave de la zona de Bunny que está en el `.env` puede **borrar** copias. Si
+alguien entrara en el servidor, podría borrarlas. Para eso está la segunda red, la copia semanal del VPS
+de Hostinger.
+
 ---
 
 ## Tests

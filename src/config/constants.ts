@@ -3085,3 +3085,59 @@ export const AFORO_TTL_S = 3 * 24 * 60 * 60;
 
 /** La clave de `SystemState` del aviso del fichero de IP viejo (con histéresis, como el de capacidad). */
 export const CLAVE_AVISO_GEOIP = "geoip:aviso";
+
+// ============================================================================
+// COPIAS DE SEGURIDAD DE LA BASE DE DATOS (PBK)
+// ============================================================================
+//
+// Todo en UTC: el nombre del fichero, la hora de la copia y la de la prueba. Un cambio de hora no mueve
+// nada, ni duplica ni se salta una copia (el reloj del servidor y los nombres no tienen horario de verano).
+
+/** La copia diaria: cada día a esta hora UTC (de madrugada en Europa: la hora de menos tráfico). */
+export const COPIAS_HORA_UTC = { hora: 3, minuto: 15 } as const;
+
+/**
+ * La prueba semanal de restauración: el DOMINGO (`getUTCDay() === 0`) a esta hora UTC, una vez hecha la
+ * copia de esa noche, que es la que restaura.
+ */
+export const COPIAS_PRUEBA_UTC = { diaSemana: 0, hora: 4, minuto: 15 } as const;
+
+/**
+ * La revisión del WORKER (el «hombre muerto»): una vez al día a esta hora UTC, después de la copia y de la
+ * prueba. A hora FIJA y no «cada 24 h desde que arrancó»: con el umbral de 26 h, una copia que falta se
+ * ve esa misma mañana y no hasta un día después según cuándo fue el último despliegue.
+ */
+export const COPIAS_REVISION_HORA_UTC = 6;
+
+/** Retención: las últimas 7 diarias, 4 semanales (semana ISO) y 6 mensuales. Una copia puede contar en varias. */
+export const COPIAS_RETENCION = { diarias: 7, semanales: 4, mensuales: 6 } as const;
+
+/** Cuántos resultados de la prueba semanal se conservan en el destino (un año). */
+export const COPIAS_PRUEBAS_CONSERVADAS = 52;
+
+/** El aviso: la última copia tiene más de esto… */
+export const COPIAS_MAX_HORAS = 26;
+/** …o la última prueba de restauración que salió bien tiene más de esto. */
+export const COPIAS_PRUEBA_MAX_DIAS = 8;
+
+/**
+ * Las esperas entre intentos de SUBIDA (y de cualquier llamada a Bunny Storage): tres reintentos, a 30 s,
+ * 2 min y 5 min. Si Bunny sigue caído al final, la copia se da por fallida y se avisa.
+ */
+export const COPIAS_ESPERAS_REINTENTO_MS = [30_000, 120_000, 300_000] as const;
+
+/** Margen de disco libre que se exige ADEMÁS del tamaño de la base (el VPS no puede quedarse a cero). */
+export const COPIAS_MARGEN_DISCO_BYTES = 512 * 1024 * 1024;
+
+/**
+ * La BD desechable de la prueba semanal: `<base de la app>` + este sufijo. Nombre FIJO: si un fallo la
+ * dejara, la siguiente prueba la borra.
+ */
+export const COPIAS_SUFIJO_BD_PRUEBA = "_prueba_copia";
+
+/** El candado de las copias en `SystemState`: dos ejecuciones nunca a la vez (ver `copias/candado`). */
+export const CLAVE_CANDADO_COPIAS = "copias:candado";
+/** Lo último que vio la revisión del worker (para `/api/health`). */
+export const CLAVE_ESTADO_COPIAS = "copias:estado";
+/** La histéresis del aviso de copias (un correo por incidente). */
+export const CLAVE_AVISO_COPIAS = "copias:aviso";

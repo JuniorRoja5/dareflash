@@ -75,6 +75,26 @@ gw=$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' \
   "$REGISTRO/dareflash-worker:$SHA" | sed -n 's/^GIT_SHA=//p')
 [ "$gw" = "$SHA" ] || fallo "worker: GIT_SHA es '$gw', no el SHA del commit (su latido mentiría)"
 
+# LAS COPIAS DE LA BASE DE DATOS (PBK) corren con la imagen del WORKER (servicio `copias`): sus herramientas
+# tienen que estar DENTRO. Sin ellas, el servicio arrancaría y fallaría a las 3 de la madrugada; aquí falla
+# antes de publicar. Y gpg tiene que cifrar y descifrar de verdad con una contraseña por la entrada estándar,
+# que es como la usa `copias/cifrado` (una contraseña de usar y tirar, generada aquí).
+WORKER="$REGISTRO/dareflash-worker:$SHA"
+for h in mariadb-dump mariadb gpg gpgconf nice ionice; do
+  docker run --rm --entrypoint sh "$WORKER" -c "command -v $h >/dev/null" \
+    || fallo "$WORKER: falta $h (las copias de la base de datos lo necesitan)"
+done
+docker run --rm --entrypoint sh "$WORKER" -c 'test -f scripts/copias.ts' \
+  || fallo "$WORKER: no lleva scripts/copias.ts (el servicio copias no arrancaría)"
+docker run --rm --entrypoint sh "$WORKER" -c '
+  set -e
+  h=$(mktemp -d); c=$(head -c 20 /dev/urandom | od -An -tx1 | tr -d " \n")
+  o="--homedir $h --batch --yes --quiet --no-symkey-cache --pinentry-mode loopback --passphrase-fd 0"
+  { echo "$c"; echo prueba-de-ida-y-vuelta; } | gpg $o --symmetric --cipher-algo AES256 -o "$h/a.gpg"
+  echo "$c" | gpg $o --decrypt -o "$h/a" "$h/a.gpg"
+  grep -qx prueba-de-ida-y-vuelta "$h/a"' \
+  || fallo "$WORKER: gpg no cifra y descifra con la contraseña por la entrada estándar"
+
 # NINGÚN DICCIONARIO EN EL JAVASCRIPT DEL NAVEGADOR (Fase 11 · P5b1). Los textos de la app llegan al
 # navegador como datos, nunca dentro de un trozo de JS. Si un componente de cliente importara un
 # diccionario, el compilador metería en su trozo lo que usara: el objeto entero (con la marca `__idioma`),

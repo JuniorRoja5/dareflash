@@ -79,6 +79,12 @@ case "$1" in
             echo "Error: sending configuration to instance: connection refused"; exit 1 ;;
           *) cat >/dev/null; exit 0 ;;
         esac ;;
+      *" exec -T copias "*)
+        # La comprobación de las copias: por defecto bien, y con el SHA que se acaba de etiquetar.
+        [ "\${FAKE_COPIAS_OK:-1}" = 1 ] || { echo "  MAL destino (Bunny Storage) accesible: HTTP 401"; exit 1; }
+        sha=$(grep -oE 'dareflash-web:[0-9a-f]{40} ' "$FAKE_LOG" | tail -1 | cut -d: -f2 | tr -d ' ')
+        echo "  ok  destino (Bunny Storage) accesible"
+        echo "copias comprobadas \${FAKE_COPIAS_SHA:-$sha}"; exit 0 ;;
       *" exec "*)
         if grep -q " up -d" "$FAKE_LOG"; then h="\${FAKE_HEALTH_DESPUES:-}"; else h="\${FAKE_HEALTH_ANTES:-}"; fi
         [ -n "$h" ] && { echo "$h"; exit 0; }
@@ -126,6 +132,10 @@ case "$1" in
     if [ "\${FAKE_CADDYFILE_DISTINTO:-0}" = 1 ]; then echo "otro.test {"; echo "}"; else cat caddy/Caddyfile; fi
     exit 0 ;;
   ls-tree)
+    if [ "\${@: -1}" = "scripts/copias.ts" ]; then
+      for x in \${FAKE_SIN_COPIAS:-}; do [ "$x" = "$3" ] && exit 0; done
+      echo scripts/copias.ts; exit 0
+    fi
     if [ "\${@: -1}" = "scripts/worker.ts" ]; then
       # Como el de verdad: con el fichero, su nombre; sin él, nada y 0; si git falla, 128.
       [ "\${FAKE_GIT_LSTREE_FALLA:-0}" = 1 ] && { echo "fatal: not a tree object" >&2; exit 128; }
@@ -691,5 +701,62 @@ describe("deploy.sh deja el historial y limpia con limpiar.sh", () => {
     expect(r.codigo).toBe(0);
     expect(readFileSync(historial, "utf8").trim().split("\n")).toEqual([VIEJO, NUEVO]);
     expect(r.llamadas).toContain("docker builder prune -a -f");
+  });
+});
+
+/**
+ * LAS COPIAS (PBK). El servicio `copias` lo arranca el `up -d`; deploy.sh le pide que se compruebe a sí
+ * mismo con ESTE commit. Un fallo es error 9 (lo desplegado se queda: la web, el worker y Caddy ya son
+ * de este commit, y el historial lo dice). Un commit anterior a las copias para su servicio y avisa.
+ */
+describe("deploy.sh: las copias de la base de datos, listas con ESTE commit", () => {
+  const bueno = {
+    FAKE_HEALTH_ANTES: `${VIEJO} ok`,
+    FAKE_HEALTH_DESPUES: sano(NUEVO),
+    FAKE_ANCESTROS: `${VIEJO}>${NUEVO}`,
+  };
+  const copias = (r: { llamadas: string[] }) =>
+    r.llamadas.findIndex((l) =>
+      / exec -T copias node [^\n]*scripts\/copias\.ts comprobar$/.test(l),
+    );
+
+  it("caso bueno: se comprueban DESPUÉS de Caddy, con su commit, y DESPLEGADO lo dice", () => {
+    const r = desplegar([NUEVO], bueno);
+    expect(r.codigo).toBe(0);
+    expect(copias(r)).toBeGreaterThan(
+      r.llamadas.findIndex((l) => l.includes(" exec -T caddy caddy reload ")),
+    );
+    expect(r.salida).toContain(`copias comprobadas ${NUEVO}`);
+    expect(r.salida).toMatch(new RegExp(`DESPLEGADO ${NUEVO} .*las copias están listas`));
+  });
+
+  it("si la comprobación FALLA: error 9, dice qué falla, sin DESPLEGADO, y el historial sí lo apunta", () => {
+    const r = desplegar([NUEVO], { ...bueno, FAKE_COPIAS_OK: "0" });
+    expect(r.codigo).toBe(9);
+    expect(r.salida).toContain("las copias de la base de datos NO están listas");
+    expect(r.salida).toContain("HTTP 401");
+    expect(r.salida).not.toContain("DESPLEGADO");
+    const historial = readFileSync(path.join(FALSOS, `historial-${n}.txt`), "utf8");
+    expect(historial.trim().split("\n").at(-1)).toBe(NUEVO);
+  });
+
+  it("si responde OTRO commit (el contenedor viejo): error 9", () => {
+    const r = desplegar([NUEVO], { ...bueno, FAKE_COPIAS_SHA: VIEJO });
+    expect(r.codigo).toBe(9);
+    expect(r.salida).not.toContain("DESPLEGADO");
+  });
+
+  it("vuelta atrás a un commit SIN copias: para su servicio, avisa, no lo comprueba y DESPLEGADO", () => {
+    const r = desplegar([VIEJO], {
+      FAKE_HEALTH_ANTES: sano(NUEVO),
+      FAKE_HEALTH_DESPUES: sano(VIEJO),
+      FAKE_ANCESTROS: `${VIEJO}>${NUEVO}`,
+      FAKE_SIN_COPIAS: VIEJO,
+    });
+    expect(r.codigo).toBe(0);
+    expect(r.llamadas.some((l) => / rm -sf copias$/.test(l))).toBe(true);
+    expect(copias(r)).toBe(-1);
+    expect(r.salida).toContain("anterior a las copias de la base de datos");
+    expect(r.salida).toMatch(new RegExp(`DESPLEGADO ${VIEJO} .*SIN copias`));
   });
 });

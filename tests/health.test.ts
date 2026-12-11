@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
   jobCount: vi.fn(),
   /** La fila del latido del worker (`SystemState`), o `null` si no hay. */
   latido: null as string | null,
+  /** La fila de lo que vio la revisión de las copias (PBK), o `null` si no hay. */
+  copias: null as string | null,
 }));
 
 vi.mock("@/config/env", () => ({ env: mocks.env }));
@@ -36,7 +38,11 @@ vi.mock("@/server/db/client", () => ({
     $queryRaw: mocks.queryRaw,
     job: { count: mocks.jobCount },
     systemState: {
-      findUnique: async () => (mocks.latido === null ? null : { value: mocks.latido }),
+      // Cada fila por su clave: el latido no puede leerse como estado de las copias, ni al revés.
+      findUnique: async ({ where }: { where: { key: string } }) => {
+        const v = where.key === "copias:estado" ? mocks.copias : mocks.latido;
+        return v === null ? null : { value: v };
+      },
     },
   },
 }));
@@ -53,6 +59,7 @@ beforeEach(() => {
   mocks.queryRaw.mockReset().mockResolvedValue([{ 1: 1 }]);
   mocks.jobCount.mockReset().mockResolvedValue(0);
   mocks.latido = null;
+  mocks.copias = null;
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -202,5 +209,46 @@ describe("el artefacto construido lleva el SHA (estructural)", () => {
     expect(
       leer(".github/workflows/imagenes.yml").match(/build-args: GIT_SHA=\$\{\{ github\.sha \}\}/g),
     ).toHaveLength(2);
+  });
+});
+
+/**
+ * LAS COPIAS EN EL HEALTH (PBK): un campo INFORMATIVO con lo que vio la última revisión del worker. No
+ * cambia `status`: deploy.sh depende de que sea `ok`, y una copia vieja no es una web caída.
+ */
+describe("las copias en el health (PBK)", () => {
+  const visto = (copiaHaceH: number | null, pruebaHaceDias: number | null) => {
+    const hace = (ms: number) => new Date(Date.now() - ms).toISOString();
+    mocks.copias = JSON.stringify({
+      ultimaCopia: copiaHaceH === null ? null : hace(copiaHaceH * 3_600_000 + 60_000),
+      ultimaPruebaOk: pruebaHaceDias === null ? null : hace(pruebaHaceDias * 86_400_000),
+      mirado: hace(1_000),
+    });
+  };
+
+  it("con una revisión: horas desde la última copia y si la prueba está en plazo; solo eso", async () => {
+    visto(5, 2);
+    const { status, body } = await salud();
+    expect(status).toBe(200);
+    expect(body.copias).toEqual({ ultimaHaceH: 5, pruebaOk: true });
+  });
+
+  it("con la última copia de hace 27 h y la prueba vieja: lo dice, y `status` sigue `ok`", async () => {
+    visto(27, 9);
+    const { status, body } = await salud();
+    expect(status).toBe(200);
+    expect(body.status).toBe("ok");
+    expect(body.copias).toEqual({ ultimaHaceH: 27, pruebaOk: false });
+  });
+
+  it("sin ninguna revisión todavía, `copias` no sale", async () => {
+    const { body } = await salud();
+    expect(body).not.toHaveProperty("copias");
+  });
+
+  it("una fila rara (sin la marca de revisión) no sale: no se inventa un estado", async () => {
+    mocks.copias = JSON.stringify({ ultimaCopia: "2026-12-11T03:15:00.000Z" });
+    const { body } = await salud();
+    expect(body).not.toHaveProperty("copias");
   });
 });

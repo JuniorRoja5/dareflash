@@ -155,6 +155,35 @@ services:
     networks:
       - internal
 
+  # --- copias: COPIAS DE SEGURIDAD DE LA BASE DE DATOS (PBK) ---
+  # Proceso PERMANENTE con su propio programador (scripts/copias.ts): copia diaria a las 03:15 UTC y
+  # prueba de restauracion los domingos a las 04:15 UTC, a Bunny Storage y cifradas. Lleva la
+  # programacion DENTRO (versionada aqui), asi que el host no instala nada: ni cron ni systemd. Si estaba
+  # parado a la hora (un despliegue, un reinicio del VPS), la hace al volver. Ver «Copias de seguridad»
+  # en el README.
+  #
+  # Usa la imagen del WORKER (lleva mariadb-dump, mariadb y gpg; ver la etapa `worker` del Dockerfile)
+  # con otro comando. Peso BAJO: de madrugada, y aun asi detras de web, mariadb y worker; ademas el
+  # proceso se baja la prioridad (nice 19) y lanza el volcado y el cifrado con `nice` + `ionice`.
+  #
+  #   Ver:           docker compose -f docker-compose.prod.yml logs --tail=100 copias
+  #   Copiar ya:     docker compose -f docker-compose.prod.yml exec copias node --conditions=react-server --import tsx scripts/copias.ts copiar
+  #   Restaurar:     ./scripts/restaurar-copia.sh <ultima|AAAA-MM-DD> [base_nueva]
+  copias:
+    image: ghcr.io/juniorroja5/dareflash-worker:${IMAGE_TAG:-desplegada}
+    restart: unless-stopped
+    mem_limit: 512m
+    mem_reservation: 64m
+    cpu_shares: 128 # lo ULTIMO bajo contencion
+    env_file:
+      - ${HOME}/dareflash-config/.env # COPIAS_*, MARIADB_ROOT_PASSWORD, DATABASE_URL, ADMIN_EMAIL
+    command: ["node", "--conditions=react-server", "--import", "tsx", "scripts/copias.ts"]
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - internal
+
   # --- geoip: ACTUALIZA el fichero de IP (one-off, Fase 9 · P5) ---
   # El UNICO servicio que monta geoip_data en ESCRITURA; web y worker lo montan en solo lectura. Lleva
   # dentro lo que necesita el guion (curl, gunzip, node, maxmind): el host no instala nada ni necesita

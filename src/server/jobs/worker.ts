@@ -53,6 +53,7 @@ import type { ResultadoReconciliacion } from "@/server/services/video-reconcilia
 
 import type { Registro } from "./registry";
 import { MARCA } from "@/config/marca";
+import { proximaRevisionCopias } from "@/lib/copias";
 
 /** Timeout de UN handler. INVARIANTE: debe ser < REAPER_UMBRAL_MS (ver validarInvarianteReaper). */
 export const JOB_TIMEOUT_MS = Number(process.env["JOB_TIMEOUT_MS"] ?? String(60 * 1000)); // 60 s
@@ -628,6 +629,13 @@ export interface OpcionesBucle {
    */
   revisarGeoIp?: (now: Date) => Promise<{ estado: { dias: number | null; viejo: boolean } }>;
   /**
+   * LAS COPIAS DE LA BASE DE DATOS (PBK, `revisarCopias`): el «hombre muerto». Mira el DESTINO y avisa
+   * (una vez por incidente) si la última copia tiene más de 26 h o la última prueba buena más de 8 días.
+   * Al arrancar y luego cada día a `COPIAS_REVISION_HORA_UTC`; si el destino no responde, otra vez en
+   * una hora. Sin él (las copias sin configurar), no se revisa.
+   */
+  revisarCopias?: (now: Date) => Promise<unknown>;
+  /**
    * EL LATIDO (Fase 11 · worker vigilado, `anotarLatido`): que el worker vive y de qué commit es,
    * cada `LATIDO_WORKER_CADENCIA_MS`, ANTES de procesar el lote (un lote largo no lo retrasa una
    * vuelta entera). Sin él, el health no ve al worker y `deploy.sh` no da el despliegue por bueno.
@@ -666,6 +674,7 @@ export async function bucleWorker(
   let proximoMetricas = 0;
   let proximoResumen = 0;
   let proximoGeoIp = 0;
+  let proximoCopias = 0;
   // Arranca en 0 igual que los demas: la primera vuelta del worker recoge lo que quedara vencido
   // mientras estaba parado, sin esperar una cadencia entera.
   let proximoCierres = 0;
@@ -1015,6 +1024,18 @@ export async function bucleWorker(
         o.log?.(`[worker] geoip: revision fallo (${sanearError(e)}); reintento luego.`);
       }
       proximoGeoIp = t.getTime() + 24 * 60 * 60 * 1000;
+    }
+
+    // LAS COPIAS (PBK): el aviso si faltan. A hora FIJA (no «24 h desde el arranque»), para que una copia
+    // que falta se vea esa misma mañana. Si falla (el destino no responde), se repite en una hora.
+    if (o.revisarCopias && t.getTime() >= proximoCopias) {
+      try {
+        await o.revisarCopias(t);
+        proximoCopias = proximaRevisionCopias(t).getTime();
+      } catch (e) {
+        o.log?.(`[worker] copias: revision fallo (${sanearError(e)}); reintento en una hora.`);
+        proximoCopias = t.getTime() + 60 * 60 * 1000;
+      }
     }
 
     // CIERRE de retos vencidos (Fase 4). Es el disparador REAL de la finalizacion: sin este barrido,

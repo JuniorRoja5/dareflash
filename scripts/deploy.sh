@@ -18,8 +18,9 @@
 #   6. Espera al health y COMPRUEBA que el commit que responde es el desplegado. Si es otro, lo dice
 #      claramente y sale con error: lo que sirve NO es lo que se pidió. Y después, que el WORKER
 #      (su latido en el health) es ese commit y sigue vivo: sin él no hay correos ni tareas de fondo.
-#      Y por último, que CADDY sirve el Caddyfile de ese commit: lo valida dentro de su contenedor y
-#      solo entonces lo recarga (sin recargar si no valida; ver el paso 6c).
+#      Y después, que CADDY sirve el Caddyfile de ese commit: lo valida dentro de su contenedor y
+#      solo entonces lo recarga (sin recargar si no valida; ver el paso 6c). Y por último, que las COPIAS
+#      de la base de datos están listas con ese commit (paso 6d).
 #
 # VOLVER ATRÁS Y LAS MIGRACIONES. Prisma no deshace migraciones: volver a un SHA anterior cambia el
 # CÓDIGO, nunca el ESQUEMA. La versión vieja arranca contra un esquema más nuevo que el suyo, y eso es
@@ -384,14 +385,63 @@ if ! git show "$SHA:caddy/Caddyfile" | cmp -s - caddy/Caddyfile; then
 fi
 
 # --- Historial: una línea por despliegue con éxito. Es de donde `limpiar.sh` saca la versión ANTERIOR
-#     (lo único que no se le puede preguntar a Docker). Sin repetir la última si se vuelve a aplicar. ---
+#     (lo único que no se le puede preguntar a Docker). Sin repetir la última si se vuelve a aplicar.
+#     Va ANTES de las copias: la web, el worker y Caddy ya son de este commit, salga lo que salga abajo. ---
 HISTORIAL="${DEPLOY_HISTORIAL:-.despliegues}"
 if [ "$(tail -1 "$HISTORIAL" 2>/dev/null || true)" != "$SHA" ]; then
   echo "$SHA" >>"$HISTORIAL"
 fi
 
+# --- 6d. Y las COPIAS de la base de datos tienen que estar listas con ESTE commit (PBK) ----------------
+# El servicio `copias` lo ha arrancado el `up -d` de arriba (está en el compose: no hay nada que instalar
+# en el host). Aquí se le pide que se COMPRUEBE a sí mismo dentro de su contenedor: las variables, las
+# herramientas (mariadb-dump, mariadb, gpg), la base como root, el destino en Bunny y un cifrado de ida y
+# vuelta con COPIAS_CLAVE. Y que diga su commit: tiene que ser ESTE.
+#
+# Un commit ANTERIOR a las copias (una vuelta atrás) no tiene `scripts/copias.ts`: su imagen no sabe
+# hacerlas y el servicio se quedaría en bucle de reinicios. Se PARA y se avisa. Se decide por el commit,
+# sin tubería, igual que el latido del worker (ver 6b).
+COPIAS_DICHO="las copias están listas"
+EN_COMMIT_COPIAS=$(git ls-tree --name-only "$SHA" -- scripts/copias.ts 2>&1) || {
+  echo >&2
+  echo "ERROR: no se pudo leer en git si $SHA tiene copias. La web, el worker y Caddy están" >&2
+  echo "desplegados; las copias no se han comprobado. Lo que dice git:" >&2
+  echo "$EN_COMMIT_COPIAS" >&2
+  exit 8
+}
+if [ -z "$EN_COMMIT_COPIAS" ]; then
+  paso "Las copias de $SHA"
+  "${COMPOSE[@]}" rm -sf copias >/dev/null 2>&1 || true
+  COPIAS_DICHO="SIN copias de la base de datos: commit anterior a ellas"
+  echo "AVISO: este commit es anterior a las copias de la base de datos: su servicio se ha parado."
+  echo "Mientras siga en marcha, NO se hacen copias diarias (queda la semanal de Hostinger)."
+else
+  paso "Comprobando las copias de la base de datos con $SHA"
+  COPIAS_SALIDA=$(mktemp)
+  COPIAS_OK=0
+  for _ in 1 2 3; do
+    if "${COMPOSE[@]}" exec -T copias node --conditions=react-server --import tsx scripts/copias.ts comprobar \
+      >"$COPIAS_SALIDA" 2>&1 && grep -qx "copias comprobadas $SHA" "$COPIAS_SALIDA"; then
+      COPIAS_OK=1
+      break
+    fi
+    sleep "$HEALTH_PASO_S"
+  done
+  if [ "$COPIAS_OK" != 1 ]; then
+    echo >&2
+    echo "ERROR: las copias de la base de datos NO están listas con $SHA. La web, el worker y Caddy SÍ" >&2
+    echo "están desplegados; lo que falla son las copias, y sin ellas no hay copia diaria. Lo que dicen:" >&2
+    tail -20 "$COPIAS_SALIDA" >&2
+    echo "Mira también: docker compose -f docker-compose.prod.yml logs --tail=100 copias" >&2
+    rm -f "$COPIAS_SALIDA"
+    exit 9
+  fi
+  sed 's/^/    /' "$COPIAS_SALIDA"
+  rm -f "$COPIAS_SALIDA"
+fi
+
 echo
-echo "DESPLEGADO $SHA (el health responde ok con ese commit, $WORKER_DICHO, y Caddy sirve su Caddyfile)."
+echo "DESPLEGADO $SHA (el health responde ok con ese commit, $WORKER_DICHO, Caddy sirve su Caddyfile y $COPIAS_DICHO)."
 if [ -n "$ACTUAL" ] && [ "$ACTUAL" != "$SHA" ]; then
   echo "Para volver a la versión anterior: ./scripts/deploy.sh $ACTUAL"
 fi

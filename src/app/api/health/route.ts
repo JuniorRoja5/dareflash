@@ -40,6 +40,10 @@ export async function GET() {
   // lleva vivo—, para que un worker muerto o en bucle de reinicios se vea con el mismo curl y
   // `deploy.sh` no dé por bueno un despliegue sin él. Solo números y el SHA.
   let worker: { commit: string | null; haceS: number; vivoS: number } | null = null;
+  // LAS COPIAS (PBK): lo que vio la última revisión del worker —horas desde la última copia y si la
+  // última prueba buena está en plazo—. INFORMATIVO: no cambia `status` (deploy.sh depende de que sea
+  // `ok`, y una copia vieja no es una web caída). Solo un número y un booleano.
+  let copias: { ultimaHaceH: number | null; pruebaOk: boolean } | null = null;
   try {
     const { prisma } = await import("@/server/db/client");
     // Consulta trivial: solo comprueba que la conexion responde.
@@ -56,6 +60,12 @@ export async function GET() {
       worker = await withTimeout(leerLatido(prisma, new Date()), DB_PING_TIMEOUT_MS);
     } catch {
       worker = null;
+    }
+    try {
+      const { leerEstadoCopias } = await import("@/server/copias/avisos");
+      copias = await withTimeout(leerEstadoCopias(prisma, new Date()), DB_PING_TIMEOUT_MS);
+    } catch {
+      copias = null;
     }
   } catch (error) {
     // El DETALLE completo va al log; NUNCA al cuerpo de la respuesta (no exponer
@@ -81,6 +91,8 @@ export async function GET() {
     commit: env.GIT_SHA ?? null,
     // Sin latido (o con la base caída), no sale: la ausencia ya dice «no hay worker que se vea».
     ...(worker ? { worker } : {}),
+    // Sin ninguna revisión todavía (o sin copias configuradas), no sale.
+    ...(copias ? { copias } : {}),
     entorno: env.NODE_ENV,
     ...(dbOk ? {} : { error: "DB_UNAVAILABLE" }),
     momento: new Date().toISOString(),

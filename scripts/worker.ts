@@ -57,6 +57,8 @@ import { clienteDiditReal } from "@/server/services/didit";
 import { reconciliarVerificaciones } from "@/server/services/verificacion-sincronizar";
 import { rellenarHuellasIban } from "@/server/titular-verificado";
 import { sanearError } from "@/server/observability/sanitize-error";
+import { revisarCopias } from "@/server/copias/avisos";
+import { almacenDeConfig, configCopias } from "@/server/copias/config";
 
 const LIMIT = Number(process.env["WORKER_LIMIT"] ?? "5"); // lote pequeño y secuencial
 const INTERVALO_MS = Number(process.env["WORKER_INTERVALO_MS"] ?? "5000"); // sondeo 5 s
@@ -167,6 +169,16 @@ async function main(): Promise<void> {
     console.error("[worker] no se pudieron rellenar las huellas de IBAN:", sanearError(e));
   }
 
+  // LAS COPIAS (PBK): sin sus variables, el worker no puede mirar si existen. En producción eso es un
+  // aviso sin vigilante: se grita en cada arranque, como ADMIN_EMAIL.
+  const copias = configCopias(env);
+  if (!copias && env.NODE_ENV === "production") {
+    console.warn(
+      "[worker] *** ATENCION: las copias de la base de datos no están configuradas (COPIAS_*): nadie " +
+        "vigila que existan. Ver «Copias de seguridad» en el README. ***",
+    );
+  }
+
   // EL LATIDO: desde cuándo vive ESTE proceso, y de qué commit es (el de la imagen; `null` fuera de un
   // artefacto). Ver `services/latido-worker`.
   const arranque = new Date();
@@ -258,6 +270,19 @@ async function main(): Promise<void> {
         ahora: now,
         log: (m) => console.warn(m),
       }),
+    // LAS COPIAS DE LA BASE DE DATOS (PBK): el aviso si faltan, mirando el DESTINO. Sin las variables de
+    // las copias no se revisa (y se dice al arrancar, más abajo).
+    ...(copias
+      ? {
+          revisarCopias: (now: Date) =>
+            revisarCopias(prisma, {
+              almacen: almacenDeConfig(copias),
+              ahora: now,
+              adminEmail: env.ADMIN_EMAIL,
+              log: (m) => console.warn(m),
+            }),
+        }
+      : {}),
     // Limpieza de huerfanos en Bunny (Parte B, DESTRUCTIVA). Modo desde el env: dry-run por defecto
     // (NO borra); Junior lo pone a "borrar" tras revisar los logs del dry-run.
     limpiarHuerfanos: (now) =>

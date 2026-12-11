@@ -465,6 +465,8 @@ const CORREOS_AL_EQUIPO: Record<string, string> = {
   "src/server/services/empresas.ts": "una empresa nueva espera revisión",
   "src/server/services/retos-empresa.ts": "una propuesta de reto nueva",
   "src/server/services/resumen-admin.ts": "el resumen diario",
+  // PBK: el fallo de una copia o de una prueba, y el «hombre muerto» (encolados, no directos).
+  "src/server/copias/avisos.ts": "las copias de la base de datos fallan o faltan",
 };
 /** Lo único que manda correo SIN la cola: el propio envío del job y los avisos con histéresis al equipo. */
 const ENVIO_DIRECTO = ["src/server/jobs/registry.ts", "src/server/jobs/aviso-histeresis.ts"];
