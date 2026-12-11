@@ -502,10 +502,14 @@ describe("upload-credential: la marca de wake es ATOMICA con la fila Video", () 
  * produce nodemailer, hablando SMTP con un servidor que contesta lo que le pedimos.
  */
 describe("worker: SEND_EMAIL con el nodemailer real", () => {
-  type Respuestas = { rcpt?: string; datos?: string };
+  /**
+   * Lo que contesta el servidor falso. `auth` y `starttls`, si vienen, hacen que el EHLO ANUNCIE esa
+   * capacidad (AUTH PLAIN, STARTTLS) y que la orden se conteste con lo pedido.
+   */
+  type Respuestas = { rcpt?: string; datos?: string; auth?: string; starttls?: string };
   let servidor: Server | undefined;
 
-  /** Un SMTP mínimo en 127.0.0.1: sin TLS ni AUTH; RCPT y el final de DATA contestan lo pedido. */
+  /** Un SMTP mínimo en 127.0.0.1: RCPT, el final de DATA, AUTH y STARTTLS contestan lo pedido. */
   async function smtpFalso(r: Respuestas): Promise<number> {
     servidor = createServer((s) => {
       let buffer = "";
@@ -525,7 +529,13 @@ describe("worker: SEND_EMAIL con el nodemailer real", () => {
             continue;
           }
           const orden = linea.toUpperCase();
-          if (orden.startsWith("EHLO")) s.write("250-falso\r\n250 OK\r\n");
+          if (orden.startsWith("EHLO")) {
+            s.write("250-falso\r\n");
+            if (r.auth) s.write("250-AUTH PLAIN\r\n");
+            if (r.starttls) s.write("250-STARTTLS\r\n");
+            s.write("250 OK\r\n");
+          } else if (orden.startsWith("AUTH")) s.write(`${r.auth ?? "235 dentro"}\r\n`);
+          else if (orden === "STARTTLS") s.write(`${r.starttls ?? "220 adelante"}\r\n`);
           else if (orden.startsWith("MAIL FROM")) s.write("250 OK\r\n");
           else if (orden.startsWith("RCPT TO")) s.write(`${r.rcpt ?? "250 OK"}\r\n`);
           else if (orden === "DATA") {
@@ -545,13 +555,25 @@ describe("worker: SEND_EMAIL con el nodemailer real", () => {
     servidor = undefined;
   });
 
-  /** El adaptador, con el transporte REAL apuntando al puerto dado (sin TLS: es local). */
-  function adaptadorReal(puerto: number): EmailAdapter {
+  /**
+   * El adaptador, con el transporte REAL apuntando al puerto dado:
+   *  - "plano": sin TLS ni AUTH (es local);
+   *  - "auth": con credenciales y sin TLS, para que el fallo caiga JUSTO en el AUTH (con `requireTLS`
+   *    caería antes, en el STARTTLS, y el test pasaría por la razón equivocada);
+   *  - "starttls": como el de producción en el 587, `requireTLS` (STARTTLS obligatorio).
+   */
+  function adaptadorReal(
+    puerto: number,
+    modo: "plano" | "auth" | "starttls" = "plano",
+  ): EmailAdapter {
+    const auth = { user: "origen@test.com", pass: falso("smtp-falso") };
     const transporte = createTransport({
       host: "127.0.0.1",
       port: puerto,
       secure: false,
-      ignoreTLS: true,
+      ...(modo === "plano" ? { ignoreTLS: true } : {}),
+      ...(modo === "auth" ? { ignoreTLS: true, auth } : {}),
+      ...(modo === "starttls" ? { requireTLS: true, auth } : {}),
       connectionTimeout: 3_000,
       greetingTimeout: 3_000,
       socketTimeout: 3_000,
@@ -598,6 +620,45 @@ describe("worker: SEND_EMAIL con el nodemailer real", () => {
   it("rechazo al final de DATA (pudo salir): FAILED sin reintento", async () => {
     const job = await procesarUno(adaptadorReal(await smtpFalso({ datos: "451 fallo local" })));
     expect(job.status).toBe("FAILED");
+    expect(job.attempts).toBe(1);
+  });
+
+  it("454 al AUTH (fallo temporal del proveedor): PENDING con backoff, no FAILED", async () => {
+    const job = await procesarUno(
+      adaptadorReal(await smtpFalso({ auth: "454 4.7.0 pruebe luego" }), "auth"),
+    );
+    expect(job.status, "un fallo de inicio de sesión ya no se reintenta").toBe("PENDING");
+    expect(job.attempts).toBe(1);
+    expect(job.runAt.getTime(), "sin backoff: se reintentaría en el acto").toBeGreaterThan(
+      Date.now(),
+    );
+  });
+
+  it("535 al AUTH: PENDING, y al llegar al tope de intentos, FAILED", async () => {
+    const adapter = adaptadorReal(await smtpFalso({ auth: "535 5.7.8 credenciales" }), "auth");
+    await encolarEmail("a@test.com");
+    let now = new Date();
+    await procesarLote(prisma, registroFake(adapter), { workerToken: "w0", limit: 10, now });
+    const primero = await prisma.job.findFirstOrThrow({ where: { type: "SEND_EMAIL" } });
+    expect(primero.status).toBe("PENDING");
+    for (let i = 1; i < 10; i++) {
+      if (!(await prisma.job.findFirst({ where: { status: "PENDING" } }))) break;
+      now = new Date(now.getTime() + 7 * 60 * 60 * 1000); // saltar el backoff
+      await procesarLote(prisma, registroFake(adapter), { workerToken: `w${i}`, limit: 10, now });
+    }
+    const job = await prisma.job.findFirstOrThrow({ where: { type: "SEND_EMAIL" } });
+    expect(job.status).toBe("FAILED");
+    expect(job.attempts).toBe(job.maxAttempts);
+  });
+
+  it("454 al STARTTLS (el 587 lo exige): PENDING para reintentar", async () => {
+    const job = await procesarUno(
+      adaptadorReal(
+        await smtpFalso({ auth: "235 dentro", starttls: "454 TLS no disponible" }),
+        "starttls",
+      ),
+    );
+    expect(job.status, "un fallo al subir a TLS ya no se reintenta").toBe("PENDING");
     expect(job.attempts).toBe(1);
   });
 });

@@ -124,8 +124,25 @@ function conTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 /** Fases SMTP (nodemailer `error.command`) ANTERIORES al envio de los datos: si el fallo
- *  ocurrio aqui, el correo NO salio -> reintentar es seguro. */
-const FASES_LIMPIAS = new Set(["CONN", "EHLO", "HELO", "AUTH", "MAIL FROM", "RCPT TO"]);
+ *  ocurrio aqui, el correo NO salio -> reintentar es seguro. La autenticacion va aparte
+ *  (`esFaseAuth`), porque nodemailer no la escribe como "AUTH" sino con el metodo detras. */
+const FASES_LIMPIAS = new Set([
+  "CONN",
+  "EHLO",
+  "HELO",
+  "LHLO",
+  "STARTTLS",
+  "RSET",
+  "MAIL FROM",
+  "RCPT TO",
+]);
+
+/** "AUTH" y cualquier "AUTH <metodo>" ("AUTH LOGIN", "AUTH PLAIN", "AUTH CRAM-MD5", "AUTH XOAUTH2", o
+ *  "AUTH " con el metodo vacio): por PREFIJO, no por lista de metodos, porque nodemailer lo compone
+ *  como `'AUTH ' + metodo` y un metodo nuevo no puede volver a caer en AMBIGUO por no estar listado. */
+function esFaseAuth(command: string): boolean {
+  return command === "AUTH" || command.startsWith("AUTH ");
+}
 
 /**
  * ¿El fallo es AMBIGUO (el efecto PUDO ocurrir)? Los dos costes enfrentados: clasificar mal como
@@ -136,16 +153,28 @@ const FASES_LIMPIAS = new Set(["CONN", "EHLO", "HELO", "AUTH", "MAIL FROM", "RCP
  * Criterio: LIMPIO solo con SEÑAL POSITIVA de que no salio, no por ausencia de senal. Se mira la
  * FASE (nodemailer `error.command`), no el `code`: un mismo ETIMEDOUT es de CONEXION (no salio ->
  * limpio) o de DATA (pudo salir -> ambiguo).
- *  - CONN/EHLO/AUTH/MAIL FROM/RCPT TO -> antes de los datos: LIMPIO, reintentar con backoff.
+ *  - CONN/EHLO/HELO/LHLO/STARTTLS/AUTH…/RSET/MAIL FROM/RCPT TO -> antes de los datos: LIMPIO,
+ *    reintentar con backoff. Ahi no ha salido ni un byte del mensaje, asi que reintentar no puede
+ *    duplicar nada.
  *  - DATA, el punto final, o SIN `command` -> AMBIGUO, aplicar la politica del tipo.
+ *  - "API" (errores LOCALES antes de conectar: sin credenciales, sin destinatarios, mensaje vacio)
+ *    -> AMBIGUO -> FAILED: reintentar no los arregla, solo retrasa verlos.
  *  - JOB_TIMEOUT (la red de seguridad) -> AMBIGUO siempre: ahi no sabemos en que fase estaba.
  * Ante la duda, AMBIGUO. Antes de "simplificar" esto, entender por que esta asi.
+ *
+ * EL FALLO QUE ESTO CORRIGE (PNX, 2026-12-11): la lista decia "AUTH" a secas y nodemailer escribe
+ * "AUTH LOGIN"/"AUTH PLAIN"/…; tampoco estaba "STARTTLS" (el 587 lo exige). Un 454 temporal al
+ * iniciar sesion o al subir a TLS dejaba el SEND_EMAIL en FAILED: se perdian los correos de
+ * verificacion, desbloqueo y recuperacion de esa ventana. Las fases que nodemailer puede escribir
+ * estan censadas en `tests/worker-fases-smtp.test.ts`: una nueva, sin clasificar, es rojo.
  */
 export function esAmbiguo(e: unknown): boolean {
   if (!(e instanceof Error)) return true; // sin senal -> ambiguo
   if ((e as { code?: unknown }).code === "JOB_TIMEOUT") return true; // no sabemos la fase
   const command = (e as { command?: unknown }).command;
-  if (typeof command === "string" && FASES_LIMPIAS.has(command)) return false; // no salio
+  if (typeof command === "string" && (FASES_LIMPIAS.has(command) || esFaseAuth(command))) {
+    return false; // no salio
+  }
   return true; // DATA, punto final, o sin command -> ambiguo
 }
 
