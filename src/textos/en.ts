@@ -548,7 +548,7 @@ export const en = conMarcasConocidas({
     saldoTitulo: "Your balance",
     saldoTexto: "Deleting your account means losing what you have left: {saldo}.",
     renuncio: "I give up {saldo}. I know I won't be able to get it back.",
-    parteMonedero: "{importe} in your wallet",
+    parteMonedero: "{importe} in the wallet",
     partePuntos: { one: "{n} point", other: "{n} points" },
     parteBoost: { one: "{n} Boost", other: "{n} Boosts" },
     confirmarTitulo: "Confirm it",
