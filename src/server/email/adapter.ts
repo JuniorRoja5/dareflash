@@ -181,8 +181,25 @@ export function createSmtpEmailAdapter(): EmailAdapter {
   };
 }
 
-/** Elige el adaptador segun el entorno: consola en desarrollo, SMTP en el resto. */
+/**
+ * Elige el adaptador segun el entorno: consola en desarrollo, SMTP en el resto. Y, con cualquiera de los
+ * dos, una frase que pide escribir (`{soporte}`, PBC) sale con la DIRECCIÓN de soporte: aquí, al
+ * enviar, para todos los correos (un correo no tiene proveedor que pinte el enlace; los clientes de
+ * correo la hacen enlace solos).
+ */
 export async function getEmailAdapter(): Promise<EmailAdapter> {
   const { env } = await import("@/config/env");
-  return env.NODE_ENV === "development" ? consoleEmailAdapter : createSmtpEmailAdapter();
+  const { rellenadorDeSoporte } = await import("@/server/soporte");
+  const base = env.NODE_ENV === "development" ? consoleEmailAdapter : createSmtpEmailAdapter();
+  const rellenar = await rellenadorDeSoporte();
+  return {
+    name: base.name,
+    send: (m) =>
+      base.send({
+        ...m,
+        subject: rellenar(m.subject),
+        text: rellenar(m.text),
+        ...(m.html === undefined ? {} : { html: rellenar(m.html) }),
+      }),
+  };
 }

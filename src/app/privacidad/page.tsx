@@ -2,6 +2,7 @@ import { IDIOMA_RAIZ } from "@/lib/idioma-ruta";
 import { idiomaDeTextosDeLaPeticion } from "@/server/formato-peticion";
 import type { ReactNode } from "react";
 
+import { TextoConSoporte } from "@/components/soporte";
 import { PieLegal } from "@/components/ui/pie-legal";
 import { EDAD_MIN_USO } from "@/config/constants";
 import { textos, textosRicos } from "@/textos/servidor";
@@ -216,7 +217,9 @@ export default async function PrivacidadPage() {
       </Apartado>
 
       <Apartado numero={8} titulo={t("s7")}>
-        <p>{tr("s7_texto", marcas)}</p>
+        <p>
+          <TextoConSoporte texto={t("s7_texto")} caso="PRIVACIDAD" />
+        </p>
         <p>{t("s7_reclamar")}</p>
       </Apartado>
 

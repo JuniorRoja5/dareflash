@@ -1,3 +1,4 @@
+import { TextoConSoporte } from "@/components/soporte";
 import { ExplicacionBaja, saldoEnPalabras } from "@/components/baja/explicacion-baja";
 import { FormularioBaja } from "@/components/baja/formulario-baja";
 import { TarjetaSuelta } from "@/components/baja/tarjeta-suelta";
@@ -57,7 +58,9 @@ export default async function ConfirmarBorrarCuentaPage({
         {estado.impide ? (
           <div role="alert">
             <h2 className="text-base font-semibold text-text">{t("noSePuedeTitulo")}</h2>
-            <p className="mt-2 text-sm text-text-dim">{tapi(`bajaRechazo_${estado.impide}`)}</p>
+            <p className="mt-2 text-sm text-text-dim">
+              <TextoConSoporte texto={tapi(`bajaRechazo_${estado.impide}`)} caso="BORRAR_CUENTA" />
+            </p>
           </div>
         ) : (
           <TextosProvider

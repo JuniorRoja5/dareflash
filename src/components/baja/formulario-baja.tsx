@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoConSoporte } from "@/components/soporte";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
@@ -118,7 +119,7 @@ export function FormularioBaja({
       />
       {error ? (
         <p role="alert" className="text-sm text-alarm">
-          {error}
+          <TextoConSoporte texto={error} caso="BORRAR_CUENTA" />
         </p>
       ) : null}
       <Boton type="submit" variante="peligro" disabled={enviando} className="w-full py-3.5">
@@ -180,7 +181,7 @@ export function PedirEnlaceBaja({ emailFijo }: { emailFijo: string | null }) {
       ) : null}
       {error ? (
         <p role="alert" className="text-sm text-alarm">
-          {error}
+          <TextoConSoporte texto={error} caso="BORRAR_CUENTA" />
         </p>
       ) : null}
       <Boton

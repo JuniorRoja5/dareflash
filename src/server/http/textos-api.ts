@@ -29,6 +29,7 @@ import type { Idioma } from "@/lib/formato";
 import { diccionario, type NombreEspacio, type Textos } from "@/textos/diccionarios";
 import type { MensajeApi } from "@/textos/mensaje-api";
 import { crearT, type FuncionT } from "@/textos/plantilla";
+import { rellenadorDeSoporte } from "@/server/soporte";
 
 /** El valor de una cookie de la petición, sin dependencias (la API recibe un `Request` pelado). */
 export function cookieDe(req: Request, nombre: string): string | undefined {
@@ -63,13 +64,18 @@ export async function idiomaDeLaApi(req: Request): Promise<IdiomaDeTextos> {
  * La `t` de los mensajes de la API, en el idioma de quien llama. Por defecto, del espacio `api`; una
  * ruta que dice LA MISMA FRASE que pinta una pantalla (el toque enviado, el límite diario de Boost)
  * pide el espacio de esa pantalla: una frase, UNA clave.
+ *
+ * Una frase que pide escribir (`{soporte}`, PBC) sale con la DIRECCIÓN de soporte en texto: aquí, una
+ * vez, para todas las rutas (también lo que compone `frase`). En pantalla, `TextoConSoporte` la vuelve
+ * a hacer enlace.
  */
 export async function textosApi<N extends NombreEspacio = "api">(
   req: Request,
   espacio: N = "api" as N,
 ): Promise<FuncionT<Textos[N]>> {
-  const idioma = await idiomaDeLaApi(req);
-  return crearT(diccionario(idioma)[espacio], deFormato(idioma));
+  const [idioma, rellenar] = await Promise.all([idiomaDeLaApi(req), rellenadorDeSoporte()]);
+  const t = crearT(diccionario(idioma)[espacio], deFormato(idioma)) as (...a: unknown[]) => string;
+  return ((...a: unknown[]) => rellenar(t(...a))) as FuncionT<Textos[N]>;
 }
 
 /** El idioma para FORMATEAR (fechas, horas, cifras): el pseudo-idioma formatea como el castellano. */

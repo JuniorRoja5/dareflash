@@ -10,6 +10,7 @@ import {
   type MotivoRechazo,
   VALORES_MOTIVO_RECHAZO,
 } from "@/config/constants";
+import { TextoConSoporte } from "@/components/soporte";
 import { Boton } from "@/components/ui/boton";
 import { mensajeDe, postJsonCsrf } from "@/lib/cliente-http";
 import { validarMotivoRechazo, type EstadoRetirada } from "@/lib/retirada";
@@ -140,7 +141,7 @@ export function AccionesRetirada({
                 // Lo que la persona va a leer, ANTES de pulsar. Es la única forma de que quien
                 // rechaza sepa qué está enviando: la lista enseña etiquetas cortas, no la frase.
                 <span className="max-w-md text-xs leading-relaxed text-text-dim">
-                  Le diremos: «{FRASE_RECHAZO[motivo]}»
+                  Le diremos: «<TextoConSoporte texto={FRASE_RECHAZO[motivo]} caso="COBRO" />»
                 </span>
               )
             )}

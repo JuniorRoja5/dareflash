@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoConSoporte } from "@/components/soporte";
 import { useState } from "react";
 
 import { useTextos } from "@/components/textos-provider";
@@ -69,7 +70,8 @@ export function EmpezarVerificacion({
       </Boton>
       {error ? (
         <p role="alert" className="mt-3 text-sm text-alarm">
-          {error}
+          {/* Sin intentos o menor, la frase pide escribir: la dirección como enlace (PBC). */}
+          <TextoConSoporte texto={error} caso="IDENTIDAD" />
         </p>
       ) : null}
     </div>

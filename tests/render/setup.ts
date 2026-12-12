@@ -61,6 +61,27 @@ vi.mock("@/textos/servidor", async () => {
   };
 });
 
+// EL CORREO DE SOPORTE (PBC): en la app lo baja el `SoporteProvider` del layout raíz, que aquí no se
+// monta. Cada `TextoConSoporte` / `EnlaceSoporte` se pinta dentro de un proveedor con una dirección de
+// prueba y los asuntos del castellano. El suyo propio (`render/soporte`) usa el módulo real.
+vi.mock("@/components/soporte", async (original) => {
+  const real = await original<typeof import("../../src/components/soporte")>();
+  const { createElement } = await import("react");
+  const { datosSoportePrueba } = await import("../helpers/soporte-prueba");
+  const envolver =
+    <P extends object>(Componente: (p: P) => React.ReactNode) =>
+    (props: P) =>
+      createElement(real.SoporteProvider, {
+        datos: datosSoportePrueba,
+        children: createElement(Componente, props),
+      });
+  return {
+    ...real,
+    TextoConSoporte: envolver(real.TextoConSoporte),
+    EnlaceSoporte: envolver(real.EnlaceSoporte),
+  };
+});
+
 if (!window.matchMedia) {
   window.matchMedia = (consulta: string): MediaQueryList => ({
     matches: false, // por defecto ESCRITORIO; un test que quiera móvil lo sobrescribe explícitamente

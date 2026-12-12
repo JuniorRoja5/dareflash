@@ -17,8 +17,10 @@ import { NOTIF_MARCAR_MAX, NOTIF_NO_LEIDAS_TOPE, type TipoNotificacion } from "@
 import type { Prisma } from "@/generated/prisma/client";
 import { AvisoSchema, type Aviso } from "@/lib/notificaciones";
 import type { IdiomaDeTextos } from "@/lib/idioma-ruta";
+import { HUECO_SOPORTE } from "@/lib/soporte";
 import { componerAviso } from "@/server/avisos-texto";
 import type { Db } from "@/server/db/types";
+import { rellenadorDeSoporte } from "@/server/soporte";
 
 import { COMENTARIO_VISIBLE } from "./comentario-visible";
 import { VIDEO_VISIBLE } from "./video-visible";
@@ -158,6 +160,13 @@ export async function listarNotificaciones(
       leida: f.leidaEn !== null,
       creadaMs: f.createdAt.getTime(),
     });
+  }
+
+  // Un aviso que pide escribir (`{soporte}`, PBC) lleva la dirección en TEXTO: la fila entera ya es un
+  // enlace (no cabe otro dentro). La configuración solo se lee si alguno la necesita.
+  if (items.some((i) => i.texto.includes(HUECO_SOPORTE))) {
+    const rellenar = await rellenadorDeSoporte();
+    for (const i of items) i.texto = rellenar(i.texto);
   }
 
   // El cursor sale de la ÚLTIMA FILA LEÍDA, no del último ítem pintado: si se omitió alguna, la página

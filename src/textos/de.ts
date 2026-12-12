@@ -152,7 +152,7 @@ export const de = conMarcasConocidas({
   },
   errorPantalla: {
     texto:
-      "Bei uns ist etwas schiefgelaufen – nicht bei dir. Versuch es gleich noch mal; wenn es so bleibt, schreib uns.",
+      "Bei uns ist etwas schiefgelaufen – nicht bei dir. Versuch es gleich noch mal; wenn es so bleibt, schreib uns an {soporte}.",
     reintentar: "Erneut versuchen",
     titulo_puntos: "Deine Punkte konnten nicht geladen werden",
     titulo_monedero: "Deine Wallet konnte nicht geladen werden",
@@ -223,7 +223,7 @@ export const de = conMarcasConocidas({
     titularAprobado: "Dein Bankkonto ist bereit für Auszahlungen",
     titularRechazado: "Wir konnten dein Bankkonto nicht annehmen",
     ibanDesligado:
-      "Wir haben das Bankkonto mit der Endung {pista} aus deiner Wallet entfernt. Wenn du das nicht erwartet hast, schreib uns.",
+      "Wir haben das Bankkonto mit der Endung {pista} aus deiner Wallet entfernt. Wenn du das nicht erwartet hast, schreib uns an {soporte}.",
     generico: "Du hast eine neue Benachrichtigung.",
   },
   reinicioDiario: {
@@ -943,7 +943,7 @@ export const de = conMarcasConocidas({
     devuelto: "{importe} {resaltado:· zurück auf dein Guthaben}",
     conMotivo: "{resaltado:{motivo}} Der Betrag ging vollständig zurück in deine Wallet.",
     sinMotivo:
-      "Wir konnten diese Auszahlung nicht abschließen, der Betrag ging vollständig zurück in deine Wallet. Wenn du nicht weißt, warum sie abgelehnt wurde, schreib uns.",
+      "Wir konnten diese Auszahlung nicht abschließen, der Betrag ging vollständig zurück in deine Wallet. Wenn du nicht weißt, warum sie abgelehnt wurde, schreib uns an {soporte}.",
     vacio: "Du hast noch keine Auszahlung beantragt.",
     dondeCobrar: "Wohin auszahlen",
     nMetodos: { one: "{n} Methode", other: "{n} Methoden" },
@@ -986,9 +986,9 @@ export const de = conMarcasConocidas({
     rechazo_DATOS_BANCARIOS:
       "Mit diesen Bankdaten konnten wir die Überweisung nicht abschließen. Prüf IBAN und Kontoinhaber und speichere die Methode noch mal.",
     rechazo_CUENTA_NO_VERIFICADA:
-      "Wir müssen dein Konto verifizieren, bevor wir dir Geld schicken. Schreib uns, dann sagen wir dir, was nötig ist.",
+      "Wir müssen dein Konto verifizieren, bevor wir dir Geld schicken. Schreib uns an {soporte}, dann sagen wir dir, was nötig ist.",
     rechazo_SOSPECHA_FRAUDE:
-      "Wir haben diese Auszahlung angehalten, während wir die Aktivität des Kontos prüfen. Schreib uns, dann klären wir das gemeinsam.",
+      "Wir haben diese Auszahlung angehalten, während wir die Aktivität des Kontos prüfen. Schreib uns an {soporte}, dann klären wir das gemeinsam.",
     rechazo_OTRO: "Wir konnten diese Auszahlung nicht abschließen.",
     rechazoDesconocido: "Wir konnten diese Auszahlung nicht abschließen.",
   },
@@ -1265,10 +1265,10 @@ export const de = conMarcasConocidas({
       "Du kannst das Portal jetzt nutzen. Was du hier machen kannst, wird nach und nach mehr.",
     relato_RECHAZADA_titulo: "Wir konnten dein Unternehmen nicht verifizieren",
     relato_RECHAZADA_cuerpo:
-      "Wenn du glaubst, dass das ein Fehler ist, schreib uns und wir schauen es uns noch mal an.",
+      "Wenn du glaubst, dass das ein Fehler ist, schreib uns an {soporte} und wir schauen es uns noch mal an.",
     relato_SUSPENDIDA_titulo: "Dein Unternehmen ist gesperrt",
     relato_SUSPENDIDA_cuerpo:
-      "Du kannst deine Daten weiter ansehen, aber nichts Neues erstellen. Schreib uns, dann prüfen wir es.",
+      "Du kannst deine Daten weiter ansehen, aber nichts Neues erstellen. Schreib uns an {soporte}, dann prüfen wir es.",
     datosTitulo: "Deine Angaben",
     dato_nombre: "Name",
     dato_tipoCuenta: "Kontotyp",
@@ -1281,7 +1281,8 @@ export const de = conMarcasConocidas({
     dato_redes: "Social Media",
     dato_direccion: "Adresse",
     dato_verificada: "Verifiziert",
-    cambiarDatos: "Wenn du etwas davon ändern willst, schreib uns: Wir prüfen es von Hand.",
+    cambiarDatos:
+      "Wenn du etwas davon ändern willst, schreib uns an {soporte}: Wir prüfen es von Hand.",
   },
   creditosEmpresa: {
     titulo: "Werbe-Credits",
@@ -1461,7 +1462,7 @@ export const de = conMarcasConocidas({
     limites:
       "Höchstens {max} Kampagnen pro Region und Tag, damit jede gesehen wird. Du kannst bis zu {dias} Tage im Voraus starten.",
     tipoNegocioDesconocido:
-      "Wir können dir keine Kampagnen anbieten, bis wir die Unternehmensart deines Unternehmens geprüft haben. Antworte einfach auf eine unserer E-Mails, dann klären wir das.",
+      "Wir können dir keine Kampagnen anbieten, bis wir die Unternehmensart deines Unternehmens geprüft haben. Schreib uns an {soporte}, dann klären wir das.",
   },
   campanaFormulario: {
     falta_ciudad: "Wähl die Stadt aus der Liste.",
@@ -1618,7 +1619,7 @@ export const de = conMarcasConocidas({
       "Wir speichern deine Daten, solange dein Konto aktiv ist. Wenn du es löschst, löschen oder anonymisieren wir sie – außer dem, was wir aufgrund gesetzlicher Pflichten aufbewahren müssen (zum Beispiel Zahlungsbelege während der geltenden steuerlichen Aufbewahrungsfrist) oder zur Klärung von Streitigkeiten und zur Verhinderung von Betrug.",
     s7: "Deine Rechte",
     s7_texto:
-      "Du kannst jederzeit deine Rechte auf Auskunft, Berichtigung, Löschung, Widerspruch, Einschränkung der Verarbeitung und Datenübertragbarkeit ausüben und deine Einwilligung widerrufen, wenn die Verarbeitung auf ihr beruht. Schreib uns an {pendiente:[AUSSTEHEND — Kontakt-E-Mail]}.",
+      "Du kannst jederzeit deine Rechte auf Auskunft, Berichtigung, Löschung, Widerspruch, Einschränkung der Verarbeitung und Datenübertragbarkeit ausüben und deine Einwilligung widerrufen, wenn die Verarbeitung auf ihr beruht. Schreib uns an {soporte}.",
     s7_reclamar:
       "Wenn du dich im EWR befindest, kannst du dich auch bei deiner Aufsichtsbehörde beschweren (in Spanien bei der Agencia Española de Protección de Datos).",
     s8: "Cookies",
@@ -1974,15 +1975,15 @@ export const de = conMarcasConocidas({
     verificacionNoDisponible:
       "Die Identitätsprüfung ist gerade nicht verfügbar. Versuch es später noch einmal.",
     identidadNoHabilitada:
-      "Wir können dich nicht an Challenges mit Preisen teilnehmen oder Auszahlungen erhalten lassen. Wenn du glaubst, dass das ein Fehler ist, schreib uns.",
+      "Wir können dich nicht an Challenges mit Preisen teilnehmen oder Auszahlungen erhalten lassen. Wenn du glaubst, dass das ein Fehler ist, schreib uns an {soporte}.",
     // La verificación con Didit (PV2): `api/verificacion/sesion`.
     limiteVerificaciones:
-      "Du hast alle Verifizierungsversuche aufgebraucht. Schreib uns, dann schauen wir es uns an.",
+      "Du hast alle Verifizierungsversuche aufgebraucht. Schreib uns an {soporte}, dann schauen wir es uns an.",
     verificacionNoAbre:
       "Wir konnten die Verifizierung nicht starten. Versuch es in ein paar Minuten noch einmal.",
     yaVerificado: "Deine Identität ist bereits bestätigt.",
     ibanEnOtraCuenta:
-      "Dieses Bankkonto ist schon mit einem anderen {marca}-Konto verknüpft. Wenn du glaubst, dass das ein Fehler ist, schreib uns.",
+      "Dieses Bankkonto ist schon mit einem anderen {marca}-Konto verknüpft. Wenn du glaubst, dass das ein Fehler ist, schreib uns an {soporte}.",
     titularSinComprobar:
       "Wir können noch kein Geld an dieses Konto senden: Wir prüfen gerade den Kontoinhaber.",
     saldoEnRevision:
@@ -2022,7 +2023,7 @@ export const de = conMarcasConocidas({
     publicidadNoOpera:
       "Dein Unternehmen muss verifiziert sein, damit du Kampagnen erstellen oder aktivieren kannst.",
     publicidadTipoNegocioDesconocido:
-      "Wir können dir keine Kampagnen anbieten, bis wir die Unternehmensart deines Unternehmens geprüft haben. Antworte einfach auf eine unserer E-Mails, dann klären wir das.",
+      "Wir können dir keine Kampagnen anbieten, bis wir die Unternehmensart deines Unternehmens geprüft haben. Schreib uns an {soporte}, dann klären wir das.",
     publicidadAlcanceNoPermitido:
       "Mit deiner Unternehmensart kannst du diese Reichweite nicht buchen.",
     publicidadEligeCiudad: "Wähl die Stadt aus der Liste.",
@@ -2155,17 +2156,17 @@ export const de = conMarcasConocidas({
       "Gib das Wort genau so ein, wie es angezeigt wird, um zu bestätigen.",
     bajaRechazo_CUENTA_NO_EXISTE: "Dieses Konto gibt es nicht mehr.",
     bajaRechazo_NO_ES_PARTICIPANTE:
-      "Ein Team-Konto lässt sich hier nicht löschen. Schreib uns und wir erledigen das gemeinsam mit dir.",
+      "Ein Team-Konto lässt sich hier nicht löschen. Schreib uns an {soporte} und wir erledigen das gemeinsam mit dir.",
     bajaRechazo_ES_EMPRESA:
-      "Zu diesem Konto gehört ein Unternehmen, es lässt sich hier nicht löschen. Schreib uns und wir erledigen das gemeinsam mit dir.",
+      "Zu diesem Konto gehört ein Unternehmen, es lässt sich hier nicht löschen. Schreib uns an {soporte} und wir erledigen das gemeinsam mit dir.",
     bajaRechazo_RETIRADA_EN_CURSO:
       "Du hast eine laufende Auszahlung. Sobald sie abgeschlossen ist, kannst du dein Konto löschen.",
     bajaRechazo_SUSCRIPCION_ACTIVA:
       "Du hast VIP Mythic aktiv. Kündige es zuerst, damit dir nichts mehr berechnet wird, dann kannst du dein Konto löschen.",
     bajaRechazo_SALDO_EN_REVISION:
-      "Wir prüfen gerade dein Guthaben. Schreib uns und wir klären das, bevor dein Konto gelöscht wird.",
+      "Wir prüfen gerade dein Guthaben. Schreib uns an {soporte} und wir klären das, bevor dein Konto gelöscht wird.",
     bajaRechazo_SALDO_NEGATIVO:
-      "Bei deinem Guthaben ist etwas zu klären. Schreib uns und wir klären das, bevor dein Konto gelöscht wird.",
+      "Bei deinem Guthaben ist etwas zu klären. Schreib uns an {soporte} und wir klären das, bevor dein Konto gelöscht wird.",
     bajaRechazo_FALTA_RENUNCIA:
       "Setze das Häkchen, um zu bestätigen, dass du auf dein Guthaben verzichtest.",
     bajaRechazo_SALDO_CAMBIADO:
@@ -2221,7 +2222,8 @@ export const de = conMarcasConocidas({
     bajaHecha_conservamos:
       "Wir behalten nur, was wir gesetzlich aufbewahren müssen (die Geldbewegungen), ohne deinen Namen und deine E-Mail.",
     bajaHecha_volver: "Du kannst dich mit dieser E-Mail jederzeit neu registrieren.",
-    bajaHecha_noHasSido: "Falls du das nicht warst, schreib uns so schnell wie möglich.",
+    bajaHecha_noHasSido:
+      "Falls du das nicht warst, schreib uns so schnell wie möglich an {soporte}.",
     desbloqueo_asunto: "Dein {marca}-Konto wurde vorübergehend gesperrt",
     desbloqueo_intentos:
       "Es gab zu viele Anmeldeversuche bei deinem Konto, deshalb haben wir es zur Sicherheit vorübergehend gesperrt.",
@@ -2351,5 +2353,13 @@ export const de = conMarcasConocidas({
     titular_rechazadoCuerpo:
       "Der Kontoinhaber muss dieselbe Person sein, die ihre Identität bestätigt hat. Du kannst ein anderes Konto auf deinen Namen hinzufügen.",
     titular_cta: "Zu meiner Wallet",
+  },
+  soporte: {
+    asunto_GENERAL: "Hilfe zu meinem {marca}-Konto",
+    asunto_BORRAR_CUENTA: "Mein Konto löschen",
+    asunto_COBRO: "Eine Auszahlung aus meiner Wallet",
+    asunto_IDENTIDAD: "Meine Identitätsprüfung",
+    asunto_EMPRESA: "Mein Unternehmenskonto",
+    asunto_PRIVACIDAD: "Meine personenbezogenen Daten",
   },
 } as const satisfies Diccionario<typeof es>);

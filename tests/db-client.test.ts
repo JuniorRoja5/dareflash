@@ -28,6 +28,7 @@ beforeAll(async () => {
   // las otras obligatorias del esquema para que `env` valide (valores de test, no reales).
   process.env["DATABASE_URL"] = TEST_DB_URL;
   process.env["APP_URL"] = "https://x.test";
+  process.env["SOPORTE_EMAIL"] = "soporte@x.test";
   process.env["AUTH_SECRET"] = "x".repeat(32);
   process.env["BUNNY_STREAM_LIBRARY_ID"] = "test-library";
   process.env["BUNNY_STREAM_API_KEY"] = "test-key-no-real";

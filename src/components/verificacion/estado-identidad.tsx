@@ -1,3 +1,4 @@
+import { TextoConSoporte } from "@/components/soporte";
 import { Boton } from "@/components/ui/boton";
 import { enlaceVerificacion, type EntradaIdentidad } from "@/lib/verificacion-vista";
 
@@ -64,7 +65,9 @@ export function EstadoIdentidad({
           {textos.verificada}
         </p>
       ) : entrada === "MENOR" ? (
-        <p className="mt-2 text-sm text-text">{textos.menor}</p>
+        <p className="mt-2 text-sm text-text">
+          <TextoConSoporte texto={textos.menor} caso="IDENTIDAD" />
+        </p>
       ) : (
         <>
           <p className="mt-2 text-sm text-text">{textos.sinVerificar}</p>

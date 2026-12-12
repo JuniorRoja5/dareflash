@@ -149,6 +149,8 @@ export const MOTIVO_RECHAZO_LIBRE: MotivoRechazo = "OTRO";
  * QUE SE LE DICE A LA PERSONA por cada motivo. Dos frases: la razon y, cuando la hay, QUE HACER —
  * un rechazo que no dice como arreglarlo solo cambia la frustracion de sitio.
  *
+ * `{soporte}` es el hueco de la direccion de soporte (ver `lib/soporte`): lo pinta quien enseña la frase.
+ *
  * El texto del admin NO entra aqui: estas son las frases de la lista cerrada. `OTRO` tiene la suya
  * como respaldo, pero cuando hay texto escrito se enseña el texto (ver `fraseDeRechazo`).
  */
@@ -156,9 +158,9 @@ export const FRASE_RECHAZO: Record<MotivoRechazo, string> = {
   DATOS_BANCARIOS:
     "No pudimos completar la transferencia con esos datos bancarios. Comprueba el IBAN y el titular, y guarda el método otra vez.",
   CUENTA_NO_VERIFICADA:
-    "Necesitamos verificar tu cuenta antes de enviarte dinero. Escríbenos y te decimos qué hace falta.",
+    "Necesitamos verificar tu cuenta antes de enviarte dinero. Escríbenos a {soporte} y te decimos qué hace falta.",
   SOSPECHA_FRAUDE:
-    "Hemos parado este cobro mientras revisamos la actividad de la cuenta. Escríbenos y lo vemos contigo.",
+    "Hemos parado este cobro mientras revisamos la actividad de la cuenta. Escríbenos a {soporte} y lo vemos contigo.",
   OTRO: "No hemos podido completar este cobro.",
 };
 

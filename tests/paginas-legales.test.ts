@@ -61,7 +61,9 @@ describe("la política de privacidad existe y se puede leer", () => {
     const textos = Object.values(es.privacidad).join(" | ");
     const huecos = textos.match(/\[PENDIENTE —[^\]]*\]/g) ?? [];
     const marcados = textos.match(/\{pendiente:\[PENDIENTE —[^\]]*\]\}/g) ?? [];
-    expect(huecos.length).toBeGreaterThanOrEqual(9);
+    // 8 desde la PBC (12 dic): el «correo de contacto» ya no es un hueco, es `{soporte}` (SOPORTE_EMAIL).
+    expect(huecos.length).toBeGreaterThanOrEqual(8);
+    expect(es.privacidad.s7_texto).toContain("{soporte}");
     expect(marcados.length, "un hueco sin su marca no se ve como hueco").toBe(huecos.length);
     expect(codigo(PRIVACIDAD)).toMatch(/pendiente: \{ className: PENDIENTE \}/);
   });

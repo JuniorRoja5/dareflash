@@ -106,6 +106,7 @@ describe("el EHLO nunca puede anunciar el hostname del contenedor", () => {
   // seguiría anunciando el viejo.
   const BASE = {
     APP_URL: "https://ejemplo.test",
+    SOPORTE_EMAIL: "soporte@ejemplo.test",
     DATABASE_URL: falso("database-url-helo"),
     AUTH_SECRET: falso("auth-secret-helo"),
     BUNNY_STREAM_LIBRARY_ID: "1",

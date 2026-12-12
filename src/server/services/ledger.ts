@@ -195,7 +195,14 @@ export function applyPoints(
   return applyLedgerCore(db, paramsPuntos(input), seams);
 }
 
-/** `applyPoints` dentro de una transacción ya abierta (ver `applyLedgerCoreEnTx`). */
+/**
+ * `applyPoints` dentro de una transacción ya abierta (ver `applyLedgerCoreEnTx`).
+ *
+ * CONFÍA EN QUIEN LA LLAMA: la transacción tiene que haber bloqueado YA la fila del `User`
+ * (`SELECT … FOR UPDATE`) antes de llamarla, y antes que cualquier otra fila (el orden de cerrojos fijo).
+ * Por eso solo la pueden importar los ficheros de una lista CERRADA, cada uno con su porqué
+ * (`tests/ledger-entx-censo`): hoy, `baja-cuenta.ts`. Una nueva entra en esa lista, no por un import suelto.
+ */
 export function applyPointsEnTx(
   tx: Prisma.TransactionClient,
   input: PointsInput,
@@ -277,7 +284,14 @@ export function applyWallet(
   return applyLedgerCore(db, paramsWallet(input), seams);
 }
 
-/** `applyWallet` dentro de una transacción ya abierta (ver `applyLedgerCoreEnTx`). */
+/**
+ * `applyWallet` dentro de una transacción ya abierta (ver `applyLedgerCoreEnTx`).
+ *
+ * CONFÍA EN QUIEN LA LLAMA: la transacción tiene que haber bloqueado YA la fila del `User`
+ * (`SELECT … FOR UPDATE`) antes de llamarla, y antes que cualquier otra fila (el orden de cerrojos fijo).
+ * Por eso solo la pueden importar los ficheros de una lista CERRADA, cada uno con su porqué
+ * (`tests/ledger-entx-censo`): hoy, `baja-cuenta.ts`. Una nueva entra en esa lista, no por un import suelto.
+ */
 export function applyWalletEnTx(
   tx: Prisma.TransactionClient,
   input: WalletInput,
@@ -350,7 +364,14 @@ export function applyBoostCredits(
   return applyLedgerCore(db, paramsBoost(input), seams);
 }
 
-/** `applyBoostCredits` dentro de una transacción ya abierta (ver `applyLedgerCoreEnTx`). */
+/**
+ * `applyBoostCredits` dentro de una transacción ya abierta (ver `applyLedgerCoreEnTx`).
+ *
+ * CONFÍA EN QUIEN LA LLAMA: la transacción tiene que haber bloqueado YA la fila del `User`
+ * (`SELECT … FOR UPDATE`) antes de llamarla, y antes que cualquier otra fila (el orden de cerrojos fijo).
+ * Por eso solo la pueden importar los ficheros de una lista CERRADA, cada uno con su porqué
+ * (`tests/ledger-entx-censo`): hoy, `baja-cuenta.ts`. Una nueva entra en esa lista, no por un import suelto.
+ */
 export function applyBoostCreditsEnTx(
   tx: Prisma.TransactionClient,
   input: BoostCreditsInput,

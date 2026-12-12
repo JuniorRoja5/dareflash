@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 
 import { FormatoProvider } from "@/components/formato-provider";
+import { SoporteProvider } from "@/components/soporte";
 import { atributoTema, TEMA_COLOR_BARRA, TEMA_COOKIE, temaDesdeCookie } from "@/lib/tema";
 import { SCRIPT_ZONA } from "@/lib/zona-espectador";
 import {
@@ -65,11 +66,15 @@ export default async function RootLayout({
   // los mismos que usa el servidor, así el HTML hidrata igual a los dos lados (ver `lib/zona-espectador`).
   // Y LOS IDIOMAS QUE SE PUEDEN ELEGIR (P5c1): con uno solo (producción hoy), no hay selector.
   const { idiomasServidosAhora } = await import("@/server/idiomas-servidos");
-  const [idioma, zona, idiomaTextos, idiomasServidos] = await Promise.all([
+  // EL CORREO DE SOPORTE (PBC): la dirección y los asuntos, por petición (el build no tiene variables).
+  // Aquí y no en el shell: lo necesitan también las páginas sueltas y los `error.tsx`.
+  const { datosSoporteDeLaPeticion } = await import("@/server/soporte-pagina");
+  const [idioma, zona, idiomaTextos, idiomasServidos, soporte] = await Promise.all([
     idiomaDeLaPeticion(),
     zonaDeLaPeticion(),
     idiomaDeTextosDeLaPeticion(),
     idiomasServidosAhora(),
+    datosSoporteDeLaPeticion(),
   ]);
   return (
     <html
@@ -90,7 +95,7 @@ export default async function RootLayout({
           idiomaTextos={idiomaTextos}
           idiomasServidos={idiomasServidos}
         >
-          {children}
+          <SoporteProvider datos={soporte}>{children}</SoporteProvider>
         </FormatoProvider>
       </body>
     </html>

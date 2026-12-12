@@ -1,3 +1,4 @@
+import { TextoConSoporte } from "@/components/soporte";
 import { apartarCuentaEmpresa } from "@/server/auth/solo-participante";
 import { redirigir } from "@/server/redirigir";
 
@@ -201,7 +202,7 @@ export default async function WalletPage({
             >
               {entrada === "MENOR" ? (
                 <p role="status" className="text-sm text-text">
-                  {tapi("identidadNoHabilitada")}
+                  <TextoConSoporte texto={tapi("identidadNoHabilitada")} caso="IDENTIDAD" />
                 </p>
               ) : (
                 <AvisoVerificacion

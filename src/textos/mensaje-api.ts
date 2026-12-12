@@ -12,8 +12,13 @@ import type { es } from "./es";
 type Api = (typeof es)["api"];
 export type ClaveApi = keyof Api & string;
 
-/** Los nombres de los huecos `{x}` de una plantilla. */
-type Huecos<S> = S extends `${string}{${infer H}}${infer R}` ? H | Huecos<R> : never;
+/**
+ * Los nombres de los huecos `{x}` de una plantilla. Sin `{soporte}` (PBC): la dirección no la pasa el
+ * servicio, la pone `apiError` al responder (ver `lib/soporte`).
+ */
+type Huecos<S> = S extends `${string}{${infer H}}${infer R}`
+  ? Exclude<H, "soporte"> | Huecos<R>
+  : never;
 
 /** El dato: la clave, y sus parámetros SOLO si la frase los tiene (y entonces todos). */
 export type MensajeApi = {

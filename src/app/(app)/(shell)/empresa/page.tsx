@@ -1,3 +1,4 @@
+import { TextoConSoporte } from "@/components/soporte";
 import { Enlace } from "@/components/enlace";
 import { notFound } from "next/navigation";
 import { redirigir } from "@/server/redirigir";
@@ -148,7 +149,7 @@ export default async function PaginaMiEmpresa() {
             </span>
           </div>
           <p className="mt-2 max-w-prose text-sm text-text-dim">
-            {t(`relato_${empresa.estado}_cuerpo`)}
+            <TextoConSoporte texto={t(`relato_${empresa.estado}_cuerpo`)} caso="EMPRESA" />
           </p>
           {/* EL MOTIVO SÍ SE LE ENSEÑA. Un rechazo sin motivo genera un correo de soporte por cada
               caso; la nota interna del equipo, en cambio, no sale de la base de datos. */}
@@ -191,7 +192,9 @@ export default async function PaginaMiEmpresa() {
               />
             ) : null}
           </dl>
-          <p className="mt-4 text-2xs text-text-dim">{t("cambiarDatos")}</p>
+          <p className="mt-4 text-2xs text-text-dim">
+            <TextoConSoporte texto={t("cambiarDatos")} caso="EMPRESA" />
+          </p>
         </Tarjeta>
       </div>
     </div>

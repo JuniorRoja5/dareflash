@@ -36,6 +36,7 @@ const ADMIN = "admin@ejemplo.test";
 describe("env: las variables de las copias", () => {
   const BASE = {
     APP_URL: "https://ejemplo.test",
+    SOPORTE_EMAIL: "soporte@ejemplo.test",
     DATABASE_URL: falso("database-url-copias"),
     AUTH_SECRET: falso("auth-secret-copias"),
     BUNNY_STREAM_LIBRARY_ID: "1",

@@ -82,6 +82,12 @@ justo lo que las copias existen para evitar. Por eso esas cinco variables solo l
 de datos y el servicio de copias. El worker tampoco las tiene: para vigilar que haya copias usa la
 contraseña de **solo lectura** de la zona (`COPIAS_LECTURA_*`), que no puede borrar nada.
 
+**`SOPORTE_EMAIL`, obligatoria, en el `.env` general.** La dirección de soporte (p. ej.
+`soporte@revolflash.com`): adónde remite cada «escríbenos» de la app, como enlace `mailto:` en pantalla y
+como texto en los correos y en las respuestas de la API. Sin ella, la web y el worker no arrancan. La lee
+el servidor en cada petición; no se hornea en la imagen, así que cambiarla es cambiar el `.env` y
+reiniciar.
+
 Lo vigilan dos cosas: un test (solo `mariadb` y `copias` cargan `secretos-bd.env`) y `deploy.sh`, que en
 cada despliegue mira dentro de la web y del worker en marcha que no tienen ninguna de las cinco (paso
 6e) y avisa, con el número de línea, si alguna sigue en el `.env` general.
@@ -282,6 +288,8 @@ otra.
   mira Bunny, con la contraseña de **solo lectura** de la zona (`COPIAS_LECTURA_*`, que no puede borrar):
   si la última copia tiene más de 26 h o la última prueba buena más de 8 días, avisa (una vez por
   problema). `/api/health` lo enseña en `copias: { ultimaHaceH, pruebaOk }`.
+  Al desplegar por primera vez, o en un servidor con la zona vacía, llega un correo de aviso; es
+  esperado.
 
 ### La contraseña
 

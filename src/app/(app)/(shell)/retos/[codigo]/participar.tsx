@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoConSoporte } from "@/components/soporte";
 import { useState } from "react";
 import { useNavegar } from "@/components/enlace";
 import { AvisoVerificacion } from "@/components/verificacion/aviso-verificacion";
@@ -151,7 +152,10 @@ export function BotonParticipar({
       />
     ) : (
       <p role="status" data-aviso-verificacion className="text-sm text-text">
-        {puerta === "MENOR" ? frasesIdentidad.menor : frasesIdentidad.noDisponible}
+        <TextoConSoporte
+          texto={puerta === "MENOR" ? frasesIdentidad.menor : frasesIdentidad.noDisponible}
+          caso="IDENTIDAD"
+        />
       </p>
     );
   }

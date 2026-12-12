@@ -39,6 +39,8 @@ const ENV_FILES = [
 // entorno, no de un fichero). Debe reflejar el esquema de src/config/env.ts.
 const VARIABLES_DE_LA_APP = [
   "APP_URL",
+  // El correo de soporte: obligatorio al ARRANCAR, y el build no puede necesitarlo (se lee por petición).
+  "SOPORTE_EMAIL",
   "DATABASE_URL",
   "AUTH_SECRET",
   "CRON_SECRET",

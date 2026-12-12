@@ -13,6 +13,8 @@
  * Para romperlo: preguntar siempre, aunque `frasesIdentidad` sea null (rojo 1); pintar el aviso sin
  * mirar `puerta` (rojo 2); calcular las frases sin la constante en la página (rojo 3).
  */
+import { rellenarSoporte } from "@/lib/soporte";
+import { EMAIL_SOPORTE_PRUEBA } from "../helpers/soporte-prueba";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -96,8 +98,11 @@ describe("puerta encendida: primero la identidad", () => {
     mocks.getJson.mockResolvedValue(estado("MENOR"));
     const { container } = render(<BotonParticipar {...props} frasesIdentidad={FRASES} />);
     await pulsar();
-    expect(container.textContent).toContain(FRASES.menor);
-    expect(screen.queryByRole("link")).toBeNull();
+    // La frase pide escribir (PBC): se lee con la dirección de soporte, y su ÚNICO enlace es ese
+    // `mailto:`; ningún botón para verificarse ni para subir.
+    expect(container.textContent).toContain(rellenarSoporte(FRASES.menor, EMAIL_SOPORTE_PRUEBA));
+    const enlaces = screen.queryAllByRole("link");
+    expect(enlaces.map((a) => a.getAttribute("href")?.startsWith("mailto:"))).toEqual([true]);
     expect(screen.queryByTestId("modal-subida")).toBeNull();
   });
 

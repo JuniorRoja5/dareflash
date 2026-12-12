@@ -150,6 +150,19 @@ const CORRECCIONES_27_NOV: readonly (readonly [string, string])[] = [
   ],
 ];
 
+/**
+ * EL CORREO DE SOPORTE (PBC, decisión de Junior del 12 dic): cada «escríbenos» dice adónde, con el hueco
+ * `{soporte}` (lo pinta quien enseña la frase, ver `lib/soporte`). Lo fija `soporte-censo`.
+ */
+const CORRECCIONES_SOPORTE_12_DIC: readonly (readonly [string, string])[] = [
+  [
+    "Escríbenos contestando a cualquiera de nuestros correos y lo arreglamos",
+    "Escríbenos a {soporte} y lo arreglamos",
+  ],
+  ["Escríbenos y te decimos", "Escríbenos a {soporte} y te decimos"],
+  ["Escríbenos y lo vemos", "Escríbenos a {soporte} y lo vemos"],
+];
+
 /** Lo que se BORRÓ a propósito: `GET /api/retiradas` (decisión de Junior, 26 nov). */
 const BORRADOS: Record<string, readonly string[]> = {
   "src/app/api/retiradas/route.ts": [
@@ -240,16 +253,17 @@ const FRASES_REESCRITAS: Record<string, readonly string[]> = {
 };
 
 const corregir = (f: string, s: string) =>
-  [...(TILDES_APROBADAS[f] ?? []), ...CORRECCIONES_27_NOV].reduce(
+  [...(TILDES_APROBADAS[f] ?? []), ...CORRECCIONES_27_NOV, ...CORRECCIONES_SOPORTE_12_DIC].reduce(
     (a, [de, a2]) => a.replaceAll(de, a2),
     s,
   );
 /** Todas las correcciones, para buscar una frase de antes que ya no se escribe igual. */
 const corregirEnCualquiera = (s: string) =>
-  [...Object.values(TILDES_APROBADAS).flat(), ...CORRECCIONES_27_NOV].reduce(
-    (a, [de, a2]) => a.replaceAll(de, a2),
-    s,
-  );
+  [
+    ...Object.values(TILDES_APROBADAS).flat(),
+    ...CORRECCIONES_27_NOV,
+    ...CORRECCIONES_SOPORTE_12_DIC,
+  ].reduce((a, [de, a2]) => a.replaceAll(de, a2), s);
 
 if (process.env.ACTUALIZAR_ANTES === "1") {
   writeFileSync(ANTES, JSON.stringify(leerHoy(), null, 1) + "\n");
@@ -303,7 +317,14 @@ describe("los mensajes de la API dicen lo mismo que antes", () => {
           }
           continue;
         }
-        if (!existen.has(fr) && !existen.has(corregirEnCualquiera(fr)))
+        // Corregida, se busca también con los huecos normalizados, como el diccionario: una corrección
+        // que AÑADE un hueco (`{soporte}`, 12 dic) no casaría letra a letra con la versión normalizada.
+        const corregida = corregirEnCualquiera(fr);
+        if (
+          !existen.has(fr) &&
+          !existen.has(corregida) &&
+          !existen.has(normalizarHuecos(corregida))
+        )
           perdidas.push(`${f}: ${fr}`);
       }
     }

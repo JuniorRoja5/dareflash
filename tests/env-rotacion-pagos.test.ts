@@ -19,6 +19,7 @@ import { falso } from "./helpers/valores-falsos";
 
 const BASE = {
   APP_URL: "https://ejemplo.test",
+  SOPORTE_EMAIL: "soporte@ejemplo.test",
   DATABASE_URL: falso("database-url-rotacion"),
   AUTH_SECRET: falso("auth-secret-rotacion"),
   BUNNY_STREAM_LIBRARY_ID: "1",

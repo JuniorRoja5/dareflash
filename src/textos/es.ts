@@ -184,7 +184,7 @@ export const es = conMarcasConocidas({
   /** La pantalla de error de una sección (`ErrorPantalla`, en los `error.tsx`). */
   errorPantalla: {
     texto:
-      "Ha fallado algo de nuestro lado, no de lo que has hecho. Vuelve a intentarlo en un momento; si sigue igual, escríbenos.",
+      "Ha fallado algo de nuestro lado, no de lo que has hecho. Vuelve a intentarlo en un momento; si sigue igual, escríbenos a {soporte}.",
     reintentar: "Reintentar",
     /** El título de cada sección que tiene su `error.tsx`. */
     titulo_puntos: "No hemos podido cargar tus puntos",
@@ -285,7 +285,7 @@ export const es = conMarcasConocidas({
     titularAprobado: "Tu cuenta bancaria está lista para cobrar",
     titularRechazado: "No hemos podido aceptar tu cuenta bancaria",
     ibanDesligado:
-      "Hemos retirado de tu monedero la cuenta bancaria terminada en {pista}. Si no lo esperabas, escríbenos.",
+      "Hemos retirado de tu monedero la cuenta bancaria terminada en {pista}. Si no lo esperabas, escríbenos a {soporte}.",
     /**
      * Un aviso que no se sabe pintar (un `tipo` de otra versión, `datos` incompletos): antes se
      * omitía; ahora se dice que hay algo, sin inventar qué, y se anota en el log.
@@ -1122,7 +1122,7 @@ export const es = conMarcasConocidas({
     /** El motivo, ya compuesto (`rechazo_*`, o el texto del equipo); aquí solo se resalta. */
     conMotivo: "{resaltado:{motivo}} El importe volvió entero a tu monedero.",
     sinMotivo:
-      "No hemos podido completar este cobro y el importe volvió entero a tu monedero. Si no sabes por qué se rechazó, escríbenos.",
+      "No hemos podido completar este cobro y el importe volvió entero a tu monedero. Si no sabes por qué se rechazó, escríbenos a {soporte}.",
     vacio: "Todavía no has pedido ningún cobro.",
     dondeCobrar: "Dónde cobrar",
     nMetodos: { one: "{n} método", other: "{n} métodos" },
@@ -1169,9 +1169,9 @@ export const es = conMarcasConocidas({
     rechazo_DATOS_BANCARIOS:
       "No pudimos completar la transferencia con esos datos bancarios. Comprueba el IBAN y el titular, y guarda el método otra vez.",
     rechazo_CUENTA_NO_VERIFICADA:
-      "Necesitamos verificar tu cuenta antes de enviarte dinero. Escríbenos y te decimos qué hace falta.",
+      "Necesitamos verificar tu cuenta antes de enviarte dinero. Escríbenos a {soporte} y te decimos qué hace falta.",
     rechazo_SOSPECHA_FRAUDE:
-      "Hemos parado este cobro mientras revisamos la actividad de la cuenta. Escríbenos y lo vemos contigo.",
+      "Hemos parado este cobro mientras revisamos la actividad de la cuenta. Escríbenos a {soporte} y lo vemos contigo.",
     rechazo_OTRO: "No hemos podido completar este cobro.",
     rechazoDesconocido: "No hemos podido completar este cobro.",
   },
@@ -1493,10 +1493,11 @@ export const es = conMarcasConocidas({
     relato_VERIFICADA_cuerpo:
       "Ya puedes usar el portal. Lo que se puede hacer desde aquí irá creciendo.",
     relato_RECHAZADA_titulo: "No hemos podido verificar tu empresa",
-    relato_RECHAZADA_cuerpo: "Si crees que es un error, escríbenos y lo miramos otra vez.",
+    relato_RECHAZADA_cuerpo:
+      "Si crees que es un error, escríbenos a {soporte} y lo miramos otra vez.",
     relato_SUSPENDIDA_titulo: "Tu empresa está suspendida",
     relato_SUSPENDIDA_cuerpo:
-      "Puedes seguir viendo tus datos, pero no crear nada nuevo. Escríbenos y lo revisamos.",
+      "Puedes seguir viendo tus datos, pero no crear nada nuevo. Escríbenos a {soporte} y lo revisamos.",
     datosTitulo: "Los datos que nos diste",
     dato_nombre: "Nombre",
     dato_tipoCuenta: "Tipo de cuenta",
@@ -1509,7 +1510,8 @@ export const es = conMarcasConocidas({
     dato_redes: "Redes",
     dato_direccion: "Dirección",
     dato_verificada: "Verificada",
-    cambiarDatos: "Para cambiar cualquiera de estos datos, escríbenos: los revisamos a mano.",
+    cambiarDatos:
+      "Para cambiar cualquiera de estos datos, escríbenos a {soporte}: los revisamos a mano.",
   },
   /** /empresa/creditos: el saldo y su historial (servidor). */
   creditosEmpresa: {
@@ -1720,7 +1722,7 @@ export const es = conMarcasConocidas({
     limites:
       "Como mucho {max} campañas por zona y día, para que cada una se vea. Puedes empezar hasta dentro de {dias} días.",
     tipoNegocioDesconocido:
-      "No podemos ofrecerte campañas hasta revisar el tipo de negocio de tu empresa. Escríbenos contestando a cualquiera de nuestros correos y lo arreglamos.",
+      "No podemos ofrecerte campañas hasta revisar el tipo de negocio de tu empresa. Escríbenos a {soporte} y lo arreglamos.",
   },
   /** El formulario de una campaña nueva (cliente). */
   campanaFormulario: {
@@ -1887,7 +1889,7 @@ export const es = conMarcasConocidas({
       "Conservamos tus datos mientras tu cuenta esté activa. Si la eliminas, los borramos o los anonimizamos, salvo lo que debamos conservar por obligación legal —por ejemplo, los registros de pagos durante el plazo fiscal aplicable— o para resolver disputas y prevenir el fraude.",
     s7: "Tus derechos",
     s7_texto:
-      "Puedes ejercer en cualquier momento tus derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad, así como retirar tu consentimiento cuando el tratamiento se base en él. Escríbenos a {pendiente:[PENDIENTE — correo de contacto]}.",
+      "Puedes ejercer en cualquier momento tus derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad, así como retirar tu consentimiento cuando el tratamiento se base en él. Escríbenos a {soporte}.",
     s7_reclamar:
       "Si estás en el EEE, también puedes reclamar ante tu autoridad de control (en España, la Agencia Española de Protección de Datos).",
     s8: "Cookies",
@@ -2270,14 +2272,15 @@ export const es = conMarcasConocidas({
     verificacionNoDisponible:
       "La verificación de identidad no está disponible ahora mismo. Vuelve a intentarlo más tarde.",
     identidadNoHabilitada:
-      "No podemos dejarte participar en retos con premio ni cobrar. Si crees que es un error, escríbenos.",
+      "No podemos dejarte participar en retos con premio ni cobrar. Si crees que es un error, escríbenos a {soporte}.",
     // La verificación con Didit (PV2): `api/verificacion/sesion`.
-    limiteVerificaciones: "Has agotado los intentos de verificación. Escríbenos y lo revisamos.",
+    limiteVerificaciones:
+      "Has agotado los intentos de verificación. Escríbenos a {soporte} y lo revisamos.",
     verificacionNoAbre: "No hemos podido abrir la verificación. Inténtalo en unos minutos.",
     yaVerificado: "Ya tienes la identidad verificada.",
     // El titular y el IBAN de un método de cobro (PV4).
     ibanEnOtraCuenta:
-      "Esta cuenta bancaria ya está asociada a otra cuenta de {marca}. Si crees que es un error, escríbenos.",
+      "Esta cuenta bancaria ya está asociada a otra cuenta de {marca}. Si crees que es un error, escríbenos a {soporte}.",
     titularSinComprobar:
       "Todavía no podemos enviar dinero a esta cuenta: estamos revisando su titular.",
     // Un descuadre de saldo abierto (PRC): sin jerga, y diciendo qué va a pasar.
@@ -2314,7 +2317,7 @@ export const es = conMarcasConocidas({
     likeNoDisponible: "Este vídeo ya no está disponible.",
     publicidadNoOpera: "Tu empresa tiene que estar verificada para crear o activar campañas.",
     publicidadTipoNegocioDesconocido:
-      "No podemos ofrecerte campañas hasta revisar el tipo de negocio de tu empresa. Escríbenos contestando a cualquiera de nuestros correos y lo arreglamos.",
+      "No podemos ofrecerte campañas hasta revisar el tipo de negocio de tu empresa. Escríbenos a {soporte} y lo arreglamos.",
     publicidadAlcanceNoPermitido: "Tu tipo de negocio no puede comprar ese alcance.",
     publicidadEligeCiudad: "Elige la ciudad de la lista.",
     publicidadCiudadDeTuPais: "Elige una ciudad de tu país.",
@@ -2441,17 +2444,17 @@ export const es = conMarcasConocidas({
     bajaRechazo_PALABRA_NO_VALIDA: "Escribe la palabra tal y como aparece para confirmar.",
     bajaRechazo_CUENTA_NO_EXISTE: "Esta cuenta ya no existe.",
     bajaRechazo_NO_ES_PARTICIPANTE:
-      "Una cuenta del equipo no se borra desde aquí. Escríbenos y lo hacemos contigo.",
+      "Una cuenta del equipo no se borra desde aquí. Escríbenos a {soporte} y lo hacemos contigo.",
     bajaRechazo_ES_EMPRESA:
-      "Esta cuenta lleva una empresa y no se borra desde aquí. Escríbenos y lo hacemos contigo.",
+      "Esta cuenta lleva una empresa y no se borra desde aquí. Escríbenos a {soporte} y lo hacemos contigo.",
     bajaRechazo_RETIRADA_EN_CURSO:
       "Tienes un cobro en curso. Cuando termine, podrás borrar la cuenta.",
     bajaRechazo_SUSCRIPCION_ACTIVA:
       "Tienes VIP Mythic activo. Cancélalo primero, para que no se te vuelva a cobrar, y después podrás borrar la cuenta.",
     bajaRechazo_SALDO_EN_REVISION:
-      "Estamos revisando tu saldo. Escríbenos y lo resolvemos antes de borrar la cuenta.",
+      "Estamos revisando tu saldo. Escríbenos a {soporte} y lo resolvemos antes de borrar la cuenta.",
     bajaRechazo_SALDO_NEGATIVO:
-      "Hay algo que aclarar en tu saldo. Escríbenos y lo resolvemos antes de borrar la cuenta.",
+      "Hay algo que aclarar en tu saldo. Escríbenos a {soporte} y lo resolvemos antes de borrar la cuenta.",
     bajaRechazo_FALTA_RENUNCIA: "Marca la casilla para confirmar que renuncias a tu saldo.",
     bajaRechazo_SALDO_CAMBIADO:
       "Tu saldo ha cambiado desde que abriste la página. Revísalo y vuelve a confirmar.",
@@ -2515,7 +2518,7 @@ export const es = conMarcasConocidas({
     bajaHecha_conservamos:
       "Conservamos solo lo que la ley nos obliga a guardar (los movimientos de dinero), sin tu nombre ni tu correo.",
     bajaHecha_volver: "Puedes volver a registrarte con este correo cuando quieras.",
-    bajaHecha_noHasSido: "Si no has sido tú, escríbenos cuanto antes.",
+    bajaHecha_noHasSido: "Si no has sido tú, escríbenos cuanto antes a {soporte}.",
     // Desbloqueo de la cuenta.
     desbloqueo_asunto: "Tu cuenta de {marca} se ha bloqueado temporalmente",
     desbloqueo_intentos:
@@ -2641,5 +2644,17 @@ export const es = conMarcasConocidas({
     titular_rechazadoCuerpo:
       "El titular tiene que ser la misma persona que verificó su identidad. Puedes añadir otra cuenta a tu nombre.",
     titular_cta: "Ir a mi monedero",
+  },
+  /**
+   * EL ASUNTO DEL CORREO A SOPORTE (PBC), uno por caso (`CASOS_SOPORTE`, lib/soporte): sale en el `mailto:`
+   * de cada «escríbenos a {soporte}». Quien lo recibe sabe de qué va antes de abrirlo.
+   */
+  soporte: {
+    asunto_GENERAL: "Ayuda con mi cuenta de {marca}",
+    asunto_BORRAR_CUENTA: "Borrar mi cuenta",
+    asunto_COBRO: "Un cobro de mi monedero",
+    asunto_IDENTIDAD: "La verificación de mi identidad",
+    asunto_EMPRESA: "Mi cuenta de empresa",
+    asunto_PRIVACIDAD: "Mis datos personales",
   },
 } as const);

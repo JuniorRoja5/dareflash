@@ -1,3 +1,4 @@
+import { TextoConSoporte } from "@/components/soporte";
 import { ExplicacionBaja, saldoEnPalabras } from "@/components/baja/explicacion-baja";
 import { FormularioBaja, PedirEnlaceBaja } from "@/components/baja/formulario-baja";
 import { Enlace } from "@/components/enlace";
@@ -78,7 +79,10 @@ export default async function BorrarCuentaPage() {
           <div role="alert">
             <h2 className="text-base font-semibold text-text">{t("noSePuedeTitulo")}</h2>
             <p className="mt-2 text-sm text-text-dim">
-              {tapi(`bajaRechazo_${estado?.impide ?? "CUENTA_NO_EXISTE"}`)}
+              <TextoConSoporte
+                texto={tapi(`bajaRechazo_${estado?.impide ?? "CUENTA_NO_EXISTE"}`)}
+                caso="BORRAR_CUENTA"
+              />
             </p>
           </div>
         ) : (

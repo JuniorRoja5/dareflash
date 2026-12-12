@@ -12,6 +12,8 @@
  * Para romperlo: pintar el apartado o el aviso sin mirar la puerta (rojo «apagada»); poner el botón en
  * `principal` (rojo «sin verde»); comparar solo `identidadAprobadaId` sin el entorno (rojo «sandbox»).
  */
+import { rellenarSoporte } from "@/lib/soporte";
+import { EMAIL_SOPORTE_PRUEBA } from "../helpers/soporte-prueba";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -160,6 +162,11 @@ const formPedirCobro = (c: HTMLElement) =>
 const enlaceVerificar = (c: HTMLElement) =>
   [...c.querySelectorAll("a")].find((a) => a.textContent === es.verificacion.verificarMiIdentidad);
 
+/** La frase como se LEE: con la dirección de soporte (enlace) donde va `{soporte}` (PBC). */
+const conSoporte = (frase: string) => rellenarSoporte(frase, EMAIL_SOPORTE_PRUEBA);
+const enlacesQueNoSonSoporte = (e: Element) =>
+  [...e.querySelectorAll("a")].filter((x) => !x.getAttribute("href")?.startsWith("mailto:"));
+
 describe("con la puerta apagada no se pinta nada de verificación", () => {
   it("ni en Editar perfil ni en el monedero, ni siquiera sin verificar", async () => {
     const p = await perfil();
@@ -212,8 +219,10 @@ describe("Editar perfil, con la puerta encendida", () => {
     H.identidad = MENOR;
     const a = apartado(await perfil())!;
     expect(a.dataset["estadoIdentidad"]).toBe("MENOR");
-    expect(a.textContent).toContain(es.api.identidadNoHabilitada);
-    expect(a.querySelector("a")).toBeNull();
+    expect(a.textContent).toContain(conSoporte(es.api.identidadNoHabilitada));
+    // El único enlace es la dirección de soporte (PBC): ningún botón para verificarse.
+    expect(enlacesQueNoSonSoporte(a)).toEqual([]);
+    expect(a.querySelector('a[href^="mailto:"]')).not.toBeNull();
   });
 
   it("aprobada en sandbox con Didit en live → «Sin verificar» (la misma regla que la puerta)", async () => {
@@ -303,8 +312,10 @@ describe("el monedero, con la puerta encendida", () => {
     const c = await monedero();
     const aviso = avisoPrevio(c)!;
     expect(aviso.dataset["avisoPrevioCobro"]).toBe("MENOR");
-    expect(aviso.textContent).toContain(es.api.identidadNoHabilitada);
-    expect(aviso.querySelector("a")).toBeNull();
+    expect(aviso.textContent).toContain(conSoporte(es.api.identidadNoHabilitada));
+    // El único enlace es la dirección de soporte (PBC): ningún botón para verificarse.
+    expect(enlacesQueNoSonSoporte(aviso)).toEqual([]);
+    expect(aviso.querySelector('a[href^="mailto:"]')).not.toBeNull();
     expect(formPedirCobro(c)).toBeNull();
     expect(inputIban(c)).toBeNull();
     expect(botonAnadir(c)).toBeUndefined();

@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoConSoporte } from "@/components/soporte";
 import { useRouter } from "next/navigation";
 import { useNavegar } from "@/components/enlace";
 import { type FormEvent, useState } from "react";
@@ -353,7 +354,8 @@ export function FormularioCampana(props: PropsFormularioCampana) {
         nota={
           error ? (
             <p role="alert" className="text-sm text-alarm">
-              {error}
+              {/* Un tipo de negocio sin revisar pide escribir: la dirección como enlace (PBC). */}
+              <TextoConSoporte texto={error} caso="EMPRESA" />
             </p>
           ) : (
             <p className="text-sm text-text-dim tabular-nums">

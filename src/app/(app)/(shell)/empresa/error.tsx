@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoConSoporte } from "@/components/soporte";
 import { useTextos } from "@/components/textos-provider";
 import { Boton } from "@/components/ui/boton";
 import { Tarjeta } from "@/components/ui/tarjeta";
@@ -27,7 +28,9 @@ export default function ErrorPortal({
   return (
     <Tarjeta className="max-w-prose p-5 lg:p-6" role="alert">
       <h1 className="text-base font-semibold text-text">{t("titulo_empresa")}</h1>
-      <p className="mt-2 text-sm text-text-dim">{t("texto")}</p>
+      <p className="mt-2 text-sm text-text-dim">
+        <TextoConSoporte texto={t("texto")} caso="EMPRESA" />
+      </p>
       <Boton variante="secundario" className="mt-4" onClick={() => retry()}>
         {t("reintentar")}
       </Boton>

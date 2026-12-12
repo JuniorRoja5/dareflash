@@ -110,6 +110,17 @@ const serverSchema = z.object({
    */
   GEOIP_FICHERO: z.string().min(1).default("/srv/geoip/dbip-city-lite.mmdb"),
 
+  /**
+   * EL CORREO DE SOPORTE (PBC, decisión de Junior del 12 dic): la dirección a la que remite cada
+   * «escríbenos» de la app (`{soporte}` en los diccionarios). OBLIGATORIA: varias personas solo pueden
+   * pedir que se borre su cuenta ESCRIBIENDO (el equipo, las empresas, un saldo en revisión, una cuenta
+   * suspendida), y un «escríbenos» sin dirección no les dice adónde. Sin ella el proceso no arranca.
+   *
+   * Sale del SERVIDOR y por petición (`server/soporte`): no es una `NEXT_PUBLIC_*`, así que no se
+   * hornea en la imagen y cambiarla es cambiar el `.env` y reiniciar. El build no la lee.
+   */
+  SOPORTE_EMAIL: z.email("SOPORTE_EMAIL debe ser un correo, p.ej. soporte@example.com"),
+
   // --- Se promueven a obligatorias en su paso (ver comentario de cada una) ---
   /** Paso 8 — cola de trabajos disparada por cron. */
   CRON_SECRET: z.string().min(1).optional(),

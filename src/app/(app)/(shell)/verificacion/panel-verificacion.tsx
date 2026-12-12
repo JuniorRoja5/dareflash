@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoConSoporte } from "@/components/soporte";
 import { useTextos } from "@/components/textos-provider";
 import { Boton } from "@/components/ui/boton";
 import { EmpezarVerificacion } from "@/components/verificacion/empezar-verificacion";
@@ -92,11 +93,19 @@ export function PanelVerificacion({
               </>
             );
           case "sinIntentos":
-            return <Titular>{frases.limite}</Titular>;
+            return (
+              <Titular>
+                <TextoConSoporte texto={frases.limite} caso="IDENTIDAD" />
+              </Titular>
+            );
           case "enRevision":
             return <Titular>{t("enRevision")}</Titular>;
           case "menor":
-            return <Titular>{frases.menor}</Titular>;
+            return (
+              <Titular>
+                <TextoConSoporte texto={frases.menor} caso="IDENTIDAD" />
+              </Titular>
+            );
           case "noDisponible":
             return <Titular>{frases.noDisponible}</Titular>;
           case "comprobando":

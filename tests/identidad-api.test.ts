@@ -52,8 +52,9 @@ describe("rechazoIdentidad", () => {
     expect(es.api.verificacionNoDisponible).toBe(
       "La verificación de identidad no está disponible ahora mismo. Vuelve a intentarlo más tarde.",
     );
+    // Con la dirección de soporte (PBC, 12 dic): `{soporte}` la pone quien pinta (`lib/soporte`).
     expect(es.api.identidadNoHabilitada).toBe(
-      "No podemos dejarte participar en retos con premio ni cobrar. Si crees que es un error, escríbenos.",
+      "No podemos dejarte participar en retos con premio ni cobrar. Si crees que es un error, escríbenos a {soporte}.",
     );
   });
 });

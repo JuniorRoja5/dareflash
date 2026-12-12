@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoConSoporte } from "@/components/soporte";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type SVGProps, useMemo, useState } from "react";
 
@@ -287,7 +288,8 @@ export function MetodosDeCobro({
             <AvisoVerificacion mensaje={error} siguiente="/wallet" />
           ) : error ? (
             <p role="alert" className="text-sm text-alarm">
-              {error}
+              {/* Un IBAN de otra cuenta pide escribir: la dirección como enlace (PBC). */}
+              <TextoConSoporte texto={error} caso="COBRO" />
             </p>
           ) : null}
 

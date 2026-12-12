@@ -6,6 +6,7 @@ import { csvDocumento } from "@/lib/csv";
 import { centimosAImporte } from "@/lib/dinero";
 import type { RangoExport } from "@/lib/rango-export";
 import { descifrarDatoDePago } from "@/server/security/cifrado-pagos";
+import { rellenadorDeSoporte } from "@/server/soporte";
 
 import { ACCION_AJUSTE_SALDO } from "./monedero-admin";
 
@@ -107,6 +108,10 @@ export async function exportarRetiradas(
     select: { id: true, username: true },
   });
   const porId = new Map(usuarios.map((u) => [u.id, u.username]));
+  // El motivo con la dirección de soporte escrita, como lo leyó la persona (`{soporte}`, ver
+  // `lib/soporte`). Sin motivo (null), sigue siendo null.
+  const rellenar = await rellenadorDeSoporte();
+  const fraseConSoporte = (t: string | null) => (t === null ? null : rellenar(t));
 
   const csv = csvDocumento(
     [
@@ -134,7 +139,7 @@ export async function exportarRetiradas(
       // El motivo, como lo lee la persona: la clave no le dice nada a quien cuadra las cuentas.
       f.motivoRechazo === "OTRO"
         ? f.motivoRechazoTexto
-        : (FRASE_RECHAZO[f.motivoRechazo as MotivoRechazo] ?? f.motivoRechazo),
+        : fraseConSoporte(FRASE_RECHAZO[f.motivoRechazo as MotivoRechazo] ?? f.motivoRechazo),
     ]),
   );
 

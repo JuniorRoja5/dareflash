@@ -1,3 +1,4 @@
+import { TextoConSoporte } from "@/components/soporte";
 import { Enlace } from "@/components/enlace";
 
 import { TextosProvider } from "@/components/textos-provider";
@@ -105,7 +106,9 @@ export default async function PaginaNuevaCampana() {
       <div className="df-rise space-y-6">
         {cabecera}
         <Tarjeta className="max-w-prose p-5">
-          <p className="text-sm text-text-dim">{t("tipoNegocioDesconocido")}</p>
+          <p className="text-sm text-text-dim">
+            <TextoConSoporte texto={t("tipoNegocioDesconocido")} caso="EMPRESA" />
+          </p>
         </Tarjeta>
       </div>
     );

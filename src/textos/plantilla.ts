@@ -123,13 +123,20 @@ export function conMarcasConocidas<F extends ConMarcasConocidas<F>>(f: F): F {
   return f;
 }
 
-/** Lo que hay que pasarle a `t` para un texto: sus parámetros (sin `marca`, que la pone `t`). */
+/**
+ * Los huecos que NO se pasan: `{marca}` lo pone `t`, y `{soporte}` (PBC) lo pone quien PINTA la frase —un
+ * enlace en pantalla (`TextoConSoporte`), la dirección en texto en la API y en los correos—. Ver
+ * `lib/soporte`.
+ */
+type NoSePasan = "marca" | "soporte";
+
+/** Lo que hay que pasarle a `t` para un texto: sus parámetros (sin los que `NoSePasan`). */
 export type Parametros<T> = T extends Plural
   ? { n: number } & {
-      [K in Exclude<NombresDe<T["one"]> | NombresDe<T["other"]>, "n" | "marca">]: string;
+      [K in Exclude<NombresDe<T["one"]> | NombresDe<T["other"]>, "n" | NoSePasan>]: string;
     }
   : T extends string
-    ? { [K in Exclude<NombresDe<T>, "marca">]: K extends "n" ? number : string }
+    ? { [K in Exclude<NombresDe<T>, NoSePasan>]: K extends "n" ? number : string }
     : never;
 
 /** ¿Hace falta el segundo argumento? Solo si la plantilla tiene parámetros (o es un plural). */

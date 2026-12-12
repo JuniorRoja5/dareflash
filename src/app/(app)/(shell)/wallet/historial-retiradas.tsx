@@ -2,6 +2,8 @@
 
 import { importeConMoneda } from "@/lib/dinero";
 import { pasosDe, type EstadoRetirada, type RechazoParaMostrar } from "@/lib/retirada";
+import { TextoConSoporte } from "@/components/soporte";
+import { enlazarSoporte } from "@/components/soporte-nodos";
 import { useTextos, useTextosRicos } from "@/components/textos-provider";
 import { nombreMetodo } from "@/textos/cobros";
 import type { FuncionT } from "@/textos/plantilla";
@@ -206,13 +208,19 @@ function Fila({ r }: { r: RetiradaPropia }) {
                 del equipo tal cual, o la frase de su motivo en el idioma de quien mira (P5b3). Las
                 rechazadas de antes de que esto existiera no traen motivo, y entonces se dice lo único
                 cierto —volvió el dinero— sin inventar una razón. */}
-            {r.motivoRechazo
-              ? tr(
+            {/* Las frases que piden escribir llevan la dirección de soporte como enlace (PBC). */}
+            {r.motivoRechazo ? (
+              enlazarSoporte(
+                tr(
                   "conMotivo",
                   { resaltado: { className: "text-text" } },
                   { motivo: fraseDelRechazo(t, r.motivoRechazo) },
-                )
-              : t("sinMotivo")}
+                ),
+                "COBRO",
+              )
+            ) : (
+              <TextoConSoporte texto={t("sinMotivo")} caso="COBRO" />
+            )}
           </p>
         ) : null}
       </div>
