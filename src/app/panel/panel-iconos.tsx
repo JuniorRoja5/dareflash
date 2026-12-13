@@ -153,6 +153,18 @@ const Verificaciones: Icono = (p) => (
   </Svg>
 );
 
+/**
+ * AUDITORÍA (PQA) — una lista con una lupa: «repasar lo que se hizo». Distinto de la bandeja de
+ * Propuestas (algo que llega para decidir): aquí no se decide nada, se lee.
+ */
+const Auditoria: Icono = (p) => (
+  <Svg {...p}>
+    <path d="M5 6h10M5 10h7M5 14h4" />
+    <circle cx="15.5" cy="15.5" r="3.5" />
+    <path d="m18 18 3 3" />
+  </Svg>
+);
+
 /** Icono por `href` de sección. Fuente única para la barra lateral. */
 export const ICONO_SECCION: Record<string, Icono> = {
   "/panel": Resumen,
@@ -168,4 +180,5 @@ export const ICONO_SECCION: Record<string, Icono> = {
   "/panel/verificaciones": Verificaciones,
   "/panel/ranking": Ranking,
   "/panel/notificaciones": Notificaciones,
+  "/panel/auditoria": Auditoria,
 };

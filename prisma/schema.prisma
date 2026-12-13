@@ -1344,12 +1344,16 @@ model AuditLog {
   metadata   Json?
   createdAt  DateTime @default(now())
 
-  @@index([actorId])
+  /// Keyset de la auditoria del panel filtrada por QUIEN (PQA). Empieza por `actorId`, asi que
+  /// sirve tambien a cualquier busqueda por actor sola (sustituye al `[actorId]` de antes).
+  @@index([actorId, createdAt, id])
   @@index([targetType, targetId])
-  /// Keyset del historial de una ACCION concreta (hoy, los ajustes de saldo del panel). Sin el,
-  /// filtrar por `action` recorre la tabla entera — y esta crece con TODO lo que hace el panel,
-  /// asi que el recorrido empeora cada dia que pasa.
+  /// Keyset del historial de una ACCION concreta (los ajustes de saldo, y la auditoria del panel
+  /// filtrada por accion). Sin el, filtrar por `action` recorre la tabla entera — y esta crece con
+  /// TODO lo que hace el panel, asi que el recorrido empeora cada dia que pasa.
   @@index([action, createdAt, id])
+  /// Keyset de la auditoria del panel SIN filtro (PQA): la tabla entera, de la mas reciente atras.
+  @@index([createdAt, id])
 }
 
 // ============================================================================

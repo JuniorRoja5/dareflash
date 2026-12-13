@@ -119,7 +119,11 @@ export function limitesDeExport(ahora: Date): { minDesde: string; dias: number }
   return { minDesde: diaIso(entero), dias: EXPORT_ANTIGUEDAD_MAX_DIAS };
 }
 
-function resolverSinTope(
+/**
+ * Lo mismo SIN el tope de antigüedad: para MIRAR (la auditoría del panel, PQA), no para sacar datos.
+ * El tope existe porque un export se lleva filas fuera; leer la auditoría en pantalla no saca nada.
+ */
+export function resolverSinTope(
   entrada: { preset: PresetExport; desde?: string | null; hasta?: string | null },
   ahora: Date,
 ): ResultadoRango {

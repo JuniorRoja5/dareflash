@@ -570,6 +570,8 @@ describe("censo del servicio: lo que opera sobre UNA empresa recibe su `empresaI
     solicitudDelPanel: "panel",
     contarSolicitudesReto: "panel",
     listarSolicitudesReto: "panel",
+    // PQA: los títulos para nombrar una propuesta en la auditoría del panel.
+    titulosDePropuestas: "panel",
     aprobarSolicitudReto: "panel",
     marcarPagoRecibido: "panel",
     nombreLogoPropuesta: "clave",

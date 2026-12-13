@@ -860,6 +860,20 @@ export async function limpiarLogosDescartados(
 // ---------------------------------------------------------------------------------------------------
 
 /** La clave del aviso de caducidad: UNO por propuesta, aunque el barrido pase cien veces. */
+/**
+ * LOS TÍTULOS DE UNAS PROPUESTAS, por id (PQA): lo único que la auditoría del panel necesita de una
+ * propuesta para nombrarla («Propuesta «…»»). Vive aquí porque la tabla solo la lee este servicio
+ * (`empresa-retos` lo vigila): el panel pregunta por aquí en vez de leerla.
+ */
+export async function titulosDePropuestas(db: Db, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const filas = await db.retoSolicitud.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, title: true },
+  });
+  return new Map(filas.map((f) => [f.id, f.title]));
+}
+
 export function claveAvisoCaducada(solicitudId: string): string {
   return `reto-caducada:${solicitudId}`;
 }

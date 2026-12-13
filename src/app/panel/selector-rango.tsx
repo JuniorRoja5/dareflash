@@ -25,6 +25,13 @@ import { ETIQUETA_PRESET, PRESETS_EXPORT, type PresetExport } from "@/lib/rango-
  * │ fecha ni el número. El recorte del servidor sigue siendo la barrera; esto es el aviso.       │
  * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  */
+const clasePreset = (pulsado: boolean) =>
+  `min-h-[34px] rounded-full border px-3 text-sm transition-colors duration-150 ease-mechanical disabled:opacity-40 ${
+    pulsado
+      ? "border-action bg-action/10 font-medium text-text"
+      : "border-line text-text-dim hover:bg-raised hover:text-text"
+  }`;
+
 export function SelectorRango({
   preset,
   desde,
@@ -35,6 +42,7 @@ export function SelectorRango({
   minDesde,
   dias,
   deshabilitado = false,
+  todo,
 }: {
   preset: PresetExport;
   desde: string;
@@ -42,11 +50,19 @@ export function SelectorRango({
   onPreset: (p: PresetExport) => void;
   onDesde: (v: string) => void;
   onHasta: (v: string) => void;
-  /** El primer día que se puede exportar (`AAAA-MM-DD`), de `limitesDeExport` en el servidor. */
-  minDesde: string;
+  /**
+   * El primer día que se puede exportar (`AAAA-MM-DD`), de `limitesDeExport` en el servidor. Sin él
+   * (la auditoría, PQA: mirar no tiene tope de antigüedad) no hay `min` ni línea del tope.
+   */
+  minDesde?: string;
   /** El tope en días, de la misma llamada: el número de la línea de ayuda. */
-  dias: number;
+  dias?: number;
   deshabilitado?: boolean;
+  /**
+   * Un botón «Todo» delante de los presets (la auditoría: sin filtro de fechas). Activo, ningún preset
+   * sale pulsado. Los export no lo llevan: un export siempre tiene rango.
+   */
+  todo?: { activo: boolean; alPulsar: () => void };
 }) {
   const t = useTextos("exportarPanel");
   return (
@@ -57,24 +73,33 @@ export function SelectorRango({
         </legend>
 
         <div role="group" className="mt-2 flex flex-wrap gap-2">
-          {PRESETS_EXPORT.map((p) => (
+          {todo ? (
             <button
-              key={p}
               type="button"
-              aria-pressed={preset === p}
-              onClick={() => onPreset(p)}
-              className={`min-h-[34px] rounded-full border px-3 text-sm transition-colors duration-150 ease-mechanical disabled:opacity-40 ${
-                preset === p
-                  ? "border-action bg-action/10 font-medium text-text"
-                  : "border-line text-text-dim hover:bg-raised hover:text-text"
-              }`}
+              aria-pressed={todo.activo}
+              onClick={todo.alPulsar}
+              className={clasePreset(todo.activo)}
             >
-              {ETIQUETA_PRESET[p]}
+              Todo
             </button>
-          ))}
+          ) : null}
+          {PRESETS_EXPORT.map((p) => {
+            const pulsado = !todo?.activo && preset === p;
+            return (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={pulsado}
+                onClick={() => onPreset(p)}
+                className={clasePreset(pulsado)}
+              >
+                {ETIQUETA_PRESET[p]}
+              </button>
+            );
+          })}
         </div>
 
-        {preset === "custom" ? (
+        {!todo?.activo && preset === "custom" ? (
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <label className="text-2xs tracking-widest text-text-dim uppercase">
               Desde
@@ -99,9 +124,11 @@ export function SelectorRango({
             {/* El "hasta" INCLUYE ese día, y se dice: es la diferencia entre exportar marzo entero
                 y dejarse el día 31, que nadie nota hasta que falta una fila en la factura. */}
             <p className="text-2xs text-text-dim">Las dos fechas entran en el rango.</p>
-            <p data-limite-export className="basis-full text-2xs text-text-dim">
-              {t("limite", { n: dias })}
-            </p>
+            {dias !== undefined ? (
+              <p data-limite-export className="basis-full text-2xs text-text-dim">
+                {t("limite", { n: dias })}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </fieldset>

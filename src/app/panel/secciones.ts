@@ -135,6 +135,16 @@ export const SECCIONES_PANEL: SeccionPanel[] = [
     fase: null,
     rol: "ADMIN",
   },
+  {
+    href: "/panel/auditoria",
+    label: "Auditoría",
+    descripcion:
+      "Lo que ha hecho cada persona del equipo en el panel, y lo que ha hecho el sistema solo, de lo más reciente atrás.",
+    fase: null,
+    // ADMIN (PQA): es la vigilancia del propio equipo, moderadores incluidos. Quien es vigilado no
+    // tiene por qué leer el registro que lo vigila.
+    rol: "ADMIN",
+  },
 ];
 
 /**

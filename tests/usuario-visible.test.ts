@@ -141,6 +141,10 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/anuncios.ts#listarAnuncios": "panel",
   "src/server/services/anuncios.ts#inspeccionarNotificaciones": "panel",
   "src/server/services/aviso-cuenta-existente.ts#avisarCuentaExistente": "alta (sin enumeración)",
+  // PQA: la auditoría del panel — quién actuó y a quién se refiere cada línea (handle o «Cuenta
+  // eliminada»), y el equipo para su filtro.
+  "src/server/services/auditoria-panel.ts#listarAuditoria": "panel",
+  "src/server/services/auditoria-panel.ts#equipoDelPanel": "panel",
   "src/server/services/boost-admin.ts#fichaBoost": "panel",
   "src/server/services/boost-admin.ts#destacadosPanel": "panel",
   "src/server/services/cambio-email.ts#solicitarCambioEmail": "la propia sesión",
