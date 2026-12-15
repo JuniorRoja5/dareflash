@@ -22,6 +22,9 @@
 import { falso } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+/** El enlace de los correos de un cobro resuelto (PQA-1): cualquier origen de prueba. */
+const APP_URL_PRUEBA = "https://plataforma.test";
+
 // ESTE TEST NO ES DE LA PUERTA DE IDENTIDAD (PV3b): prueba las métricas del panel con la puerta APAGADA a propósito,
 // como era cuando se escribió. La puerta encendida la fijan `identidad-encendida` y los `identidad-*`.
 vi.mock("@/config/constants", async (original) => ({
@@ -257,13 +260,24 @@ describe("metricasDinero", () => {
     const c = await retirada(5_000, 3); // llega a PAID
     const d = await retirada(6_000, 4); // se rechaza: el dinero vuelve al monedero
 
-    await transicionarRetirada(prisma, { retiradaId: b, adminId: admin, hasta: "APPROVED" });
+    await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: b,
+      adminId: admin,
+      hasta: "APPROVED",
+    });
     for (const hasta of ["APPROVED", "PROCESSING", "PAID"] as const) {
-      await transicionarRetirada(prisma, { retiradaId: c, adminId: admin, hasta });
+      await transicionarRetirada(prisma, {
+        appUrl: APP_URL_PRUEBA,
+        retiradaId: c,
+        adminId: admin,
+        hasta,
+      });
     }
     // Rechazar EXIGE un motivo desde que existe la lista cerrada: sin él la transición no pasa y
     // esta fixture se quedaría con dos pendientes en vez de una.
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: d,
       adminId: admin,
       hasta: "REJECTED",

@@ -26,7 +26,11 @@
  */
 import "server-only";
 
-import type { ReportTargetModerable } from "@/config/constants";
+import {
+  type ReportReason,
+  type ReportTargetModerable,
+  VALORES_REPORT_REASON,
+} from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { Db } from "@/server/db/types";
 
@@ -57,6 +61,29 @@ async function cerrarDenuncias(
 }
 
 /**
+ * EL MOTIVO MÁS REPETIDO entre las denuncias ABIERTAS de un objeto (PQA-1), para decirle a la persona
+ * por qué se retiró su participación. En un empate gana el primero del catálogo
+ * (`VALORES_REPORT_REASON`): una regla fija, no el orden en que respondió la base de datos. `null` si no
+ * hay ninguna abierta.
+ */
+async function motivoDeLasDenuncias(
+  tx: Db,
+  objeto: { targetType: ReportTargetModerable; targetId: string },
+): Promise<ReportReason | null> {
+  const grupos = await tx.report.groupBy({
+    by: ["reason"],
+    where: { targetType: objeto.targetType, targetId: objeto.targetId, status: "OPEN" },
+    _count: { _all: true },
+  });
+  let mejor: { motivo: ReportReason; n: number } | null = null;
+  for (const m of VALORES_REPORT_REASON) {
+    const n = grupos.find((g) => g.reason === m)?._count._all ?? 0;
+    if (n > 0 && (!mejor || n > mejor.n)) mejor = { motivo: m, n };
+  }
+  return mejor?.motivo ?? null;
+}
+
+/**
  * RETIRAR lo denunciado. Oculta el contenido y cierra sus denuncias, todo junto.
  */
 export async function retirarPorModeracion(
@@ -77,8 +104,10 @@ export async function retirarPorModeracion(
       await levantarAutoOcultoEnTx(tx, objeto);
       let cambiado = false;
       if (video.submission) {
-        // Con participación: la vía que ya existía, que arrastra la Submission y su motivo.
-        const { retirada } = await retirarParticipacionEnTx(tx, video.submission.id);
+        // Con participación: la vía que ya existía, que arrastra la Submission y su motivo. El
+        // motivo de las denuncias abiertas, ANTES de cerrarlas, va en el aviso a la persona (PQA-1).
+        const motivo = await motivoDeLasDenuncias(tx, objeto);
+        const { retirada } = await retirarParticipacionEnTx(tx, video.submission.id, motivo);
         cambiado = retirada && video.status !== "REMOVED";
       } else {
         // Suelto: se oculta el vídeo y nada más. El objeto en Bunny se conserva.

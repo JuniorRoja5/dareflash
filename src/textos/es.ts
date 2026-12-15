@@ -286,6 +286,18 @@ export const es = conMarcasConocidas({
     titularRechazado: "No hemos podido aceptar tu cuenta bancaria",
     ibanDesligado:
       "Hemos retirado de tu monedero la cuenta bancaria terminada en {pista}. Si no lo esperabas, escríbenos a {soporte}.",
+    // Un cobro resuelto (PQA-1): campana y correo. `{importe}` con su moneda y `{motivo}` (la frase de
+    // `cobros.rechazo_*`, o lo que escribió el equipo) los pone `componerAviso` en el idioma de quien lee.
+    cobroRechazado:
+      "Hemos rechazado tu cobro de {importe} y el importe ha vuelto entero a tu monedero. {motivo}",
+    cobroDevuelto:
+      "La transferencia de tu cobro de {importe} no llegó y el importe ha vuelto entero a tu monedero. {motivo}",
+    cobroPagado: "Hemos enviado la transferencia de tu cobro de {importe} a tu cuenta bancaria.",
+    // Moderación retiró tu participación (PQA-1), solo en la campana. Qué pasa y qué puede hacer.
+    participacionRetirada:
+      "Hemos retirado tu participación en «{reto}» por moderación y ya no puedes volver a participar en ese reto. Si crees que es un error, escríbenos a {soporte}.",
+    participacionRetiradaMotivo:
+      "Hemos retirado tu participación en «{reto}» por moderación ({motivo}) y ya no puedes volver a participar en ese reto. Si crees que es un error, escríbenos a {soporte}.",
     /**
      * Un aviso que no se sabe pintar (un `tipo` de otra versión, `datos` incompletos): antes se
      * omitía; ahora se dice que hay algo, sin inventar qué, y se anota en el log.
@@ -2655,6 +2667,10 @@ export const es = conMarcasConocidas({
     titular_rechazadoCuerpo:
       "El titular tiene que ser la misma persona que verificó su identidad. Puedes añadir otra cuenta a tu nombre.",
     titular_cta: "Ir a mi monedero",
+    // Un cobro resuelto (PQA-1): el asunto. El cuerpo es la frase del aviso (`avisos.cobro*`).
+    cobro_rechazadoAsunto: "Hemos rechazado tu cobro de {importe}",
+    cobro_devueltoAsunto: "Tu cobro de {importe} ha vuelto a tu monedero",
+    cobro_pagadoAsunto: "Hemos enviado tu cobro de {importe}",
   },
   /**
    * EL ASUNTO DEL CORREO A SOPORTE (PBC), uno por caso (`CASOS_SOPORTE`, lib/soporte): sale en el `mailto:`

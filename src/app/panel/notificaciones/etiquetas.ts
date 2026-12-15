@@ -22,4 +22,8 @@ export const ETIQUETA_TIPO: Record<TipoNotificacion, string> = {
   TITULAR_APROBADO: "Titular bancario aprobado",
   TITULAR_RECHAZADO: "Titular bancario rechazado",
   IBAN_DESLIGADO: "Cuenta bancaria desligada",
+  COBRO_RECHAZADO: "Cobro rechazado",
+  COBRO_DEVUELTO: "Cobro devuelto",
+  COBRO_PAGADO: "Cobro pagado",
+  PARTICIPACION_RETIRADA: "Participación retirada por moderación",
 };

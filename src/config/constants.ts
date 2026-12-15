@@ -1589,6 +1589,13 @@ export const VALORES_TIPO_NOTIFICACION = [
   // El admin ha desligado una cuenta bancaria de esta cuenta (PV4 · F2). Uno por DESLIGADO (su
   // `AuditLog`): el mismo IBAN se puede volver a ligar y volver a desligar.
   "IBAN_DESLIGADO",
+  // Un cobro resuelto (PQA-1): rechazado antes de transferir, DEVUELTO (la transferencia rebotó) o
+  // pagado. Uno por RETIRADA y tipo: una retirada acaba UNA vez (sus estados finales son finales).
+  "COBRO_RECHAZADO",
+  "COBRO_DEVUELTO",
+  "COBRO_PAGADO",
+  // Moderación retiró tu participación (PQA-1). Uno por PARTICIPACIÓN; solo en la campana.
+  "PARTICIPACION_RETIRADA",
 ] as const;
 export type TipoNotificacion = (typeof VALORES_TIPO_NOTIFICACION)[number];
 
@@ -1609,6 +1616,10 @@ export const VALORES_REF_NOTIFICACION = [
   "METODO_PAGO",
   // Una fila de `AuditLog` (PV4): el desligado de un IBAN, que no tiene otra fila propia.
   "AUDITORIA",
+  // Una retirada (`Withdrawal`, PQA-1): su resolución.
+  "RETIRADA",
+  // Una participación (`Submission`, PQA-1): su retirada por moderación.
+  "SUBMISSION",
 ] as const;
 export type RefNotificacion = (typeof VALORES_REF_NOTIFICACION)[number];
 

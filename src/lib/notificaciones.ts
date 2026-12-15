@@ -16,10 +16,15 @@ import { z } from "zod";
 
 import type { es } from "@/textos/es";
 
-import { type VideoFailureReason } from "@/config/constants";
-import { VideoFailureReasonSchema } from "@/config/esquemas";
+import { type ReportReason, type VideoFailureReason } from "@/config/constants";
+import {
+  MotivoRechazoSchema,
+  ReportReasonSchema,
+  VideoFailureReasonSchema,
+} from "@/config/esquemas";
 
 import { enlaceComentario } from "./enlace-comentario";
+import type { RechazoParaMostrar } from "./retirada";
 import { NIVELES, type ClaveNivel } from "./niveles";
 
 const Id = z.string().min(1).max(191);
@@ -33,6 +38,23 @@ const RetoFoto = z.object({
 export type RetoFoto = z.infer<typeof RetoFoto>;
 
 const ClavesNivel = NIVELES.map((n) => n.clave) as [ClaveNivel, ...ClaveNivel[]];
+
+/** Un importe en céntimos y su moneda (ISO 4217): lo formatea quien compone, en su idioma. */
+const Importe = {
+  importeCents: z.number().int().positive(),
+  moneda: z.string().regex(/^[A-Z]{3}$/),
+};
+
+/**
+ * EL PORQUÉ DE UN COBRO NO PAGADO, como DATO (`RechazoParaMostrar`, la misma forma que lee el
+ * monedero): la clave de la lista, el texto que escribió el equipo con «Otro», o desconocido. La frase
+ * la pone quien compone, en el idioma de quien lee (`cobros.rechazo_*`).
+ */
+const MotivoCobro = z.discriminatedUnion("tipo", [
+  z.object({ tipo: z.literal("motivo"), motivo: MotivoRechazoSchema }).strict(),
+  z.object({ tipo: z.literal("texto"), texto: z.string().min(1).max(500) }).strict(),
+  z.object({ tipo: z.literal("desconocido") }).strict(),
+]);
 
 /**
  * Un aviso VÁLIDO, por tipo. Unión DISCRIMINADA: el `refType` y la forma de `datos` van atados al tipo,
@@ -166,6 +188,34 @@ export const AvisoSchema = z.discriminatedUnion("tipo", [
     refType: z.literal("AUDITORIA"),
     refId: Id,
     datos: z.object({ pista: z.string().min(1).max(16) }).strict(),
+  }),
+  // Un cobro resuelto (PQA-1). Apuntan a la RETIRADA. El importe y, si no se pagó, el porqué: lo que
+  // la persona necesita saber sin abrir el monedero. Nada del destino (ni la pista).
+  z.object({
+    tipo: z.literal("COBRO_RECHAZADO"),
+    refType: z.literal("RETIRADA"),
+    refId: Id,
+    datos: z.object({ ...Importe, motivo: MotivoCobro }).strict(),
+  }),
+  z.object({
+    tipo: z.literal("COBRO_DEVUELTO"),
+    refType: z.literal("RETIRADA"),
+    refId: Id,
+    datos: z.object({ ...Importe, motivo: MotivoCobro }).strict(),
+  }),
+  z.object({
+    tipo: z.literal("COBRO_PAGADO"),
+    refType: z.literal("RETIRADA"),
+    refId: Id,
+    datos: z.object(Importe).strict(),
+  }),
+  // Moderación retiró tu participación (PQA-1). Apunta a la PARTICIPACIÓN. El motivo es el de las
+  // denuncias que se cerraron con la retirada (el más repetido), o `null` si no lo hay.
+  z.object({
+    tipo: z.literal("PARTICIPACION_RETIRADA"),
+    refType: z.literal("SUBMISSION"),
+    refId: Id,
+    datos: z.object({ reto: RetoFoto, motivo: ReportReasonSchema.nullable() }).strict(),
   }),
 ]);
 export type Aviso = z.infer<typeof AvisoSchema>;
@@ -340,6 +390,49 @@ export function avisoIbanDesligado(auditoriaId: string, pista: string): Aviso {
   return { tipo: "IBAN_DESLIGADO", refType: "AUDITORIA", refId: auditoriaId, datos: { pista } };
 }
 
+/**
+ * UN COBRO RESUELTO (PQA-1): rechazado, devuelto (la transferencia rebotó) o pagado. La clave es la
+ * RETIRADA y el tipo: una retirada termina UNA vez, así que repetir la transición no avisa dos veces.
+ */
+export type AvisoCobro = Extract<
+  Aviso,
+  { tipo: "COBRO_RECHAZADO" | "COBRO_DEVUELTO" | "COBRO_PAGADO" }
+>;
+
+export function avisoCobroResuelto(
+  input: { retiradaId: string; importeCents: number; moneda: string } & (
+    { resultado: "PAGADO" } | { resultado: "RECHAZADO" | "DEVUELTO"; motivo: RechazoParaMostrar }
+  ),
+): AvisoCobro {
+  const base = { importeCents: input.importeCents, moneda: input.moneda };
+  if (input.resultado === "PAGADO") {
+    return { tipo: "COBRO_PAGADO", refType: "RETIRADA", refId: input.retiradaId, datos: base };
+  }
+  return {
+    tipo: input.resultado === "DEVUELTO" ? "COBRO_DEVUELTO" : "COBRO_RECHAZADO",
+    refType: "RETIRADA",
+    refId: input.retiradaId,
+    datos: { ...base, motivo: input.motivo },
+  };
+}
+
+/**
+ * Moderación retiró tu participación (PQA-1). Uno por PARTICIPACIÓN. «Otro motivo» no dice nada a quien
+ * lo lee, así que viaja como sin motivo.
+ */
+export function avisoParticipacionRetirada(input: {
+  submissionId: string;
+  reto: RetoFoto;
+  motivo: ReportReason | null;
+}): Aviso {
+  return {
+    tipo: "PARTICIPACION_RETIRADA",
+    refType: "SUBMISSION",
+    refId: input.submissionId,
+    datos: { reto: input.reto, motivo: input.motivo === "OTRO" ? null : input.motivo },
+  };
+}
+
 export function avisoContenidoAutoOculto(input: {
   targetType: "VIDEO" | "COMMENT";
   targetId: string;
@@ -363,7 +456,20 @@ type Avisos = (typeof es)["avisos"];
 
 /** La frase de un aviso: una clave del espacio `avisos`, una de la pantalla de subida, o un texto ya escrito. */
 export type FraseAviso =
-  | { espacio: "avisos"; clave: keyof Avisos & string; params?: Record<string, string | number> }
+  | {
+      espacio: "avisos";
+      clave: keyof Avisos & string;
+      params?: Record<string, string | number>;
+      /**
+       * PQA-1: valores que dependen del IDIOMA de quien lee y que por eso no se resuelven aquí (esta
+       * función es pura y sin idioma): un importe con su moneda (`{importe}`), el porqué de un cobro
+       * (`{motivo}`, `cobros.rechazo_*`) y el motivo de una denuncia (`{motivo}`, `denunciar.motivo_*`).
+       * Los pone `componerAviso`.
+       */
+      importe?: { cents: number; moneda: string };
+      motivoCobro?: RechazoParaMostrar;
+      motivoDenuncia?: ReportReason;
+    }
   /** Los dos fallos de un vídeo que ya dice la pantalla de subida: una frase, UNA clave. */
   | { espacio: "subida"; clave: "estado_demasiado-largo" | "estado_fallo-codificacion" }
   /** El bloqueo de identidad (menor): la MISMA frase que da la API al participar o cobrar. */
@@ -442,6 +548,44 @@ export function datosDeAviso(
       return ok(
         { espacio: "avisos", clave: "ibanDesligado", params: { pista: a.datos.pista } },
         "/wallet",
+      );
+    // Los cobros (PQA-1), al monedero: es donde está el historial y el saldo devuelto.
+    case "COBRO_RECHAZADO":
+    case "COBRO_DEVUELTO":
+      return ok(
+        {
+          espacio: "avisos",
+          clave: a.tipo === "COBRO_DEVUELTO" ? "cobroDevuelto" : "cobroRechazado",
+          importe: { cents: a.datos.importeCents, moneda: a.datos.moneda },
+          motivoCobro: a.datos.motivo,
+        },
+        "/wallet",
+      );
+    case "COBRO_PAGADO":
+      return ok(
+        {
+          espacio: "avisos",
+          clave: "cobroPagado",
+          importe: { cents: a.datos.importeCents, moneda: a.datos.moneda },
+        },
+        "/wallet",
+      );
+    // Al reto: es donde se ve que ya no está y que no se puede volver a participar.
+    case "PARTICIPACION_RETIRADA":
+      return ok(
+        a.datos.motivo
+          ? {
+              espacio: "avisos",
+              clave: "participacionRetiradaMotivo",
+              params: { reto: a.datos.reto.titulo },
+              motivoDenuncia: a.datos.motivo,
+            }
+          : {
+              espacio: "avisos",
+              clave: "participacionRetirada",
+              params: { reto: a.datos.reto.titulo },
+            },
+        enlaceReto(a.datos.reto),
       );
     case "VIDEO_FALLIDO":
       return ok(fraseFallo(a.datos.motivo), "/crear");

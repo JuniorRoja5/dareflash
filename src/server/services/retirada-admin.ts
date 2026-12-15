@@ -10,6 +10,7 @@ import {
   esDevolucion,
   ibanCompletoVisible,
   normalizarReferenciaPago,
+  rechazoParaMostrar,
   siguientesEstados,
   transicionValida,
   validarMotivoRechazo,
@@ -18,7 +19,13 @@ import {
 import { nombreVerificadoEnUnaLinea } from "@/lib/titular-coincide";
 import { descifrarDatoDePago, descifrarNombreVerificado } from "@/server/security/cifrado-pagos";
 
+import { avisoCobroResuelto } from "@/lib/notificaciones";
+import { idiomaDelDestinatario } from "@/server/email/correo";
+import { enqueueEmail } from "@/server/email/send";
+
+import { correoCobroResuelto } from "./avisos-cobro";
 import { applyWallet } from "./ledger";
+import { emitirAviso } from "./notificaciones";
 
 /**
  * EL PANEL DE RETIRADAS — ver la cola y moverla de estado.
@@ -86,6 +93,9 @@ export async function transicionarRetirada(
      * transición sería un número de pago colgando de un cobro que no se ha pagado.
      */
     referencia?: string | null;
+    /** Para el enlace del correo que avisa a la persona (PQA-1). Lo pasa la ruta (`env.APP_URL`). */
+    appUrl: string;
+    ahora?: Date;
   },
 ): Promise<ResultadoTransicion> {
   const fila = await db.withdrawal.findUnique({
@@ -144,54 +154,113 @@ export async function transicionarRetirada(
   // └────────────────────────────────────────────────────────────────────────────────────────────┘
   // Y la guarda de la carrera: solo gana quien encuentra la fila TODAVÍA en el estado de partida.
   // Dos admins pulsando a la vez — uno "aprobar", otro "rechazar" — y solo uno escribe.
-  const movida = await db.withdrawal.updateMany({
-    where: { id: fila.id, status: desde },
-    data: {
-      status: input.hasta,
-      procesadaPorId: input.adminId,
-      procesadaEn: new Date(),
-      ...(rechazando
-        ? {
-            motivoRechazo: input.motivo,
-            // Solo el motivo libre guarda texto: el resto lo deja en `null` explícitamente, para
-            // que un rechazo que antes fue "OTRO" y ahora es otra cosa no arrastre su frase.
-            motivoRechazoTexto:
-              input.motivo === MOTIVO_RECHAZO_LIBRE ? (input.motivoTexto ?? "").trim() : null,
-          }
-        : {}),
-      ...(pagando ? { referenciaPago: ref.referencia } : {}),
-    },
+  //
+  // ESTADO, TRAZA Y AVISO EN UNA TRANSACCIÓN (PQA-1): o se mueve y queda todo —la fila, su traza, el
+  // aviso y el correo encolado— o no queda nada. Si el proceso muere después del reembolso, el
+  // reintento encuentra la fila en su estado de partida y hace las tres cosas juntas.
+  const movida = await db.$transaction(async (tx) => {
+    const r = await tx.withdrawal.updateMany({
+      where: { id: fila.id, status: desde },
+      data: {
+        status: input.hasta,
+        procesadaPorId: input.adminId,
+        procesadaEn: new Date(),
+        ...(rechazando
+          ? {
+              motivoRechazo: input.motivo,
+              // Solo el motivo libre guarda texto: el resto lo deja en `null` explícitamente, para
+              // que un rechazo que antes fue "OTRO" y ahora es otra cosa no arrastre su frase.
+              motivoRechazoTexto:
+                input.motivo === MOTIVO_RECHAZO_LIBRE ? (input.motivoTexto ?? "").trim() : null,
+            }
+          : {}),
+        ...(pagando ? { referenciaPago: ref.referencia } : {}),
+      },
+    });
+    if (r.count === 0) return false;
+
+    // LA TRAZA. Es dinero: quién, cuándo y de qué estado a cuál. Los DATOS DE PAGO no entran aquí —
+    // un `AuditLog` se lee, se exporta y se copia; un IBAN dentro sería una fuga por la puerta de
+    // atrás, y además no hace falta para auditar una transición.
+    await tx.auditLog.create({
+      data: {
+        actorId: input.adminId,
+        action: "WITHDRAWAL_TRANSITION",
+        targetType: "WITHDRAWAL",
+        targetId: fila.id,
+        metadata: {
+          desde,
+          hasta: input.hasta,
+          userId: fila.userId,
+          amountCents: fila.amountCents,
+          devueltoCents,
+          // El motivo también en la traza: es la decisión que se tomó sobre el dinero de alguien.
+          ...(rechazando ? { motivo: input.motivo, motivoTexto: input.motivoTexto ?? null } : {}),
+          // PQA-1: si fue una DEVOLUCIÓN (la transferencia rebotó) y no un rechazo, y la referencia
+          // de la transferencia al pagarla. Ninguna de las dos es un dato personal.
+          ...(esDevolucion(desde, input.hasta) ? { devolucion: true } : {}),
+          ...(pagando ? { referencia: ref.referencia } : {}),
+        },
+      },
+    });
+
+    // EL AVISO A LA PERSONA (PQA-1): solo cuando el cobro TERMINA —rechazado, devuelto o pagado—;
+    // aceptar y «en proceso» son pasos internos. Campana y correo, en su idioma, uno por retirada y
+    // resultado (la clave del aviso y la del correo salen de la retirada).
+    const aviso = avisoDeTransicion({
+      retiradaId: fila.id,
+      importeCents: fila.amountCents,
+      moneda: fila.currency,
+      desde,
+      hasta: input.hasta,
+      motivo: input.motivo ?? null,
+      motivoTexto: input.motivoTexto ?? null,
+    });
+    if (aviso) {
+      await emitirAviso(tx, fila.userId, aviso);
+      const persona = await tx.user.findUnique({
+        where: { id: fila.userId },
+        select: { email: true, idioma: true, deletedAt: true },
+      });
+      if (persona?.email && persona.deletedAt === null) {
+        const idioma = idiomaDelDestinatario(persona.idioma);
+        await enqueueEmail(
+          tx,
+          correoCobroResuelto(idioma, { email: persona.email, appUrl: input.appUrl }, aviso),
+          {
+            idempotencyKey: `cobro-resuelto:${fila.id}:${aviso.tipo}`,
+            runAt: input.ahora ?? new Date(),
+          },
+        );
+      }
+    }
+    return true;
   });
-  if (movida.count === 0) {
+  if (!movida) {
     return { ok: false, rechazo: "TRANSICION_INVALIDA", estado: desde, devueltoCents };
   }
 
-  // LA TRAZA. Es dinero: quién, cuándo y de qué estado a cuál. Los DATOS DE PAGO no entran aquí —
-  // un `AuditLog` se lee, se exporta y se copia; un IBAN dentro sería una fuga por la puerta de
-  // atrás, y además no hace falta para auditar una transición.
-  await db.auditLog.create({
-    data: {
-      actorId: input.adminId,
-      action: "WITHDRAWAL_TRANSITION",
-      targetType: "WITHDRAWAL",
-      targetId: fila.id,
-      metadata: {
-        desde,
-        hasta: input.hasta,
-        userId: fila.userId,
-        amountCents: fila.amountCents,
-        devueltoCents,
-        // El motivo también en la traza: es la decisión que se tomó sobre el dinero de alguien.
-        ...(rechazando ? { motivo: input.motivo, motivoTexto: input.motivoTexto ?? null } : {}),
-        // PQA-1: si fue una DEVOLUCIÓN (la transferencia rebotó) y no un rechazo, y la referencia
-        // de la transferencia al pagarla. Ninguna de las dos es un dato personal.
-        ...(esDevolucion(desde, input.hasta) ? { devolucion: true } : {}),
-        ...(pagando ? { referencia: ref.referencia } : {}),
-      },
-    },
-  });
-
   return { ok: true, rechazo: null, estado: input.hasta, devueltoCents };
+}
+
+/** El aviso de una transición, o `null` si no termina el cobro (aceptar, «en proceso»). */
+function avisoDeTransicion(e: {
+  retiradaId: string;
+  importeCents: number;
+  moneda: string;
+  desde: EstadoRetirada;
+  hasta: EstadoRetirada;
+  motivo: string | null;
+  motivoTexto: string | null;
+}) {
+  const base = { retiradaId: e.retiradaId, importeCents: e.importeCents, moneda: e.moneda };
+  if (e.hasta === "PAID") return avisoCobroResuelto({ ...base, resultado: "PAGADO" });
+  if (e.hasta !== "REJECTED") return null;
+  return avisoCobroResuelto({
+    ...base,
+    resultado: esDevolucion(e.desde, e.hasta) ? "DEVUELTO" : "RECHAZADO",
+    motivo: rechazoParaMostrar(e.motivo, e.motivoTexto) ?? { tipo: "desconocido" },
+  });
 }
 
 /**

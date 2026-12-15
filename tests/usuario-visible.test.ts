@@ -184,6 +184,8 @@ const PRIVADAS: Record<string, string> = {
   // PQA-1: mira si la cuenta está borrada para NO dar el IBAN completo (una borrada no lo da nunca).
   "src/server/services/retirada-admin.ts#ibanCompletoDeRetirada": "panel",
   "src/server/services/retirada-admin.ts#listarRetiradas": "panel",
+  // PQA-1: al resolver un cobro, el panel lee correo e idioma del dueño para avisarle a él.
+  "src/server/services/retirada-admin.ts#transicionarRetirada": "panel",
   "src/server/services/retirada.ts#solicitarRetirada": "la propia sesión",
   // PRS: el script de rotación de PAGOS_SECRET lee los nombres cifrados para recifrarlos.
   "src/server/services/rotacion-pagos.ts#leerNombresCifrados": "interno (script)",

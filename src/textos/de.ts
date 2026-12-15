@@ -224,6 +224,16 @@ export const de = conMarcasConocidas({
     titularRechazado: "Wir konnten dein Bankkonto nicht annehmen",
     ibanDesligado:
       "Wir haben das Bankkonto mit der Endung {pista} aus deiner Wallet entfernt. Wenn du das nicht erwartet hast, schreib uns an {soporte}.",
+    cobroRechazado:
+      "Wir haben deine Auszahlung über {importe} abgelehnt, und der ganze Betrag ist wieder in deiner Wallet. {motivo}",
+    cobroDevuelto:
+      "Die Überweisung deiner Auszahlung über {importe} ist nicht angekommen, und der ganze Betrag ist wieder in deiner Wallet. {motivo}",
+    cobroPagado:
+      "Wir haben die Überweisung deiner Auszahlung über {importe} an dein Bankkonto geschickt.",
+    participacionRetirada:
+      "Wir haben deinen Beitrag in „{reto}“ nach einer Moderation entfernt, und du kannst bei dieser Challenge nicht mehr mitmachen. Wenn du das für einen Fehler hältst, schreib uns an {soporte}.",
+    participacionRetiradaMotivo:
+      "Wir haben deinen Beitrag in „{reto}“ nach einer Moderation entfernt ({motivo}), und du kannst bei dieser Challenge nicht mehr mitmachen. Wenn du das für einen Fehler hältst, schreib uns an {soporte}.",
     generico: "Du hast eine neue Benachrichtigung.",
   },
   reinicioDiario: {
@@ -2358,6 +2368,9 @@ export const de = conMarcasConocidas({
     titular_rechazadoCuerpo:
       "Der Kontoinhaber muss dieselbe Person sein, die ihre Identität bestätigt hat. Du kannst ein anderes Konto auf deinen Namen hinzufügen.",
     titular_cta: "Zu meiner Wallet",
+    cobro_rechazadoAsunto: "Wir haben deine Auszahlung über {importe} abgelehnt",
+    cobro_devueltoAsunto: "Deine Auszahlung über {importe} ist wieder in deiner Wallet",
+    cobro_pagadoAsunto: "Wir haben deine Auszahlung über {importe} geschickt",
   },
   soporte: {
     asunto_GENERAL: "Hilfe zu meinem {marca}-Konto",

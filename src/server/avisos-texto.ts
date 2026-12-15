@@ -13,6 +13,7 @@
  */
 import "server-only";
 
+import { importeConMoneda } from "@/lib/dinero";
 import type { IdiomaDeTextos } from "@/lib/idioma-ruta";
 import { IDIOMA_PSEUDO } from "@/lib/idioma-ruta";
 import { datosDeAviso, type ContextoTexto } from "@/lib/notificaciones";
@@ -52,5 +53,27 @@ export function componerAviso(
     c: string,
     p?: Record<string, string | number>,
   ) => string;
-  return { texto: t(f.clave, "params" in f ? f.params : undefined), href: r.href, valido: true };
+  const params: Record<string, string | number> = { ...("params" in f ? f.params : {}) };
+  // PQA-1: lo que depende del idioma de quien lee (ver `FraseAviso`).
+  if ("importe" in f && f.importe) {
+    params.importe = importeConMoneda(f.importe.cents, formato, f.importe.moneda);
+  }
+  if ("motivoCobro" in f && f.motivoCobro) {
+    const m = f.motivoCobro;
+    const tc = crearT(d.cobros, formato);
+    params.motivo =
+      m.tipo === "texto"
+        ? m.texto
+        : m.tipo === "motivo"
+          ? tc(`rechazo_${m.motivo}`)
+          : tc("rechazoDesconocido");
+  }
+  if ("motivoDenuncia" in f && f.motivoDenuncia) {
+    params.motivo = crearT(d.denunciar, formato)(`motivo_${f.motivoDenuncia}`);
+  }
+  return {
+    texto: t(f.clave, Object.keys(params).length > 0 ? params : undefined),
+    href: r.href,
+    valido: true,
+  };
 }

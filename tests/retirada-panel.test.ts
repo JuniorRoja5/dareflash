@@ -16,6 +16,9 @@
 import { falso } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+/** El enlace de los correos de un cobro resuelto (PQA-1): cualquier origen de prueba. */
+const APP_URL_PRUEBA = "https://plataforma.test";
+
 // ESTE TEST NO ES DE LA PUERTA DE IDENTIDAD (PV3b): prueba las retiradas en el panel con la puerta APAGADA a propósito,
 // como era cuando se escribió. La puerta encendida la fijan `identidad-encendida` y los `identidad-*`.
 vi.mock("@/config/constants", async (original) => ({
@@ -113,7 +116,12 @@ describe("la máquina de estados", () => {
   it("el camino normal: PENDING -> APPROVED -> PROCESSING -> PAID", async () => {
     const id = await pedir();
     for (const hasta of ["APPROVED", "PROCESSING", "PAID"] as const) {
-      const r = await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta });
+      const r = await transicionarRetirada(prisma, {
+        appUrl: APP_URL_PRUEBA,
+        retiradaId: id,
+        adminId,
+        hasta,
+      });
       expect(r.ok, `no dejó ir a ${hasta}`).toBe(true);
       expect(await estadoDe(id)).toBe(hasta);
     }
@@ -121,7 +129,12 @@ describe("la máquina de estados", () => {
 
   it("PENDING -> PAID directo se rechaza: se saltaría la revisión del destino", async () => {
     const id = await pedir();
-    const r = await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "PAID" });
+    const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "PAID",
+    });
     expect(r.ok).toBe(false);
     expect(r.rechazo).toBe("TRANSICION_INVALIDA");
     expect(await estadoDe(id)).toBe("PENDING");
@@ -130,12 +143,18 @@ describe("la máquina de estados", () => {
   it("una PAGADA es final: no se puede tocar", async () => {
     const id = await pedir();
     for (const hasta of ["APPROVED", "PROCESSING", "PAID"] as const) {
-      await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta });
+      await transicionarRetirada(prisma, {
+        appUrl: APP_URL_PRUEBA,
+        retiradaId: id,
+        adminId,
+        hasta,
+      });
     }
     for (const hasta of ["APPROVED", "PROCESSING", "PAID", "REJECTED"] as const) {
       // Con motivo SOLO al rechazar: en el resto, mandarlo es un rechazo aparte (`TEXTO_SOBRA`), y
       // lo que este caso mide es que el estado final no se mueve, no esa otra regla.
       const r = await transicionarRetirada(prisma, {
+        appUrl: APP_URL_PRUEBA,
         retiradaId: id,
         adminId,
         hasta,
@@ -149,6 +168,7 @@ describe("la máquina de estados", () => {
   it("una RECHAZADA es final: y eso es lo que impide devolver el dinero dos veces", async () => {
     const id = await pedir(7500);
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -157,6 +177,7 @@ describe("la máquina de estados", () => {
     const antes = await saldo();
 
     const otra = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -179,6 +200,7 @@ describe("la máquina de estados", () => {
     // └───────────────────────────────────────────────────────────────────────────────────────────┘
     const id = await pedir(7500);
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -188,6 +210,7 @@ describe("la máquina de estados", () => {
 
     await prisma.withdrawal.update({ where: { id }, data: { status: "PENDING" } });
     const otra = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -202,6 +225,7 @@ describe("la máquina de estados", () => {
 
   it("una retirada que no existe no se mueve", async () => {
     const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: "no-existe",
       adminId,
       hasta: "APPROVED",
@@ -216,6 +240,7 @@ describe("rechazar es lo ÚNICO que mueve dinero", () => {
     expect(await saldo(), "el dinero no había salido al pedir").toBe(0);
 
     const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -233,8 +258,14 @@ describe("rechazar es lo ÚNICO que mueve dinero", () => {
 
   it("rechazar una APROBADA también devuelve", async () => {
     const id = await pedir(6000);
-    await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "APPROVED" });
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "APPROVED",
+    });
+    await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -246,7 +277,12 @@ describe("rechazar es lo ÚNICO que mueve dinero", () => {
   it("aceptar, poner en proceso y finalizar NO mueven el saldo", async () => {
     const id = await pedir(7500);
     for (const hasta of ["APPROVED", "PROCESSING", "PAID"] as const) {
-      const r = await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta });
+      const r = await transicionarRetirada(prisma, {
+        appUrl: APP_URL_PRUEBA,
+        retiradaId: id,
+        adminId,
+        hasta,
+      });
       expect(r.devueltoCents, `${hasta} movió dinero`).toBe(0);
       expect(await saldo(), `${hasta} movió el saldo`).toBe(0);
     }
@@ -263,7 +299,12 @@ describe("rechazar exige decir por qué", () => {
   it("sin motivo no se rechaza, y el dinero NO se mueve", async () => {
     const id = await pedir(7500);
 
-    const r = await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "REJECTED" });
+    const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "REJECTED",
+    });
 
     expect(r.ok).toBe(false);
     expect(r.rechazo).toBe("MOTIVO_OBLIGATORIO");
@@ -278,6 +319,7 @@ describe("rechazar exige decir por qué", () => {
   it("«Otro» sin texto tampoco, y tampoco mueve nada", async () => {
     const id = await pedir(7500);
     const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -293,6 +335,7 @@ describe("rechazar exige decir por qué", () => {
     // la persona diciéndole por qué le rechazaron algo que no le rechazaron.
     const id = await pedir();
     const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "APPROVED",
@@ -305,6 +348,7 @@ describe("rechazar exige decir por qué", () => {
   it("MOTIVO Y ESTADO SE ESCRIBEN JUNTOS: no hay rechazada sin razón", async () => {
     const id = await pedir(7500);
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -323,6 +367,7 @@ describe("rechazar exige decir por qué", () => {
     const TEXTO = "El banco nos devolvió la transferencia sin decir por qué";
     const id = await pedir(6000);
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -341,6 +386,7 @@ describe("rechazar exige decir por qué", () => {
     const { misRetiradas } = await import("../src/server/services/retirada");
     const id = await pedir(7500);
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -358,6 +404,7 @@ describe("rechazar exige decir por qué", () => {
     const { misRetiradas } = await import("../src/server/services/retirada");
     const id = await pedir(7500);
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -375,6 +422,7 @@ describe("rechazar exige decir por qué", () => {
       const { misRetiradas } = await import("../src/server/services/retirada");
       const id = await pedir(7500);
       await transicionarRetirada(prisma, {
+        appUrl: APP_URL_PRUEBA,
         retiradaId: id,
         adminId,
         hasta: "REJECTED",
@@ -392,6 +440,7 @@ describe("rechazar exige decir por qué", () => {
   it("el motivo también queda en la TRAZA: es la decisión que se tomó sobre su dinero", async () => {
     const id = await pedir(7500);
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -407,8 +456,18 @@ describe("rechazar exige decir por qué", () => {
 describe("la traza de cada transición", () => {
   it("una línea por movimiento, con quién, de dónde y a dónde", async () => {
     const id = await pedir();
-    await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "APPROVED" });
-    await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "PROCESSING" });
+    await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "APPROVED",
+    });
+    await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "PROCESSING",
+    });
 
     const lineas = await prisma.auditLog.findMany({
       where: { action: "WITHDRAWAL_TRANSITION", targetId: id },
@@ -424,7 +483,12 @@ describe("la traza de cada transición", () => {
 
   it("una transición RECHAZADA no deja traza: no pasó nada", async () => {
     const id = await pedir();
-    await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "PAID" });
+    await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "PAID",
+    });
     expect(await prisma.auditLog.count({ where: { action: "WITHDRAWAL_TRANSITION" } })).toBe(0);
   });
 
@@ -440,7 +504,12 @@ describe("la traza de cada transición", () => {
     // │ en la traza es el DATO, en cualquiera de sus formas.                                      │
     // └───────────────────────────────────────────────────────────────────────────────────────────┘
     const id = await pedir();
-    await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "APPROVED" });
+    await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "APPROVED",
+    });
     const traza = JSON.stringify(await prisma.auditLog.findMany({ where: { targetId: id } }));
     expect(traza, "el IBAN en claro está en la traza").not.toContain(IBAN_OK);
     expect(traza, "los nombres de los campos de pago están en la traza").not.toMatch(
@@ -463,17 +532,32 @@ describe("la cola del panel", () => {
     const id = await pedir();
     expect((await listarRetiradas(prisma)).items[0]!.siguientes).toEqual(["APPROVED", "REJECTED"]);
 
-    await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "APPROVED" });
+    await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "APPROVED",
+    });
     expect((await listarRetiradas(prisma)).items[0]!.siguientes).toEqual([
       "PROCESSING",
       "REJECTED",
     ]);
 
-    await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "PROCESSING" });
+    await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "PROCESSING",
+    });
     // PQA-1: desde EN PROCESO también se puede DEVOLVER (la transferencia rebotó).
     expect((await listarRetiradas(prisma)).items[0]!.siguientes).toEqual(["PAID", "REJECTED"]);
 
-    await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "PAID" });
+    await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "PAID",
+    });
     expect((await listarRetiradas(prisma)).items[0]!.siguientes, "una pagada ofrece algo").toEqual(
       [],
     );

@@ -222,6 +222,15 @@ export const en = conMarcasConocidas({
     titularRechazado: "We couldn't accept your bank account",
     ibanDesligado:
       "We've removed the bank account ending in {pista} from your wallet. If you didn't expect this, write to us at {soporte}.",
+    cobroRechazado:
+      "We rejected your {importe} payout and the full amount is back in your wallet. {motivo}",
+    cobroDevuelto:
+      "The transfer for your {importe} payout didn't arrive, and the full amount is back in your wallet. {motivo}",
+    cobroPagado: "We've sent the transfer for your {importe} payout to your bank account.",
+    participacionRetirada:
+      "We removed your entry in “{reto}” after moderation, and you can't enter that challenge again. If you think this is a mistake, write to us at {soporte}.",
+    participacionRetiradaMotivo:
+      "We removed your entry in “{reto}” after moderation ({motivo}), and you can't enter that challenge again. If you think this is a mistake, write to us at {soporte}.",
     generico: "You have a new notification.",
   },
   reinicioDiario: {
@@ -2284,6 +2293,9 @@ export const en = conMarcasConocidas({
     titular_rechazadoCuerpo:
       "The account holder has to be the same person who verified their identity. You can add another account in your name.",
     titular_cta: "Go to my wallet",
+    cobro_rechazadoAsunto: "We rejected your {importe} payout",
+    cobro_devueltoAsunto: "Your {importe} payout is back in your wallet",
+    cobro_pagadoAsunto: "We've sent your {importe} payout",
   },
   soporte: {
     asunto_GENERAL: "Help with my {marca} account",

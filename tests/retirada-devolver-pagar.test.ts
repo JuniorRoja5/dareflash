@@ -15,6 +15,9 @@
 import { falso } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+/** El enlace de los correos de un cobro resuelto (PQA-1): cualquier origen de prueba. */
+const APP_URL_PRUEBA = "https://plataforma.test";
+
 vi.mock("@/config/constants", async (original) => ({
   ...(await original<typeof import("@/config/constants")>()),
   VERIFICACION_IDENTIDAD_EXIGIDA: false,
@@ -79,10 +82,24 @@ async function pedir(cents = 7500): Promise<string> {
 async function enProceso(cents = 7500): Promise<string> {
   const id = await pedir(cents);
   expect(
-    (await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "APPROVED" })).ok,
+    (
+      await transicionarRetirada(prisma, {
+        appUrl: APP_URL_PRUEBA,
+        retiradaId: id,
+        adminId,
+        hasta: "APPROVED",
+      })
+    ).ok,
   ).toBe(true);
   expect(
-    (await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "PROCESSING" })).ok,
+    (
+      await transicionarRetirada(prisma, {
+        appUrl: APP_URL_PRUEBA,
+        retiradaId: id,
+        adminId,
+        hasta: "PROCESSING",
+      })
+    ).ok,
   ).toBe(true);
   return id;
 }
@@ -104,6 +121,7 @@ describe("devolver al usuario (desde EN PROCESO)", () => {
     expect(await saldo(), "el dinero no salió al pedir").toBe(0);
 
     const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -133,6 +151,7 @@ describe("devolver al usuario (desde EN PROCESO)", () => {
   it("la reconciliación sigue cuadrando después: ningún descuadre en la pasada general", async () => {
     const devuelta = await enProceso(7500);
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: devuelta,
       adminId,
       hasta: "REJECTED",
@@ -141,7 +160,12 @@ describe("devolver al usuario (desde EN PROCESO)", () => {
     });
     // Y otra pagada al lado, para que la pasada mire una cuenta con los dos caminos.
     const pagada = await enProceso(5000);
-    await transicionarRetirada(prisma, { retiradaId: pagada, adminId, hasta: "PAID" });
+    await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: pagada,
+      adminId,
+      hasta: "PAID",
+    });
 
     expect(await saldo()).toBe(7500);
     expect(await pasadaGeneral(prisma)).toEqual([]);
@@ -149,7 +173,12 @@ describe("devolver al usuario (desde EN PROCESO)", () => {
 
   it("sin motivo no devuelve nada: MOTIVO_OBLIGATORIO y sigue EN PROCESO", async () => {
     const id = await enProceso();
-    const r = await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "REJECTED" });
+    const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "REJECTED",
+    });
     expect(r.rechazo).toBe("MOTIVO_OBLIGATORIO");
     expect(await saldo()).toBe(0);
     expect((await fila(id)).status).toBe("PROCESSING");
@@ -157,7 +186,13 @@ describe("devolver al usuario (desde EN PROCESO)", () => {
 
   it("dos veces: la segunda no pasa, y el dinero vuelve UNA vez", async () => {
     const id = await enProceso(7500);
-    const una = { retiradaId: id, adminId, hasta: "REJECTED" as const, motivo: "DATOS_BANCARIOS" };
+    const una = {
+      appUrl: APP_URL_PRUEBA,
+      retiradaId: id,
+      adminId,
+      hasta: "REJECTED" as const,
+      motivo: "DATOS_BANCARIOS",
+    };
     expect((await transicionarRetirada(prisma, una)).ok).toBe(true);
     expect((await transicionarRetirada(prisma, una)).rechazo).toBe("TRANSICION_INVALIDA");
     expect(await saldo()).toBe(7500);
@@ -166,6 +201,7 @@ describe("devolver al usuario (desde EN PROCESO)", () => {
   it("un rechazo ANTES de transferir no se marca como devolución", async () => {
     const id = await pedir();
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "REJECTED",
@@ -179,6 +215,7 @@ describe("marcar como pagada, con referencia opcional", () => {
   it("guarda la referencia, la enseña la lista del panel y va en la traza", async () => {
     const id = await enProceso();
     const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "PAID",
@@ -193,6 +230,7 @@ describe("marcar como pagada, con referencia opcional", () => {
   it("sin referencia (o en blanco): pagada igual, con la referencia vacía", async () => {
     const id = await enProceso();
     await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "PAID",
@@ -206,6 +244,7 @@ describe("marcar como pagada, con referencia opcional", () => {
   it("una referencia en otra transición: REFERENCIA_SOBRA, y no se mueve nada", async () => {
     const id = await pedir();
     const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "APPROVED",
@@ -218,6 +257,7 @@ describe("marcar como pagada, con referencia opcional", () => {
   it("demasiado larga: REFERENCIA_LARGA, y sigue EN PROCESO", async () => {
     const id = await enProceso();
     const r = await transicionarRetirada(prisma, {
+      appUrl: APP_URL_PRUEBA,
       retiradaId: id,
       adminId,
       hasta: "PAID",

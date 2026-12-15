@@ -27,6 +27,8 @@ import {
   avisoResultadoIdentidad,
   avisoTitularRevisado,
   avisoIbanDesligado,
+  avisoCobroResuelto,
+  avisoParticipacionRetirada,
   avisoVerificacionRegistro,
   avisoTop20,
   avisoVideoFallido,
@@ -89,6 +91,27 @@ const UNO_DE_CADA: Aviso[] = [
   avisoTitularRevisado("pm1", "APROBADO"),
   avisoTitularRevisado("pm1", "RECHAZADO"),
   avisoIbanDesligado("al1", "1332"),
+  // Los cobros resueltos y la participación retirada por moderación (PQA-1).
+  avisoCobroResuelto({
+    retiradaId: "w1",
+    importeCents: 7500,
+    moneda: "USD",
+    resultado: "RECHAZADO",
+    motivo: { tipo: "motivo", motivo: "DATOS_BANCARIOS" },
+  }),
+  avisoCobroResuelto({
+    retiradaId: "w1",
+    importeCents: 7500,
+    moneda: "USD",
+    resultado: "DEVUELTO",
+    motivo: { tipo: "texto", texto: "La cuenta está cerrada" },
+  }),
+  avisoCobroResuelto({ retiradaId: "w1", importeCents: 7500, moneda: "USD", resultado: "PAGADO" }),
+  avisoParticipacionRetirada({
+    submissionId: "s1",
+    reto: { titulo: "Reto", codigo: "abc123", slug: "reto" },
+    motivo: "SPAM",
+  }),
 ];
 /** El texto de los anuncios vive en `Announcement`: se une por refId al pintar. */
 const TEXTOS_ANUNCIO = new Map([["a1", "Mantenimiento programado el sábado por la mañana."]]);
@@ -192,6 +215,11 @@ describe("la unión de tipos", () => {
         "TITULAR_APROBADO",
         "TITULAR_RECHAZADO",
         "IBAN_DESLIGADO",
+        // Los cobros resueltos y la participación retirada por moderación (PQA-1).
+        "COBRO_RECHAZADO",
+        "COBRO_DEVUELTO",
+        "COBRO_PAGADO",
+        "PARTICIPACION_RETIRADA",
       ].sort(),
     );
     const inventado = { tipo: "COMENTARIO_RECIBIDO", refType: "ANUNCIO", refId: "x", datos: {} };

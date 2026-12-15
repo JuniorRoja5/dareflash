@@ -53,7 +53,7 @@ const MENSAJE: Record<string, string> = {
  * LOS DATOS DE PAGO NO VUELVEN EN LA RESPUESTA. El panel ya los tiene de la lista; repetirlos aquí
  * sería un sitio más por el que viaja un IBAN, a cambio de nada.
  */
-export const POST = mutatingRoute(async (req, { prisma }) => {
+export const POST = mutatingRoute(async (req, { prisma, env }) => {
   const { requireRole } = await import("@/server/auth/rbac");
   const { rolDeRuta } = await import("@/app/panel/secciones");
   const { getCurrentUser } = await import("@/server/auth/current-user");
@@ -77,6 +77,9 @@ export const POST = mutatingRoute(async (req, { prisma }) => {
     motivo: cuerpo.data.motivo ?? null,
     motivoTexto: cuerpo.data.motivoTexto ?? null,
     referencia: cuerpo.data.referencia ?? null,
+    // PQA-1: para el enlace del correo que avisa a la persona. Por petición, nunca en el módulo.
+    appUrl: env.APP_URL,
+    ahora: new Date(),
   });
 
   if (!r.ok) {

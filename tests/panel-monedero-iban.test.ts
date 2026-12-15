@@ -21,6 +21,9 @@ import { falso } from "./helpers/valores-falsos";
 import type { ReactNode } from "react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+/** El enlace de los correos de un cobro resuelto (PQA-1): cualquier origen de prueba. */
+const APP_URL_PRUEBA = "https://plataforma.test";
+
 vi.mock("@/config/constants", async (original) => ({
   ...(await original<typeof import("@/config/constants")>()),
   VERIFICACION_IDENTIDAD_EXIGIDA: false,
@@ -109,6 +112,7 @@ async function pedir(cents = 7500): Promise<string> {
 
 const mover = (id: string, hasta: "APPROVED" | "PROCESSING" | "PAID" | "REJECTED") =>
   transicionarRetirada(prisma, {
+    appUrl: APP_URL_PRUEBA,
     retiradaId: id,
     adminId,
     hasta,

@@ -13,6 +13,10 @@ import { type MotivoIdentidad, SELECT_IDENTIDAD } from "@/lib/identidad-verifica
 import { puedeParticiparPorNivel } from "@/lib/nivel-reto";
 import type { Db } from "@/server/db/types";
 import type { PrismaClient } from "@/generated/prisma/client";
+import type { ReportReason } from "@/config/constants";
+import { avisoParticipacionRetirada } from "@/lib/notificaciones";
+
+import { emitirAviso } from "./notificaciones";
 
 export type ModoParticipacion = "primera" | "reemplazo" | "bloqueada";
 
@@ -311,18 +315,44 @@ export async function retirarParticipacion(
 export async function retirarParticipacionEnTx(
   tx: Db,
   submissionId: string,
+  /**
+   * PQA-1: el motivo para el AVISO a la persona —el de las denuncias que se cierran con la retirada—,
+   * o `null` si no lo hay (la retirada desde la lista de participaciones del panel no tiene).
+   */
+  motivo: ReportReason | null = null,
 ): Promise<{ retirada: boolean }> {
   const sub = await tx.submission.findUnique({
     where: { id: submissionId },
-    select: { videoId: true },
+    select: {
+      videoId: true,
+      userId: true,
+      challenge: { select: { title: true, publicCode: true, slug: true } },
+    },
   });
   if (!sub) return { retirada: false };
   // El MOTIVO se graba junto al estado: es lo que hace que el bloqueo posterior sea cierto y no una
   // deducción. Sin esto, esta retirada sería indistinguible de que el dueño borrara su vídeo.
-  await tx.submission.updateMany({
+  const cambio = await tx.submission.updateMany({
     where: { id: submissionId, status: { not: "REMOVED" } },
     data: { status: "REMOVED", retiradaMotivo: "MODERACION", retiradaEn: new Date() },
   });
+  // EL AVISO (PQA-1), solo si de verdad se retiró ahora: repetir la retirada no avisa otra vez (y la
+  // clave del aviso, la participación, tampoco lo dejaría). En la MISMA transacción que la retirada.
+  if (cambio.count > 0) {
+    await emitirAviso(
+      tx,
+      sub.userId,
+      avisoParticipacionRetirada({
+        submissionId,
+        reto: {
+          titulo: sub.challenge.title,
+          codigo: sub.challenge.publicCode,
+          slug: sub.challenge.slug,
+        },
+        motivo,
+      }),
+    );
+  }
   // El Video tambien REMOVED (quita del feed/perfil). NO se encola borrado en Bunny: se preserva.
   await tx.video.updateMany({
     where: { id: sub.videoId, status: { not: "REMOVED" } },
