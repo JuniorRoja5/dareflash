@@ -2,13 +2,14 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { soloMirar } from "@/lib/solo-mirar";
+import { USERNAME_MAX_URL } from "@/server/puerta-recurso";
 
 import { PerfilVista } from "../../perfil/perfil-vista";
 
 export const dynamic = "force-dynamic";
 
 /** El username de la URL, validado. Un valor absurdo -> 404 (no se consulta la BD con basura). */
-const ParamsSchema = z.object({ username: z.string().min(1).max(64) });
+const ParamsSchema = z.object({ username: z.string().min(1).max(USERNAME_MAX_URL) });
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
@@ -30,10 +31,11 @@ export default async function PerfilPublicoPage({
   const { username } = parsed.data;
 
   const { prisma } = await import("@/server/db/client");
-  const { perfilPublicoPorUsername } = await import("@/server/services/perfil");
+  // La MISMA consulta que ya hizo la puerta del armazon (`cache()` por peticion): no se repite.
+  const { perfilDeLaPeticion } = await import("@/server/puerta-recurso");
   const { firmarReproduccion } = await import("@/server/services/reproduccion-servidor");
 
-  const perfil = await perfilPublicoPorUsername(prisma, username);
+  const perfil = await perfilDeLaPeticion(username);
   if (!perfil) notFound();
 
   // La marca VIP, DESPUÉS de saber que el perfil existe: preguntarla antes gastaría una consulta

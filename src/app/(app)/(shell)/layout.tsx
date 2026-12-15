@@ -20,6 +20,12 @@ import { BarraSuperior } from "./barra-superior";
  * dinamico por peticion; el build sin env no se toca (cookies/DB son de request, no de build).
  */
 export default async function ShellLayout({ children }: { children: ReactNode }) {
+  // PRIMERO la puerta del recurso (PQA): un perfil que no existe tiene que salir con 404, y por debajo
+  // de aqui el `loading.tsx` del armazon ya habria mandado el 200. Fuera de las rutas que vigila no
+  // consulta nada; dentro, comparte la consulta con la pagina (ver `puerta-recurso`).
+  const { puertaDelRecurso } = await import("@/server/puerta-recurso");
+  await puertaDelRecurso();
+
   const { getCurrentUser } = await import("@/server/auth/current-user");
   const user = await getCurrentUser();
 
