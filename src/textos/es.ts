@@ -655,9 +655,10 @@ export const es = conMarcasConocidas({
     demasiados: "Demasiados intentos. Espera un momento antes de volver a probar.",
     noSePudo: "No se pudo enviar el enlace. Revisa el correo y reinténtalo.",
     sinConexion: "No se pudo conectar. Inténtalo de nuevo más tarde.",
+    /** El titular del aviso. `hecho` va debajo y NO lo repite (PQA: salía dos veces). */
     revisaCorreo: "Revisa tu correo.",
     hecho:
-      "Si esa cuenta existe, te hemos enviado un enlace para restablecer la contraseña. Revisa tu correo. El enlace caduca en 30 minutos.",
+      "Si esa cuenta existe, te hemos enviado un enlace para restablecer la contraseña. El enlace caduca en 30 minutos.",
     enviando: "Enviando…",
     enviar: "Enviar enlace",
   },
@@ -694,7 +695,12 @@ export const es = conMarcasConocidas({
       "Tu cuenta no tiene contraseña porque entras con Google. Te mandamos un enlace a {email} y lo confirmas desde allí.",
     enviarEnlace: "Mandarme el enlace",
     enviando: "Enviando…",
+    /** Desde Ajustes, con sesión: la cuenta es la de quien lo pide, así que se puede afirmar. */
     enlaceEnviado: "Te hemos mandado el enlace. Caduca en 30 minutos.",
+    /** Desde `/borrar-cuenta`, SIN sesión: no revela si el correo tiene cuenta (PQA). Es la MISMA
+     *  frase que responde la API (`api.bajaEnlaceEnviado`); un test exige que coincidan. */
+    enlaceEnviadoSiExiste:
+      "Si hay una cuenta con ese correo, te hemos mandado un enlace para borrarla. Caduca en 30 minutos.",
     noSePuedeTitulo: "Ahora mismo no se puede borrar",
     demasiados: "Demasiados intentos. Espera unos minutos y vuelve a probar.",
     ocupado: "El servicio está ocupado. Reinténtalo en unos segundos.",
@@ -2717,5 +2723,15 @@ export const es = conMarcasConocidas({
     objeto_export: "Una exportación",
     objeto_yaNoExiste: "Ya no existe",
     objeto_ninguno: "Sin objeto",
+  },
+  /**
+   * LO QUE ESPERA AL EQUIPO EN EL PANEL (PQA): la insignia de la cabecera y la de cada sección. El panel
+   * se pinta siempre en castellano (`IDIOMA_PANEL`), pero las frases viven aquí para que el plural salga
+   * del mismo mecanismo que el resto («1 cosa espera», no «1 cosas esperan»).
+   */
+  panelPendientes: {
+    total: { one: "{n} cosa espera una decisión", other: "{n} cosas esperan una decisión" },
+    palabra: { one: "pendiente", other: "pendientes" },
+    seccion: { one: "{n} pendiente en {seccion}", other: "{n} pendientes en {seccion}" },
   },
 } as const);

@@ -58,6 +58,8 @@ vi.mock("@/textos/servidor", async () => {
     textosRicos: async (n: Exclude<keyof typeof es, "__idioma">) => crearTRico(es[n], "es"),
     textosParaCliente: (_idioma: string, ns: readonly (keyof typeof es)[]) => corte(ns),
     textosClienteDeLaPeticion: async (ns: readonly (keyof typeof es)[]) => corte(ns),
+    // El idioma DADO (el del equipo en el panel, PQA): aquí el castellano, como todo lo demás.
+    textosEnIdioma: (n: Exclude<keyof typeof es, "__idioma">) => crearT(es[n], "es"),
   };
 });
 

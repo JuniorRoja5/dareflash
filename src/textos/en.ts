@@ -531,7 +531,7 @@ export const en = conMarcasConocidas({
     sinConexion: "We couldn't connect. Try again later.",
     revisaCorreo: "Check your email.",
     hecho:
-      "If that account exists, we've sent you a link to reset your password. Check your email. The link expires in 30 minutes.",
+      "If that account exists, we've sent you a link to reset your password. The link expires in 30 minutes.",
     enviando: "Sending…",
     enviar: "Send link",
   },
@@ -564,6 +564,8 @@ export const en = conMarcasConocidas({
     enviarEnlace: "Send me the link",
     enviando: "Sending…",
     enlaceEnviado: "We've sent you the link. It expires in 30 minutes.",
+    enlaceEnviadoSiExiste:
+      "If there's an account with that email, we've sent you a link to delete it. It expires in 30 minutes.",
     noSePuedeTitulo: "It can't be deleted right now",
     demasiados: "Too many attempts. Wait a few minutes and try again.",
     ocupado: "The service is busy. Try again in a few seconds.",
@@ -2340,5 +2342,10 @@ export const en = conMarcasConocidas({
     objeto_export: "An export",
     objeto_yaNoExiste: "No longer exists",
     objeto_ninguno: "No object",
+  },
+  panelPendientes: {
+    total: { one: "{n} item awaits a decision", other: "{n} items await a decision" },
+    palabra: { one: "pending", other: "pending" },
+    seccion: { one: "{n} pending in {seccion}", other: "{n} pending in {seccion}" },
   },
 } as const satisfies Diccionario<typeof es>);

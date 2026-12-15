@@ -19,7 +19,17 @@ import { seccionActiva, seccionesPara } from "./secciones";
  * el layout). No la calcula esta barra: es un componente de cliente, y la cifra tiene que salir de la
  * MISMA consulta que la cola de la sección, que vive en el servidor.
  */
-export function PanelNav({ rol, pendientes }: { rol: string; pendientes: PendientesPanel }) {
+export function PanelNav({
+  rol,
+  pendientes,
+  etiquetasSeccion,
+}: {
+  rol: string;
+  pendientes: PendientesPanel;
+  /** Lo que lee un lector de pantalla en cada insignia, por `href`, YA con su plural: lo compone el
+   *  layout (servidor), porque los diccionarios no llegan a un componente de cliente. */
+  etiquetasSeccion: Readonly<Record<string, string>>;
+}) {
   const pathname = usePathname();
   // Lo que se enseña sale de la MISMA lista que aplica el guard de cada página (`secciones.ts`): así
   // la barra no puede ofrecer una sección que luego responde 404.
@@ -55,7 +65,7 @@ export function PanelNav({ rol, pendientes }: { rol: string; pendientes: Pendien
             <span className="ml-auto pl-1">
               <InsigniaPendientes
                 n={pendientesDeSeccion(s.href, pendientes, rol)}
-                etiqueta={`${pendientesDeSeccion(s.href, pendientes, rol)} pendientes en ${s.label}`}
+                etiqueta={etiquetasSeccion[s.href] ?? s.label}
               />
             </span>
           </Link>

@@ -8,6 +8,7 @@ import { ESPACIOS_PANEL } from "@/textos/espacios";
 import { textosParaCliente } from "@/textos/servidor";
 import { totalPendientes } from "@/lib/pendientes-panel";
 
+import { frasesPendientes } from "./frases-pendientes";
 import { InsigniaPendientes } from "./insignia-pendientes";
 import { PanelNav } from "./panel-nav";
 import { protegerPanel } from "./panel-guard";
@@ -50,6 +51,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   ]);
   const nombre = fila ? nombreMostrado(fila.displayName, fila.username) : "Cuenta";
   const total = totalPendientes(pendientes, quienMira.role);
+  // Las frases de las insignias, con su plural (PQA: decía «1 cosas esperan una decisión»).
+  const frases = frasesPendientes(quienMira.role, pendientes);
 
   return (
     // EL PANEL ES OSCURO SIEMPRE, aunque el sitio público esté en claro: `data-theme="dark"` vuelve a
@@ -75,9 +78,9 @@ export default async function PanelLayout({ children }: { children: ReactNode })
               data-pendientes-total={total}
               className="flex items-center gap-2 rounded-sm border border-line px-3 py-1.5 text-sm text-text transition-colors duration-150 ease-mechanical hover:bg-raised"
             >
-              <InsigniaPendientes n={total} etiqueta={`${total} cosas esperan una decisión`} />
+              <InsigniaPendientes n={total} etiqueta={frases.total} />
               <span aria-hidden="true" className="hidden sm:inline">
-                {total === 1 ? "pendiente" : "pendientes"}
+                {frases.palabra}
               </span>
             </Link>
           ) : null}
@@ -92,7 +95,11 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       <div className="lg:flex lg:items-start">
         <aside className="lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:w-60 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-line lg:bg-surface/40">
           {/* La nav solo enseña lo que ese rol alcanza: un moderador no ve Retos, DareUp ni anuncios. */}
-          <PanelNav rol={quienMira.role} pendientes={pendientes} />
+          <PanelNav
+            rol={quienMira.role}
+            pendientes={pendientes}
+            etiquetasSeccion={frases.porSeccion}
+          />
         </aside>
         <main className="min-w-0 flex-1 px-5 py-8 lg:px-8 lg:py-10">
           {/* El panel NO se traduce (Fase 11 · P5): las primitivas de cliente que usa (el modal y el

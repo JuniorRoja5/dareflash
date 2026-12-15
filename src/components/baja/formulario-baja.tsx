@@ -160,7 +160,9 @@ export function PedirEnlaceBaja({ emailFijo }: { emailFijo: string | null }) {
   if (estado === "enviado") {
     return (
       <p role="status" className="text-sm text-ok">
-        {t("enlaceEnviado")}
+        {/* Sin correo fijo es la página pública: la respuesta no puede afirmar que la cuenta existe
+            (la API ya no lo hacía; esta frase sí, PQA). Con él, es tu cuenta y tu correo. */}
+        {emailFijo === null ? t("enlaceEnviadoSiExiste") : t("enlaceEnviado")}
       </p>
     );
   }

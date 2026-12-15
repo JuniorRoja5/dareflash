@@ -537,7 +537,7 @@ export const de = conMarcasConocidas({
     sinConexion: "Keine Verbindung. Versuch es später noch mal.",
     revisaCorreo: "Schau in dein Postfach.",
     hecho:
-      "Falls es dieses Konto gibt, haben wir dir einen Link zum Zurücksetzen des Passworts geschickt. Schau in dein Postfach. Der Link läuft in 30 Minuten ab.",
+      "Falls es dieses Konto gibt, haben wir dir einen Link zum Zurücksetzen des Passworts geschickt. Der Link läuft in 30 Minuten ab.",
     enviando: "Wird gesendet…",
     enviar: "Link senden",
   },
@@ -570,6 +570,8 @@ export const de = conMarcasConocidas({
     enviarEnlace: "Link schicken",
     enviando: "Wird gesendet…",
     enlaceEnviado: "Wir haben dir den Link geschickt. Er läuft in 30 Minuten ab.",
+    enlaceEnviadoSiExiste:
+      "Falls es ein Konto mit dieser E-Mail gibt, haben wir dir einen Link zum Löschen geschickt. Er läuft in 30 Minuten ab.",
     noSePuedeTitulo: "Gerade lässt es sich nicht löschen",
     demasiados: "Zu viele Versuche. Warte ein paar Minuten und versuch es noch einmal.",
     ocupado: "Der Dienst ist ausgelastet. Versuch es in ein paar Sekunden noch einmal.",
@@ -2416,5 +2418,13 @@ export const de = conMarcasConocidas({
     objeto_export: "Ein Export",
     objeto_yaNoExiste: "Existiert nicht mehr",
     objeto_ninguno: "Kein Objekt",
+  },
+  panelPendientes: {
+    total: {
+      one: "{n} Sache wartet auf eine Entscheidung",
+      other: "{n} Sachen warten auf eine Entscheidung",
+    },
+    palabra: { one: "offen", other: "offen" },
+    seccion: { one: "{n} offen in {seccion}", other: "{n} offen in {seccion}" },
   },
 } as const satisfies Diccionario<typeof es>);
