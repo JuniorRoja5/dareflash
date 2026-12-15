@@ -132,8 +132,6 @@ const PRIVADAS: Record<string, string> = {
   "src/app/api/auth/change-password/route.ts#<módulo>": "autenticación",
   "src/app/api/auth/forgot-password/route.ts#POST": "autenticación",
   "src/app/api/auth/resend-verification/route.ts#POST": "autenticación",
-  // P11: el correo de la propia cuenta, para el Checkout y el recibo de Stripe.
-  "src/app/api/empresa/creditos/checkout/route.ts#<módulo>": "la propia sesión",
   "src/app/api/perfil/email/route.ts#<módulo>": "la propia sesión",
   "src/app/panel/layout.tsx#PanelLayout": "panel",
   "src/server/auth/account-unlock.ts#requestAccountUnlockEmail": "autenticación",
@@ -182,6 +180,9 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/referidos.ts#misReferidos": "la propia sesión",
   "src/server/services/referidos.ts#resumenReferidos": "la propia sesión",
   // PQA-1: mira si la cuenta está borrada para NO dar el IBAN completo (una borrada no lo da nunca).
+  // P11 y PQA-1: el correo de la propia cuenta, para los tres Checkout (VIP, Boost, créditos) y el
+  // recibo de Stripe. Antes lo leía solo la ruta de créditos.
+  "src/server/pagos/checkout-comun.ts#parametrosComunesCheckout": "la propia sesión",
   "src/server/services/retirada-admin.ts#ibanCompletoDeRetirada": "panel",
   "src/server/services/retirada-admin.ts#listarRetiradas": "panel",
   // PQA-1: al resolver un cobro, el panel lee correo e idioma del dueño para avisarle a él.

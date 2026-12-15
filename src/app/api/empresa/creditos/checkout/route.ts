@@ -64,14 +64,16 @@ export const POST = mutatingRoute(
     });
     if (!rl.allowed) return apiError("RATE_LIMITED", t("demasiadosIntentosEspera"), 429);
 
-    // El correo de la cuenta: rellena el Checkout y es adonde Stripe manda el recibo.
-    const email =
-      (await prisma.user.findUnique({ where: { id: ambito.user.userId }, select: { email: true } }))
-        ?.email ?? null;
+    // El idioma de la página de Stripe y el correo de la cuenta, lo común a los tres Checkout
+    // (PQA-1). El correo rellena el Checkout y es adonde Stripe manda el recibo.
+    const { parametrosComunesCheckout } = await import("@/server/pagos/checkout-comun");
+    const comunes = await parametrosComunesCheckout(req, prisma, ambito.user.userId);
+    const email = comunes.customer_email ?? null;
 
     try {
       const stripe = clienteStripe(env.STRIPE_SECRET_KEY);
       const sesion = await stripe.checkout.sessions.create({
+        ...comunes,
         mode: "payment",
         line_items: [
           {
@@ -92,7 +94,6 @@ export const POST = mutatingRoute(
           packageId: cuerpo.data.packageId,
         }),
         customer_creation: "always",
-        ...(email ? { customer_email: email } : {}),
         billing_address_collection: "required",
         tax_id_collection: { enabled: true },
         // El recibo de Stripe se manda a su correo y queda descargable desde el portal.

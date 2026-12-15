@@ -50,9 +50,14 @@ export const POST = mutatingRoute(async (req, { user, env, prisma }) => {
     return apiError("RATE_LIMITED", t("demasiadosIntentosEspera"), 429);
   }
 
+  // El idioma de la página de Stripe y el correo de la cuenta: lo común a los tres Checkout (PQA-1).
+  const { parametrosComunesCheckout } = await import("@/server/pagos/checkout-comun");
+  const comunes = await parametrosComunesCheckout(req, prisma, user.userId);
+
   try {
     const stripe = clienteStripe(env.STRIPE_SECRET_KEY);
     const sesion = await stripe.checkout.sessions.create({
+      ...comunes,
       mode: "payment",
       // El importe NO sale del cliente: se construye aquí con el precio del catálogo.
       line_items: [
