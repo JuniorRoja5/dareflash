@@ -22,12 +22,16 @@ export function ConmutadorTema({
   inicial,
   className = "",
   conTexto = false,
+  fila = false,
 }: {
   inicial: Tema;
   className?: string;
   /** Con etiqueta y a lo ancho (la columna de acciones del perfil, que es la vía del MÓVIL); sin
    *  ella, el botón de icono del cromo de escritorio. Mismo botón, dos sitios. */
   conTexto?: boolean;
+  /** Una FILA del menú «Más» de móvil (PQA), con la forma de la del idioma que tiene al lado: el
+   *  invitado no tiene perfil, así que sin esto no tenía en móvil ningún sitio donde cambiar de tema. */
+  fila?: boolean;
 }) {
   const t = useTextos("tema");
   const [tema, setTema] = useState<Tema>(inicial);
@@ -68,6 +72,22 @@ export function ConmutadorTema({
       )}
     </svg>
   );
+
+  if (fila) {
+    return (
+      <button
+        type="button"
+        onClick={cambiar}
+        data-conmutador-tema="menu"
+        className={`flex min-h-[44px] w-full items-center gap-3 border-t border-line px-4 text-left text-sm text-text-dim transition-colors duration-[var(--df-dur-fast)] ease-mechanical hover:bg-raised hover:text-text ${className}`}
+      >
+        {icono}
+        {/* En un renglón: «Zum dunklen Design wechseln» se partía en dos con el ancho mínimo del
+            menú; así el menú se ensancha (en 390 px cabe de sobra) y la fila se lee como las demás. */}
+        <span className="whitespace-nowrap">{etiqueta}</span>
+      </button>
+    );
+  }
 
   if (conTexto) {
     return (

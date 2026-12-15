@@ -22,11 +22,13 @@ export function NavInferiorActiva({
   rol: string | null;
   esCuentaEmpresa: boolean;
 }) {
-  const activo = destinoActivo(useRutaSinIdioma()) ?? undefined;
+  const ruta = useRutaSinIdioma();
+  const activo = destinoActivo(ruta) ?? undefined;
   const { noLeidas } = useNoLeidas();
   return (
     <NavegacionInferior
       activo={activo}
+      rutaActual={ruta}
       rol={rol}
       noLeidas={noLeidas}
       esCuentaEmpresa={esCuentaEmpresa}

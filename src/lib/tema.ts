@@ -37,6 +37,15 @@ export function atributoTema(tema: Tema): "light" | "dark" {
   return tema === "claro" ? "light" : "dark";
 }
 
+/**
+ * Al revés que `atributoTema`: el tema a partir de `<html data-theme>`. Para quien monta el conmutador
+ * en el CLIENTE después de hidratar (el menú «Más» de móvil, que nace cerrado): ahí el atributo es la
+ * verdad, porque ya lo ha podido cambiar el propio conmutador sin recargar.
+ */
+export function temaDeAtributo(valor: string | null | undefined): Tema {
+  return valor === "light" ? "claro" : valor === "dark" ? "oscuro" : TEMA_POR_DEFECTO;
+}
+
 /** El otro. El conmutador es un interruptor, no un menú. */
 export function temaContrario(tema: Tema): Tema {
   return tema === "claro" ? "oscuro" : "claro";

@@ -11,6 +11,7 @@ import { textoBadge } from "@/lib/notificaciones-vista";
 import {
   ACENTO_VIP,
   destinosDe,
+  hrefEntrarDesde,
   NAV_ESCRITORIO,
   NAV_ESCRITORIO_EMPRESA,
   NAV_MOVIL,
@@ -38,6 +39,14 @@ const svg = (hijos: ReactNode) => (
 );
 
 const ICONO: Record<string, ReactNode> = {
+  // ENTRAR (PQA) — una flecha que entra por una puerta: el hueco de Perfil de quien no tiene sesión.
+  entrar: svg(
+    <>
+      <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+      <path d="M4 12h11" />
+      <path d="M11 8l4 4-4 4" />
+    </>,
+  ),
   // IDIOMA (P5c1) — el globo con su meridiano y su ecuador: la marca universal de «idioma/región». Solo
   // sale en el menú «Más» de móvil, en la fila del selector.
   idioma: svg(
@@ -174,9 +183,12 @@ export function NavegacionInferior({
   rol,
   noLeidas = 0,
   esCuentaEmpresa = false,
+  rutaActual,
 }: {
   activo?: string;
   rol: string | null;
+  /** La ruta SIN idioma de la página: a ella vuelve quien entra desde el hueco «Entrar». */
+  rutaActual?: string;
   /** Avisos sin leer del usuario de la sesión (0 = sin número). */
   noLeidas?: number;
   /** ¿La sesión es de una cuenta de EMPRESA? Cambia la lista y el CTA (ver `NAV_MOVIL_EMPRESA`). */
@@ -203,6 +215,19 @@ export function NavegacionInferior({
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-action text-2xl font-bold leading-none text-void">
               {cta.crea ? "+" : ICONO_EMPRESA}
             </span>
+          </Enlace>
+        ) : d.clave === "perfil" && rol === null ? (
+          /* SIN SESIÓN, ESTE HUECO ES «ENTRAR» (PQA, ver `hrefEntrarDesde`): un invitado no tiene
+             perfil, y antes la única puerta para entrar en móvil era tocar «Perfil» y esperar el
+             salto. Nunca está «activo»: `/entrar` vive fuera del armazón. */
+          <Enlace
+            key="entrar"
+            href={hrefEntrarDesde(rutaActual)}
+            data-nav-entrar
+            className="flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 py-2 text-2xs font-medium text-text"
+          >
+            {ICONO.entrar}
+            <span>{t("entrar")}</span>
           </Enlace>
         ) : (
           <Enlace

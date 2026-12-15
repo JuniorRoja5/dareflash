@@ -452,6 +452,7 @@ export const de = conMarcasConocidas({
     destino_referidos: "Empfehlungen",
     destino_vip: "Werde VIP Mythic",
     destino_cuenta: "Konto",
+    entrar: "Anmelden",
   },
 
   titulos: {

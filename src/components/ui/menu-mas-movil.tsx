@@ -3,9 +3,11 @@
 import { Enlace } from "@/components/enlace";
 import { OpcionIdiomaMenu } from "@/components/selector-idioma";
 import { useTextos } from "@/components/textos-provider";
+import { TEMA_POR_DEFECTO, temaDeAtributo, type Tema } from "@/lib/tema";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { ConmutadorTema } from "./conmutador-tema";
 import {
   ACENTO_VIP,
   destinosDe,
@@ -66,6 +68,8 @@ export function MenuMasMovil({
   const t = useTextos("nav");
   const textoBoton = etiqueta ?? t("mas");
   const [abierto, setAbierto] = useState(false);
+  /** El tema al ABRIR el menú, leído de `<html data-theme>` (ver la fila del tema, abajo). */
+  const [temaAlAbrir, setTemaAlAbrir] = useState<Tema>(TEMA_POR_DEFECTO);
   const caja = useRef<HTMLDivElement>(null);
   const idMenu = useId();
 
@@ -143,12 +147,23 @@ export function MenuMasMovil({
           <li>
             <OpcionIdiomaMenu conSesion={conSesion} icono={icono.idioma} />
           </li>
+          {/* EL TEMA (PQA), junto al idioma: las dos preferencias de cómo se ve el sitio, juntas. En
+              móvil el conmutador solo estaba en el perfil propio, y un invitado no tiene perfil: no
+              podía cambiar de tema en ninguna parte. El menú nace cerrado y solo se abre en el
+              cliente, así que el tema inicial se lee del `<html>` al abrir (el servidor no lo pinta:
+              no hay nada que hidratar), y vale también si se cambió en esta página sin recargar. */}
+          <li>
+            <ConmutadorTema inicial={temaAlAbrir} fila />
+          </li>
         </ul>
       ) : null}
 
       <button
         type="button"
-        onClick={() => setAbierto((v) => !v)}
+        onClick={() => {
+          if (!abierto) setTemaAlAbrir(temaDeAtributo(document.documentElement.dataset.theme));
+          setAbierto((v) => !v);
+        }}
         aria-expanded={abierto}
         aria-controls={idMenu}
         className={`flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 py-2 text-2xs ${

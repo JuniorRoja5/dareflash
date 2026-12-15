@@ -7,6 +7,7 @@
  */
 
 import { CTA_USUARIO } from "@/lib/cta-principal";
+import { esRutaLocalSegura } from "@/lib/ruta-siguiente";
 
 /** Por debajo de esto la cuenta atras es CRITICA (--df-time -> --df-alarm). Evento de producto. */
 export const UMBRAL_ALARMA_MS = 24 * 60 * 60 * 1000; // 24 h
@@ -275,6 +276,22 @@ export const NAV_MOVIL_EMPRESA = ["feed", "retos", "crear", "cuenta"] as const;
 export const NAV_MOVIL_MAS_EMPRESA = NAV_ESCRITORIO_EMPRESA.filter(
   (clave) => !(NAV_MOVIL_EMPRESA as readonly string[]).includes(clave),
 );
+
+/**
+ * «ENTRAR» EN LA BARRA DE MÓVIL, PARA QUIEN NO TIENE SESIÓN (PQA). Sin sesión, el hueco de Perfil no
+ * lleva a ningún perfil: `/perfil` manda al invitado a `/entrar`. El informe de QA vio que en móvil la
+ * única forma de entrar era tocar «Perfil» y esperar ese salto, sin nada que dijera «Entrar». Así que,
+ * sin sesión, ESE hueco se llama Entrar y va a `/entrar` directamente.
+ *
+ * Con `siguiente=` a la página en la que estaba, para volver a ella al entrar (salvo la raíz, que es
+ * lo que hace `/entrar` sin parámetro). La ruta va SIN idioma: el enlace lo pone el envoltorio.
+ */
+export function hrefEntrarDesde(rutaSinIdioma: string | null | undefined): string {
+  // La misma regla que aplica `/entrar` al leer `siguiente` (`esRutaLocalSegura`): lo que no pasaría
+  // allí no se escribe aquí.
+  if (!esRutaLocalSegura(rutaSinIdioma) || rutaSinIdioma === "/") return "/entrar";
+  return `/entrar?siguiente=${encodeURIComponent(rutaSinIdioma)}`;
+}
 
 /** Resuelve una lista de claves a sus destinos, preservando el orden. */
 export function destinosDe(claves: readonly DestinoClave[]): NavDestino[] {

@@ -560,6 +560,8 @@ export const es = conMarcasConocidas({
     destino_referidos: "Referidos",
     destino_vip: "Hazte VIP Mythic",
     destino_cuenta: "Cuenta",
+    /** El hueco de Perfil de la barra de móvil cuando no hay sesión (PQA). */
+    entrar: "Entrar",
   },
 
   // ── Títulos de pestaña (P5b2a): solo los pide el servidor (`generateMetadata`) ─────────────────────

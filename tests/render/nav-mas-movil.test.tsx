@@ -113,6 +113,42 @@ describe("lo que lleva dentro", () => {
   });
 });
 
+describe("el tema, junto al idioma (PQA)", () => {
+  const fila = () => document.querySelector<HTMLButtonElement>("[data-conmutador-tema=menu]");
+
+  afterEach(() => {
+    delete document.documentElement.dataset.theme;
+    document.cookie = "df-tema=; max-age=0; path=/";
+  });
+
+  it("cerrado no se pinta; al abrir, es la última fila y dice adónde va según el <html>", () => {
+    document.documentElement.dataset.theme = "dark";
+    montar();
+    expect(fila()).toBeNull();
+    fireEvent.click(boton());
+    expect(fila()?.textContent).toBe(es.tema.cambiarAClaro);
+    const lista = screen.getByRole("list");
+    expect(lista.lastElementChild?.contains(fila())).toBe(true);
+    fireEvent.click(boton());
+
+    document.documentElement.dataset.theme = "light";
+    fireEvent.click(boton());
+    expect(fila()?.textContent).toBe(es.tema.cambiarAOscuro);
+  });
+
+  it("tocarla cambia el tema en el acto, lo guarda y NO cierra el menú", () => {
+    document.documentElement.dataset.theme = "dark";
+    montar();
+    fireEvent.click(boton());
+    fireEvent.pointerDown(fila()!);
+    fireEvent.click(fila()!);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(document.cookie).toContain("df-tema=claro");
+    expect(boton().getAttribute("aria-expanded")).toBe("true");
+    expect(fila()?.textContent).toBe(es.tema.cambiarAOscuro);
+  });
+});
+
 describe("el destino activo", () => {
   it("si está DENTRO, la fila se marca y el botón se enciende", () => {
     montar("puntos");

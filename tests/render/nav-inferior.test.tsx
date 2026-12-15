@@ -73,6 +73,28 @@ describe("el [+] de la nav móvil", () => {
     expect(deUsuario).toEqual(["/feed", "/retos", "/perfil"]);
   });
 
+  it("SIN SESIÓN, el hueco de Perfil es «Entrar» y va a /entrar, volviendo a la página (PQA)", () => {
+    const { unmount } = render(<NavegacionInferior rol={null} rutaActual="/retos/abc-reto" />);
+    expect(screen.queryByText("Perfil")).toBeNull();
+    const entrar = screen.getByText(es.nav.entrar).closest("a")!;
+    expect(entrar.getAttribute("href")).toBe("/entrar?siguiente=%2Fretos%2Fabc-reto");
+    expect(resto()).toEqual(["/feed", "/retos", "/entrar?siguiente=%2Fretos%2Fabc-reto"]);
+    unmount();
+
+    // Sin ruta (o en la raíz), a /entrar a secas.
+    render(<NavegacionInferior rol={null} />);
+    expect(screen.getByText(es.nav.entrar).closest("a")!.getAttribute("href")).toBe("/entrar");
+  });
+
+  it("y CON sesión, ningún «Entrar»: Perfil, como siempre", () => {
+    for (const rol of ["USER", "MODERATOR", "ADMIN"]) {
+      const { unmount } = render(<NavegacionInferior rol={rol} rutaActual="/retos" />);
+      expect(screen.queryByText(es.nav.entrar)).toBeNull();
+      expect(screen.getByText("Perfil").closest("a")!.getAttribute("href")).toBe("/perfil");
+      unmount();
+    }
+  });
+
   it("y el quinto hueco es el menú «Más», cerrado y con su botón", () => {
     // Cinco huecos: cuatro destinos (uno de ellos el [+]) y el botón. Si el menú arrancara abierto,
     // taparía el contenido de la pantalla en cada carga.
