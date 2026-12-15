@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   // Salida autocontenida para una imagen Docker ligera (VPS): Next traza las
   // dependencias necesarias y emite `.next/standalone` con un server.js minimo.
   output: "standalone",
+  // SIN `X-Powered-By: Next.js` (PQA). No protege de nada por sí solo, pero regala a quien escanea el
+  // framework con el que buscar fallos conocidos, y no le sirve a nadie más. Lo vigila
+  // tests/sin-powered-by.test.ts. (HSTS y CSP NO van aquí: van con el lanzamiento.)
+  poweredByHeader: false,
   // Paquetes que NO deben empaquetarse en el bundle del servidor: nativos (argon2)
   // o clientes de infraestructura. Se tratan como externos y se resuelven en runtime.
   serverExternalPackages: ["argon2", "@prisma/adapter-mariadb", "mariadb", "nodemailer"],
