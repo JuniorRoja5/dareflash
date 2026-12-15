@@ -100,6 +100,8 @@ const PUBLICAS: Record<string, string> = {
   "src/server/services/buscar.ts#filasDeUsuarios": "el buscador (en modo público)",
   "src/server/services/ranking.ts#rankingMensual": "el ranking del mes (y el Top de la portada)",
   "src/server/services/portada.ts#ganadoresPortada": "los últimos ganadores de la portada",
+  // PQA: quién ganó un reto cerrado, en su ficha (quien no es visible sale como «Cuenta eliminada»).
+  "src/server/services/retos-publico.ts#ganadoresDeReto": "los ganadores de un reto cerrado",
   "src/server/services/boost-destacados.ts#destacadosVigentes": "la vitrina de destacados",
   "src/server/services/toque.ts#darToque": "a quién se le puede dar un toque",
   "src/server/services/referidos.ts#referentePorCodigo": "el código de un enlace de invitación",

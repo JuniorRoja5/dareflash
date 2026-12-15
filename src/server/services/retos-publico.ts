@@ -24,6 +24,7 @@ import {
   type PosicionTiempo,
 } from "@/lib/cursor-tiempo";
 import type { Db } from "@/server/db/types";
+import { USUARIO_VISIBLE } from "@/server/services/usuario-visible";
 
 /** Campos que necesita la TARJETA (doc): título, premio, cierre, categoría + la URL canónica. */
 export interface RetoPublicoVista {
@@ -350,4 +351,39 @@ export async function resolverRetoDetalle(db: Db, codigo: string): Promise<Resol
   const canonico = `${reto.publicCode}-${reto.slug}`;
   if (codigo !== canonico) return { tipo: "redirect", a: `/retos/${canonico}` };
   return { tipo: "ok", reto };
+}
+
+/** Un ganador de un reto cerrado, como lo pinta su ficha. */
+export type GanadorReto =
+  | { puesto: number; tipo: "persona"; username: string; displayName: string | null }
+  /** Borrada, suspendida o que ya no es visible: conserva su puesto, sin nombre ni enlace. */
+  | { puesto: number; tipo: "eliminada" };
+
+/**
+ * LOS GANADORES DE UN RETO CERRADO (PQA), por puesto. Antes la ficha de un reto cerrado no decía quién
+ * ganó, y su marcador se quedaba en «··:··:··».
+ *
+ * El RESULTADO ES UN HECHO y no se reordena: quien ya no es visible (`USUARIO_VISIBLE`: borrada,
+ * suspendida) conserva su puesto como «Cuenta eliminada», sin nombre ni enlace a un perfil que daría 404
+ * —la misma regla que el top de un reto en el ranking (PBC)—. Una consulta para los resultados y otra
+ * para todas las personas, no una por fila (`ChallengeResult.userId` no tiene FK).
+ */
+export async function ganadoresDeReto(db: Db, challengeId: string): Promise<GanadorReto[]> {
+  const resultados = await db.challengeResult.findMany({
+    where: { challengeId },
+    orderBy: { rank: "asc" },
+    select: { rank: true, userId: true },
+  });
+  if (resultados.length === 0) return [];
+  const visibles = await db.user.findMany({
+    where: { id: { in: resultados.map((r) => r.userId) }, ...USUARIO_VISIBLE },
+    select: { id: true, username: true, displayName: true },
+  });
+  const porId = new Map(visibles.map((u) => [u.id, u]));
+  return resultados.map((r) => {
+    const u = porId.get(r.userId);
+    return u
+      ? { puesto: r.rank, tipo: "persona", username: u.username, displayName: u.displayName }
+      : { puesto: r.rank, tipo: "eliminada" };
+  });
 }

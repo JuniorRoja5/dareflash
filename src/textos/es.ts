@@ -408,6 +408,9 @@ export const es = conMarcasConocidas({
     miEstadoFallida: "Tu vídeo no se pudo procesar. Pulsa Reemplazar para volver a intentarlo.",
     ganadores: "Ganadores",
     nGanadores: { one: "{n} ganador", other: "{n} ganadores" },
+    // PQA: un reto cerrado dice cuándo cerró (en el sitio de la cuenta atrás) y quién ganó.
+    cerradoEl: "Cerrado el {fecha}",
+    cuentaEliminada: "Cuenta eliminada",
     descripcion: "Descripción",
     reglas: "Reglas",
     participaciones: "Participaciones",

@@ -20,7 +20,11 @@ const PLACEHOLDER = "··:··:··";
  * `deadlineMs` es ABSOLUTO (viene de datos; sin "now" en el render -> componente puro). El tiempo
  * restante se calcula SOLO en el cliente (efecto): no hay Date.now() impuro en render, y el primer
  * render de servidor y cliente coincide en un placeholder estable que el efecto sustituye (sin
- * mismatch de hidratacion). `deadlineMs === null` es el estado "aun sin plazo" (p. ej. cargando).
+ * mismatch de hidratacion).
+ *
+ * SIN PLAZO (`deadlineMs === null`) NO SE PINTA NADA (PQA). Antes se quedaba en el marcador de posición
+ * para siempre: un reto CERRADO enseñaba «··:··:··» como si algo fuera a contarse. Quien sabe por qué no
+ * hay plazo dice otra cosa en su sitio (el `Marcador`: «Cerrado el …»).
  */
 export function CuentaAtras({
   deadlineMs,
@@ -38,6 +42,7 @@ export function CuentaAtras({
   className?: string;
 }) {
   const [ms, setMs] = useState<number | null>(null);
+  const sinPlazo = deadlineMs === null;
   const t = useTextos("cuentaAtras");
 
   useEffect(() => {
@@ -61,6 +66,7 @@ export function CuentaAtras({
     transition: "color 300ms var(--ease-mechanical)",
     whiteSpace: "nowrap",
   };
+  if (sinPlazo) return null;
   return (
     <span className={`tabular-nums ${className}`} style={estilo} role="timer">
       {ms === null

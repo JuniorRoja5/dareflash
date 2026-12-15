@@ -26,6 +26,7 @@ export function Marcador({
   hacia = "cierre",
   textoAbreEn,
   apilarEnMovil = false,
+  cerradoEl,
   className = "",
 }: {
   cents: number;
@@ -55,6 +56,11 @@ export function Marcador({
    * para `tamano="lista"` (el usado en esos tiles); el filete vertical se oculta en movil (apilado).
    */
   apilarEnMovil?: boolean;
+  /**
+   * PQA: el reto YA CERRÓ. Va en el sitio del plazo («Cerrado el 13 dic 2026»), en neutro. Sin plazo y
+   * sin esto, el marcador enseña solo el premio: nunca un plazo vacío (`CuentaAtras` no pinta nada).
+   */
+  cerradoEl?: string;
   className?: string;
 }) {
   const t = TAMANOS[tamano];
@@ -67,6 +73,7 @@ export function Marcador({
   const filete = apilarEnMovil
     ? `hidden lg:block w-px ${t.filete} shrink-0 bg-line`
     : `w-px ${t.filete} shrink-0 bg-line`;
+  const conPlazo = deadlineMs !== null || cerradoEl !== undefined;
   return (
     <div className={`${contenedor} ${className}`}>
       <ImportePremio
@@ -75,7 +82,7 @@ export function Marcador({
         currency={currency}
         tamano={t.importe as TamanoImporte}
       />
-      <span className={filete} aria-hidden />
+      {conPlazo ? <span className={filete} aria-hidden /> : null}
       {/* "Abre en" SOLO cuando la cuenta va hacia la apertura. El número por sí solo es ambiguo
           —son los mismos dígitos en los dos casos— y la ambigüedad aquí cambia el significado
           entero: "te quedan 4 h para participar" frente a "faltan 4 h para poder participar". */}
@@ -89,7 +96,13 @@ export function Marcador({
             {textoAbreEn}
           </span>
         ) : null}
-        <CuentaAtras deadlineMs={deadlineMs} tamano={t.cuenta as TamanoCuenta} hacia={hacia} />
+        {cerradoEl !== undefined ? (
+          <span data-cerrado-el className="text-sm whitespace-nowrap text-text-dim">
+            {cerradoEl}
+          </span>
+        ) : (
+          <CuentaAtras deadlineMs={deadlineMs} tamano={t.cuenta as TamanoCuenta} hacia={hacia} />
+        )}
       </span>
     </div>
   );

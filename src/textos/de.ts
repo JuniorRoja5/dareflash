@@ -320,6 +320,8 @@ export const de = conMarcasConocidas({
       "Dein Video konnte nicht verarbeitet werden. Tippe auf Ersetzen, um es noch mal zu versuchen.",
     ganadores: "Gewinner",
     nGanadores: { one: "{n} Gewinner", other: "{n} Gewinner" },
+    cerradoEl: "Beendet am {fecha}",
+    cuentaEliminada: "Gelöschtes Konto",
     descripcion: "Beschreibung",
     reglas: "Regeln",
     participaciones: "Beiträge",

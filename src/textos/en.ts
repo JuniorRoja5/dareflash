@@ -316,6 +316,8 @@ export const en = conMarcasConocidas({
     miEstadoFallida: "We couldn't process your video. Tap Replace to try again.",
     ganadores: "Winners",
     nGanadores: { one: "{n} winner", other: "{n} winners" },
+    cerradoEl: "Closed on {fecha}",
+    cuentaEliminada: "Deleted account",
     descripcion: "Description",
     reglas: "Rules",
     participaciones: "Entries",

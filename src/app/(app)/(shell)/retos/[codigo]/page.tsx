@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { redirigirPermanente } from "@/server/redirigir";
 
+import { Enlace } from "@/components/enlace";
 import { Marcador } from "@/components/ui/marcador";
 import { PildoraCategoria } from "@/components/ui/pildora";
 import { soloMirar } from "@/lib/solo-mirar";
+import type { GanadorReto } from "@/server/services/retos-publico";
 
 import { ChapaExclusivo } from "../chapa-exclusivo";
 import { MarcaSponsor } from "../marca-sponsor";
@@ -146,6 +148,26 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
   });
   const miEstado = mi ? COPY_MI_ESTADO[mi.estado] : undefined;
 
+  // CERRADO (PQA): cuándo cerró, en el sitio de la cuenta atrás, y quién ganó. Antes el marcador se
+  // quedaba en «··:··:··» y la ficha no decía quién se llevó el premio. La fecha es la del cierre
+  // (`deadline`), con la zona de quien mira si se sabe (sin ella, solo el día: una hora sin zona engaña).
+  const cerrado = cuenta.fase === "cerrado";
+  let cerradoEl: string | undefined;
+  let ganadores: GanadorReto[] = [];
+  if (cerrado) {
+    const [{ ganadoresDeReto }, { zonaDeLaPeticion }, { formatearFechaParaQuienMira }] =
+      await Promise.all([
+        import("@/server/services/retos-publico"),
+        import("@/server/zona-peticion"),
+        import("@/lib/formato"),
+      ]);
+    const [lista, zona] = await Promise.all([ganadoresDeReto(prisma, reto.id), zonaDeLaPeticion()]);
+    ganadores = lista;
+    cerradoEl = t("cerradoEl", {
+      fecha: formatearFechaParaQuienMira(reto.deadlineMs, idioma, zona, "diaMesAnoHora"),
+    });
+  }
+
   return (
     <TextosProvider textos={textosFicha}>
       <div className="mx-auto w-full max-w-7xl px-4 py-5 lg:px-8 lg:py-12">
@@ -202,6 +224,7 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
                   textoAbreEn={tmar("abreEn")}
                   tamano="tarjeta"
                   apilarEnMovil
+                  {...(cerradoEl !== undefined ? { cerradoEl } : {})}
                 />
               </div>
 
@@ -209,9 +232,33 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
                 <dt className="text-2xs font-semibold tracking-widest text-text-dim uppercase">
                   {t("ganadores")}
                 </dt>
-                <dd className="mt-1 text-sm text-text">
-                  {t("nGanadores", { n: reto.winnersCount })}
-                </dd>
+                {ganadores.length > 0 ? (
+                  <dd className="mt-1">
+                    <ol data-ganadores className="space-y-1 text-sm">
+                      {ganadores.map((g) => (
+                        <li key={g.puesto} className="flex items-baseline gap-2">
+                          <span className="w-6 shrink-0 text-text-dim tabular-nums">
+                            {g.puesto}.
+                          </span>
+                          {g.tipo === "persona" ? (
+                            <Enlace
+                              href={`/u/${g.username}`}
+                              className="min-w-0 truncate font-medium text-text hover:text-action"
+                            >
+                              {g.displayName ?? `@${g.username}`}
+                            </Enlace>
+                          ) : (
+                            <span className="text-text-dim">{t("cuentaEliminada")}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  </dd>
+                ) : (
+                  <dd className="mt-1 text-sm text-text">
+                    {t("nGanadores", { n: reto.winnersCount })}
+                  </dd>
+                )}
               </dl>
 
               {reto.descripcion ? (
