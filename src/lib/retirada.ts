@@ -135,7 +135,11 @@ export type EstadoRetirada = "PENDING" | "APPROVED" | "PROCESSING" | "PAID" | "R
 const TRANSICIONES: Record<EstadoRetirada, readonly EstadoRetirada[]> = {
   PENDING: ["APPROVED", "REJECTED"],
   APPROVED: ["PROCESSING", "REJECTED"],
-  PROCESSING: ["PAID"],
+  // PQA-1: desde EN PROCESO también se vuelve a REJECTED: es «Devolver al usuario», la transferencia
+  // rebotó. El mismo camino que el rechazo (reembolso con su fila de ledger y motivo obligatorio); lo
+  // que cambia es la palabra y el aviso (`esDevolucion`). Sin esto, un cobro rebotado se quedaba en
+  // «en proceso» para siempre, con el dinero fuera del monedero de la persona.
+  PROCESSING: ["PAID", "REJECTED"],
   PAID: [],
   REJECTED: [],
 };
@@ -181,12 +185,37 @@ export function ibanCompletoVisible(estado: EstadoRetirada, cuentaBorrada: boole
 }
 
 /**
- * ¿Esta transición DEVUELVE el dinero? Solo una: rechazar. Las demás no mueven saldo porque el
- * dinero ya salió al solicitar — aprobar o marcar "en proceso" son anotaciones de lo que el admin
- * está haciendo por fuera, no movimientos.
+ * ¿Esta transición DEVUELVE el dinero? Solo ir a `REJECTED` (rechazar, o devolver desde «en
+ * proceso»). Las demás no mueven saldo porque el dinero ya salió al solicitar — aprobar o marcar "en
+ * proceso" son anotaciones de lo que el admin está haciendo por fuera, no movimientos.
  */
 export function devuelveDinero(hasta: EstadoRetirada): boolean {
   return hasta === "REJECTED";
+}
+
+/**
+ * ¿Es una DEVOLUCIÓN y no un rechazo? (PQA-1). Las dos acaban en `REJECTED` y mueven el mismo dinero;
+ * la diferencia es lo que pasó: un rechazo se decide ANTES de transferir, una devolución es una
+ * transferencia que se hizo y rebotó. El panel y el aviso a la persona lo dicen distinto.
+ */
+export function esDevolucion(desde: EstadoRetirada, hasta: EstadoRetirada): boolean {
+  return desde === "PROCESSING" && hasta === "REJECTED";
+}
+
+/**
+ * LA REFERENCIA DE LA TRANSFERENCIA al marcar como pagada (PQA-1): OPCIONAL, la que da el banco, para
+ * encontrar el pago en el extracto. Se recorta; vacía es «sin referencia». Tope en
+ * `REFERENCIA_PAGO_MAX` (la columna).
+ */
+export const REFERENCIA_PAGO_MAX = 100;
+
+export function normalizarReferenciaPago(
+  texto: string | null | undefined,
+): { ok: true; referencia: string | null } | { ok: false } {
+  const limpio = (texto ?? "").trim();
+  if (limpio.length === 0) return { ok: true, referencia: null };
+  if (limpio.length > REFERENCIA_PAGO_MAX) return { ok: false };
+  return { ok: true, referencia: limpio };
 }
 
 // ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@ import {
 import { requireSeccion } from "../panel-guard";
 
 import { AccionesRetirada } from "./acciones-retirada";
+import { etiquetaReferenciaPago, frasesAccionesRetirada } from "./frases-retirada";
 import { AjustarSaldo } from "./ajustar-saldo";
 import { BuscarIban } from "./buscar-iban";
 import { ExportarCsv } from "./exportar-csv";
@@ -70,9 +71,10 @@ function cuando(fecha: Date): string {
  * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  * ┌─ EL DINERO YA SALIÓ ──────────────────────────────────────────────────────────────────────────┐
- * │ Aceptar, "en proceso" y finalizar NO mueven saldo: son anotaciones de lo que el admin hace    │
- * │ por fuera. La ÚNICA que mueve dinero es RECHAZAR, que lo devuelve entero. La pantalla lo dice │
- * │ en la confirmación, con el importe, porque es lo que de verdad importa de esa acción.         │
+ * │ Aceptar, "en proceso" y pagar NO mueven saldo: son anotaciones de lo que el admin hace por    │
+ * │ fuera. Lo ÚNICO que mueve dinero es ir a REJECTED —rechazar, o devolver desde «en proceso»    │
+ * │ cuando la transferencia rebotó (PQA-1)—, que lo devuelve entero. La confirmación lo dice con  │
+ * │ el importe, porque es lo que de verdad importa de esa acción.                                 │
  * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  * LOS BOTONES SALEN DE LA MÁQUINA DE ESTADOS, no de un `if` por fila: `siguientes` viene del
@@ -135,7 +137,7 @@ export default async function Pagina({
         <p className="mt-2 max-w-prose text-sm text-text-dim">
           El dinero sale del monedero cuando la persona lo pide, no cuando tú lo pagas. Aceptar y
           marcar el envío no mueven saldo:{" "}
-          <span className="text-text">la única que mueve dinero es rechazar</span>, que lo devuelve
+          <span className="text-text">solo rechazar o devolver mueven dinero</span>, y lo devuelven
           entero.
         </p>
         {/* La cifra sale de un RECUENTO de verdad, no de la página que se está viendo. */}
@@ -264,6 +266,12 @@ export default async function Pagina({
                     ) : null}
                   </>
                 )}
+                {r.referenciaPago ? (
+                  <div className="mt-1 flex gap-2" data-referencia-pago>
+                    <dt className="shrink-0 text-text-dim">{etiquetaReferenciaPago()}</dt>
+                    <dd className="font-mono break-all text-text">{r.referenciaPago}</dd>
+                  </div>
+                ) : null}
                 {/* PV4: contra qué identidad se comprobó el titular al pedirla. El nombre del
                     documento solo lo ve el admin, y solo aquí y en la lista de titulares. */}
                 <div data-titular-retirada className="mt-2 border-t border-line pt-2">
@@ -287,8 +295,11 @@ export default async function Pagina({
 
               <AccionesRetirada
                 retiradaId={r.id}
+                estado={r.estado}
                 siguientes={r.siguientes}
-                importe={importeConMoneda(r.amountCents, IDIOMA_PANEL, r.currency)}
+                frases={frasesAccionesRetirada(
+                  importeConMoneda(r.amountCents, IDIOMA_PANEL, r.currency),
+                )}
               />
             </li>
           ))}

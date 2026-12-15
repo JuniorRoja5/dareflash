@@ -2735,4 +2735,28 @@ export const es = conMarcasConocidas({
     palabra: { one: "pendiente", other: "pendientes" },
     seccion: { one: "{n} pendiente en {seccion}", other: "{n} pendientes en {seccion}" },
   },
+  /**
+   * LAS ACCIONES DE UN COBRO EN EL PANEL (PQA-1): los botones dicen el VERBO de lo que hacen. El panel
+   * se lee en el idioma del equipo (`IDIOMA_PANEL`); el diccionario lo tiene en los tres.
+   */
+  panelRetiradas: {
+    aceptar: "Aceptar",
+    marcarEnProceso: "Marcar en proceso",
+    marcarPagada: "Marcar como pagada",
+    rechazar: "Rechazar",
+    devolver: "Devolver al usuario",
+    confirmarPagada: "Sí, marcar como pagada",
+    confirmarRechazo: "Sí, rechazar",
+    confirmarDevolucion: "Sí, devolver",
+    cancelar: "Cancelar",
+    preguntaPagada:
+      "¿Marcar como pagada la transferencia de {importe}? Hazlo cuando el banco ya la haya enviado.",
+    referenciaEtiqueta: "Referencia de la transferencia (opcional)",
+    referenciaAyuda: "La que da el banco, para encontrar el pago en el extracto.",
+    preguntaRechazo:
+      "¿Rechazar y devolver {importe} al monedero? Dile por qué: se lo vamos a enseñar.",
+    preguntaDevolucion:
+      "¿La transferencia rebotó? Devolvemos {importe} a su monedero. Dile por qué: se lo vamos a enseñar.",
+    referenciaDetalle: "Referencia",
+  },
 } as const);

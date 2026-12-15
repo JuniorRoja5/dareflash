@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AJUSTE_NOTA_MAX } from "@/config/constants";
 import { MotivoRechazoSchema } from "@/config/esquemas";
+import { REFERENCIA_PAGO_MAX } from "@/lib/retirada";
 import { mutatingRoute } from "@/server/auth/mutating-route";
 import { apiError, apiOk } from "@/server/http/api";
 
@@ -21,6 +22,9 @@ const CuerpoSchema = z.object({
   // decide si hace falta es la transición (solo al rechazar), y esa regla vive en un sitio.
   motivo: MotivoRechazoSchema.optional(),
   motivoTexto: z.string().trim().max(AJUSTE_NOTA_MAX).optional(),
+  // PQA-1: la referencia de la transferencia, OPCIONAL y solo al marcar como pagada (lo decide el
+  // servicio). El tope del esquema es el de la columna: más larga es un 400, no un recorte en silencio.
+  referencia: z.string().trim().max(REFERENCIA_PAGO_MAX).optional(),
 });
 
 /** El copy del rechazo. Lo que el admin puede hacer algo con, nunca el código. */
@@ -31,6 +35,8 @@ const MENSAJE: Record<string, string> = {
   MOTIVO_OBLIGATORIO: "Elige por qué la rechazas: se lo vamos a enseñar a la persona.",
   TEXTO_OBLIGATORIO: "Has elegido «Otro»: escribe el motivo, que es lo que va a leer.",
   TEXTO_SOBRA: "Un motivo de rechazo solo tiene sentido al rechazar.",
+  REFERENCIA_SOBRA: "La referencia de la transferencia solo se escribe al marcarla como pagada.",
+  REFERENCIA_LARGA: `La referencia puede tener como mucho ${REFERENCIA_PAGO_MAX} caracteres.`,
 };
 
 /**
@@ -70,6 +76,7 @@ export const POST = mutatingRoute(async (req, { prisma }) => {
     hasta: cuerpo.data.hasta,
     motivo: cuerpo.data.motivo ?? null,
     motivoTexto: cuerpo.data.motivoTexto ?? null,
+    referencia: cuerpo.data.referencia ?? null,
   });
 
   if (!r.ok) {

@@ -287,6 +287,9 @@ export const INVENTARIO: Record<string, TablaInventario> = {
       pista: conserva("los últimos caracteres del destino, con la retirada"),
       motivoRechazoTexto: conserva("lo escribe el equipo al rechazar: es su traza"),
       procesadaPorId: conserva("quién del equipo la procesó"),
+      // PQA-1: la referencia del banco que escribe el equipo al pagarla; identifica la transferencia,
+      // no a la persona, y es la prueba contable del pago.
+      referenciaPago: conserva(CONTABLE),
       ...todas(
         "id amountCents currency status metodo idempotencyKey procesadaEn motivoRechazo verificacionId createdAt updatedAt",
         NO_PERSONAL,

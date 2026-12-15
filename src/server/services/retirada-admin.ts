@@ -7,7 +7,9 @@ import {
   claveReembolso,
   devuelveDinero,
   enmascararIban,
+  esDevolucion,
   ibanCompletoVisible,
+  normalizarReferenciaPago,
   siguientesEstados,
   transicionValida,
   validarMotivoRechazo,
@@ -23,9 +25,10 @@ import { applyWallet } from "./ledger";
  *
  * ┌─ EL DINERO YA SALIÓ AL SOLICITAR ─────────────────────────────────────────────────────────────┐
  * │ Aprobar, poner en proceso o finalizar NO mueven saldo: son anotaciones de lo que el admin     │
- * │ está haciendo POR FUERA de RevolFlash (la transferencia la hace a mano). La ÚNICA transición   │
- * │ que mueve dinero es RECHAZAR, que lo devuelve. Si aprobar también moviera algo, el importe    │
- * │ saldría dos veces del monedero y nadie lo vería hasta cuadrar los libros.                     │
+ * │ está haciendo POR FUERA de RevolFlash (la transferencia la hace a mano). Lo ÚNICO que mueve   │
+ * │ dinero es ir a REJECTED —rechazar, o devolver desde «en proceso» (PQA-1)—, que lo devuelve.   │
+ * │ Si aprobar también moviera algo, el importe saldría dos veces del monedero y nadie lo vería   │
+ * │ hasta cuadrar los libros.                                                                     │
  * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  * ┌─ POR QUÉ UNA MÁQUINA DE ESTADOS Y NO UN `status = loQueDiga` ─────────────────────────────────┐
@@ -37,7 +40,13 @@ import { applyWallet } from "./ledger";
  */
 
 export type RechazoTransicion =
-  "NO_EXISTE" | "TRANSICION_INVALIDA" | "MOTIVO_OBLIGATORIO" | "TEXTO_OBLIGATORIO" | "TEXTO_SOBRA";
+  | "NO_EXISTE"
+  | "TRANSICION_INVALIDA"
+  | "MOTIVO_OBLIGATORIO"
+  | "TEXTO_OBLIGATORIO"
+  | "TEXTO_SOBRA"
+  | "REFERENCIA_SOBRA"
+  | "REFERENCIA_LARGA";
 
 export interface ResultadoTransicion {
   ok: boolean;
@@ -72,6 +81,11 @@ export async function transicionarRetirada(
     motivo?: string | null;
     /** Solo con el motivo libre (`OTRO`): lo que el admin escribe. */
     motivoTexto?: string | null;
+    /**
+     * La referencia de la transferencia (PQA-1). OPCIONAL y SOLO al marcar como pagada: en otra
+     * transición sería un número de pago colgando de un cobro que no se ha pagado.
+     */
+    referencia?: string | null;
   },
 ): Promise<ResultadoTransicion> {
   const fila = await db.withdrawal.findUnique({
@@ -96,6 +110,12 @@ export async function transicionarRetirada(
     // Un motivo de rechazo colgando de un "aceptar" sería una razón guardada sobre un cobro que
     // siguió adelante, y la pantalla de la persona la acabaría enseñando.
     return { ok: false, rechazo: "TEXTO_SOBRA", estado: desde, devueltoCents: 0 };
+  }
+  const pagando = input.hasta === "PAID";
+  const ref = normalizarReferenciaPago(input.referencia);
+  if (!ref.ok) return { ok: false, rechazo: "REFERENCIA_LARGA", estado: desde, devueltoCents: 0 };
+  if (!pagando && ref.referencia !== null) {
+    return { ok: false, rechazo: "REFERENCIA_SOBRA", estado: desde, devueltoCents: 0 };
   }
 
   let devueltoCents = 0;
@@ -139,6 +159,7 @@ export async function transicionarRetirada(
               input.motivo === MOTIVO_RECHAZO_LIBRE ? (input.motivoTexto ?? "").trim() : null,
           }
         : {}),
+      ...(pagando ? { referenciaPago: ref.referencia } : {}),
     },
   });
   if (movida.count === 0) {
@@ -162,6 +183,10 @@ export async function transicionarRetirada(
         devueltoCents,
         // El motivo también en la traza: es la decisión que se tomó sobre el dinero de alguien.
         ...(rechazando ? { motivo: input.motivo, motivoTexto: input.motivoTexto ?? null } : {}),
+        // PQA-1: si fue una DEVOLUCIÓN (la transferencia rebotó) y no un rechazo, y la referencia
+        // de la transferencia al pagarla. Ninguna de las dos es un dato personal.
+        ...(esDevolucion(desde, input.hasta) ? { devolucion: true } : {}),
+        ...(pagando ? { referencia: ref.referencia } : {}),
       },
     },
   });
@@ -193,6 +218,8 @@ export interface RetiradaPanel {
   destino: DestinoPanel;
   /** ¿Se ofrece «Ver IBAN completo»? Cobro vivo y cuenta existente (`ibanCompletoVisible`). */
   ibanCompletoDisponible: boolean;
+  /** La referencia de la transferencia que escribió el admin al pagarla (PQA-1); `null` si no hay. */
+  referenciaPago: string | null;
   /** A dónde se puede ir desde aquí, para pintar SOLO los botones que existen. */
   siguientes: readonly EstadoRetirada[];
   /**
@@ -259,6 +286,7 @@ export async function listarRetiradas(
       metodo: true,
       datosPago: true,
       createdAt: true,
+      referenciaPago: true,
       verificacionId: true,
       verificacion: { select: { decididaEn: true, estadoEn: true } },
     },
@@ -319,6 +347,7 @@ export async function listarRetiradas(
       createdAt: f.createdAt,
       destino,
       ibanCompletoDisponible: datos !== null && ibanCompletoVisible(estado, cuentaBorrada),
+      referenciaPago: f.referenciaPago,
       siguientes: siguientesEstados(estado),
       titular:
         f.verificacionId && f.verificacion

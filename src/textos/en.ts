@@ -2349,4 +2349,23 @@ export const en = conMarcasConocidas({
     palabra: { one: "pending", other: "pending" },
     seccion: { one: "{n} pending in {seccion}", other: "{n} pending in {seccion}" },
   },
+  panelRetiradas: {
+    aceptar: "Approve",
+    marcarEnProceso: "Mark as in progress",
+    marcarPagada: "Mark as paid",
+    rechazar: "Reject",
+    devolver: "Return to the user",
+    confirmarPagada: "Yes, mark as paid",
+    confirmarRechazo: "Yes, reject",
+    confirmarDevolucion: "Yes, return it",
+    cancelar: "Cancel",
+    preguntaPagada: "Mark the {importe} transfer as paid? Do it once the bank has sent it.",
+    referenciaEtiqueta: "Transfer reference (optional)",
+    referenciaAyuda: "The one the bank gives you, to find the payment in the statement.",
+    preguntaRechazo:
+      "Reject and return {importe} to the wallet? Tell them why: we will show it to them.",
+    preguntaDevolucion:
+      "Did the transfer bounce? We return {importe} to their wallet. Tell them why: we will show it to them.",
+    referenciaDetalle: "Reference",
+  },
 } as const satisfies Diccionario<typeof es>);

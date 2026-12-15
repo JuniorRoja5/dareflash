@@ -470,7 +470,8 @@ describe("la cola del panel", () => {
     ]);
 
     await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "PROCESSING" });
-    expect((await listarRetiradas(prisma)).items[0]!.siguientes).toEqual(["PAID"]);
+    // PQA-1: desde EN PROCESO también se puede DEVOLVER (la transferencia rebotó).
+    expect((await listarRetiradas(prisma)).items[0]!.siguientes).toEqual(["PAID", "REJECTED"]);
 
     await transicionarRetirada(prisma, { retiradaId: id, adminId, hasta: "PAID" });
     expect((await listarRetiradas(prisma)).items[0]!.siguientes, "una pagada ofrece algo").toEqual(

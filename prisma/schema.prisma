@@ -1136,6 +1136,11 @@ model Withdrawal {
   /// validacion exige que SOLO se rellene cuando la clave es `OTRO`.
   motivoRechazoTexto String? @db.VarChar(500)
 
+  /// LA REFERENCIA DE LA TRANSFERENCIA (PQA-1), opcional, la que escribe el admin al marcarla como
+  /// pagada: la del banco, para encontrar el pago en el extracto. NULL = sin referencia (o pagada antes
+  /// de que existiera). Tope en `REFERENCIA_PAGO_MAX`.
+  referenciaPago String? @db.VarChar(100)
+
   /// La aprobación de identidad contra la que estaba comprobado el titular del método AL PEDIR la
   /// retirada (PV4): es una copia, como `datosPago`. El panel dice con ella «titular comprobado con la
   /// identidad verificada el …». NULL en las de antes de la PV4. `SetNull`: el historial no se pierde.

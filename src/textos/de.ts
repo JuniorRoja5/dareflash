@@ -2428,4 +2428,24 @@ export const de = conMarcasConocidas({
     palabra: { one: "offen", other: "offen" },
     seccion: { one: "{n} offen in {seccion}", other: "{n} offen in {seccion}" },
   },
+  panelRetiradas: {
+    aceptar: "Annehmen",
+    marcarEnProceso: "Als in Bearbeitung markieren",
+    marcarPagada: "Als bezahlt markieren",
+    rechazar: "Ablehnen",
+    devolver: "An die Person zurückgeben",
+    confirmarPagada: "Ja, als bezahlt markieren",
+    confirmarRechazo: "Ja, ablehnen",
+    confirmarDevolucion: "Ja, zurückgeben",
+    cancelar: "Abbrechen",
+    preguntaPagada:
+      "Die Überweisung über {importe} als bezahlt markieren? Erst, wenn die Bank sie gesendet hat.",
+    referenciaEtiqueta: "Referenz der Überweisung (optional)",
+    referenciaAyuda: "Die der Bank, um die Zahlung im Kontoauszug zu finden.",
+    preguntaRechazo:
+      "Ablehnen und {importe} in die Wallet zurückbuchen? Sag warum: Wir zeigen es der Person.",
+    preguntaDevolucion:
+      "Ist die Überweisung zurückgekommen? Wir buchen {importe} in ihre Wallet zurück. Sag warum: Wir zeigen es der Person.",
+    referenciaDetalle: "Referenz",
+  },
 } as const satisfies Diccionario<typeof es>);
