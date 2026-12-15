@@ -6,6 +6,8 @@ import { codificarCursorTiempo, decodificarCursorTiempo, dondeDesde } from "@/li
 import {
   claveReembolso,
   devuelveDinero,
+  enmascararIban,
+  ibanCompletoVisible,
   siguientesEstados,
   transicionValida,
   validarMotivoRechazo,
@@ -167,18 +169,30 @@ export async function transicionarRetirada(
   return { ok: true, rechazo: null, estado: input.hasta, devueltoCents };
 }
 
+/**
+ * EL DESTINO TAL COMO LO VE LA LISTA (PQA-1): el IBAN ENMASCARADO («ES91 ···· 1332») y el titular
+ * escrito, nunca el número entero. El titular es `null` en una cuenta borrada: su nombre se fue con
+ * ella. `error`: el dato no se pudo descifrar (la fila se marca y la lista sigue).
+ */
+export type DestinoPanel =
+  { tipo: "banco"; iban: string; titular: string | null } | { tipo: "error" };
+
 export interface RetiradaPanel {
   id: string;
   userId: string;
-  username: string;
+  /** `null` si la cuenta está borrada (o ya no existe): se pinta «Cuenta eliminada», sin handle. */
+  username: string | null;
   displayName: string | null;
+  cuentaBorrada: boolean;
   amountCents: number;
   currency: string;
   estado: EstadoRetirada;
   metodo: string;
   createdAt: Date;
-  /** Los datos de pago YA DESCIFRADOS. Solo salen de aquí hacia el panel del admin. */
-  destino: Record<string, string>;
+  /** ENMASCARADO. El IBAN completo no sale de este servicio por la lista: ver `ibanCompletoDeRetirada`. */
+  destino: DestinoPanel;
+  /** ¿Se ofrece «Ver IBAN completo»? Cobro vivo y cuenta existente (`ibanCompletoVisible`). */
+  ibanCompletoDisponible: boolean;
   /** A dónde se puede ir desde aquí, para pintar SOLO los botones que existen. */
   siguientes: readonly EstadoRetirada[];
   /**
@@ -260,6 +274,7 @@ export async function listarRetiradas(
       id: true,
       username: true,
       displayName: true,
+      deletedAt: true,
       identidadAprobadaId: true,
       nombreVerificadoCifrado: true,
     },
@@ -276,33 +291,41 @@ export async function listarRetiradas(
     }
   };
 
-  const items = pagina.map((f) => {
-    let destino: Record<string, string>;
-    try {
-      destino = JSON.parse(descifrarDatoDePago(f.datosPago)) as Record<string, string>;
-    } catch {
-      // Sin detalle del error y sin el valor: lo que falló ya se sabe por el marcador.
-      destino = { error: "No se ha podido descifrar. Revisa la clave de pagos." };
-    }
+  const items = pagina.map((f): RetiradaPanel => {
     const u = porId.get(f.userId);
+    // Borrada (`deletedAt`) o una fila que ya no existe: lo mismo para el panel.
+    const cuentaBorrada = !u || u.deletedAt !== null;
+    const estado = f.status as EstadoRetirada;
+    // SE DESCIFRA PARA ENMASCARAR, y el número entero muere aquí: lo que sale de esta función es la
+    // máscara. El país no está en la `pista` (solo guarda los cuatro últimos), por eso hace falta.
+    const datos = leerDestino(f.datosPago);
+    const destino: DestinoPanel = datos
+      ? {
+          tipo: "banco",
+          iban: enmascararIban(datos.iban),
+          titular: cuentaBorrada ? null : datos.titular,
+        }
+      : { tipo: "error" };
     return {
       id: f.id,
       userId: f.userId,
-      username: u?.username ?? "(cuenta borrada)",
-      displayName: u?.displayName ?? null,
+      username: cuentaBorrada ? null : u.username,
+      displayName: cuentaBorrada ? null : u.displayName,
+      cuentaBorrada,
       amountCents: f.amountCents,
       currency: f.currency,
-      estado: f.status as EstadoRetirada,
+      estado,
       metodo: f.metodo,
       createdAt: f.createdAt,
       destino,
-      siguientes: siguientesEstados(f.status as EstadoRetirada),
+      ibanCompletoDisponible: datos !== null && ibanCompletoVisible(estado, cuentaBorrada),
+      siguientes: siguientesEstados(estado),
       titular:
         f.verificacionId && f.verificacion
           ? {
               verificadaEn: f.verificacion.decididaEn ?? f.verificacion.estadoEn,
               nombre:
-                u?.identidadAprobadaId === f.verificacionId
+                !cuentaBorrada && u.identidadAprobadaId === f.verificacionId
                   ? nombreDe(u.nombreVerificadoCifrado)
                   : null,
             }
@@ -317,4 +340,68 @@ export async function listarRetiradas(
         ? codificarCursorTiempo({ creadoMs: ultima.createdAt.getTime(), id: ultima.id })
         : null,
   };
+}
+
+/**
+ * El destino descifrado, o `null` si no se puede (secreto rotado mal, fila corrupta). Sin detalle del
+ * error y sin el valor: lo que falló ya se sabe porque la fila sale marcada.
+ */
+function leerDestino(datosPago: string): { iban: string; titular: string } | null {
+  try {
+    const d = JSON.parse(descifrarDatoDePago(datosPago)) as { iban?: unknown; titular?: unknown };
+    if (typeof d.iban !== "string" || typeof d.titular !== "string") return null;
+    return { iban: d.iban, titular: d.titular };
+  } catch {
+    return null;
+  }
+}
+
+export type ResultadoIbanCompleto =
+  | { estado: "hecho"; iban: string; titular: string }
+  | { estado: "rechazado"; motivo: "NO_EXISTE" | "NO_DISPONIBLE" | "ILEGIBLE" };
+
+/**
+ * EL IBAN COMPLETO DE UNA RETIRADA, con rastro (PQA-1, el patrón de `emailDeCuenta`).
+ *
+ * La app le dice a la persona que «el equipo solo ve sus datos al procesar un cobro suyo», y esta es la
+ * función que hace verdad esa frase: solo con el cobro VIVO y la cuenta existente
+ * (`ibanCompletoVisible`), y cada vez que se pide queda una fila `WITHDRAWAL_IBAN_VIEW` con quién y de
+ * quién. Se lee y se anota en la MISMA transacción, y la anotación va ANTES de devolver: si falla,
+ * revierte y nadie se lleva el número. El IBAN no entra en la traza (solo el `userId`, como el resto
+ * de la auditoría del panel).
+ *
+ * Una pagada, una rechazada o la de una cuenta borrada dicen `NO_DISPONIBLE`, nunca el número.
+ */
+export async function ibanCompletoDeRetirada(
+  db: PrismaClient,
+  entrada: { actorId: string; retiradaId: string },
+): Promise<ResultadoIbanCompleto> {
+  return db.$transaction(async (tx): Promise<ResultadoIbanCompleto> => {
+    const fila = await tx.withdrawal.findUnique({
+      where: { id: entrada.retiradaId },
+      select: { id: true, userId: true, status: true, datosPago: true },
+    });
+    if (!fila) return { estado: "rechazado", motivo: "NO_EXISTE" };
+    const cuenta = await tx.user.findUnique({
+      where: { id: fila.userId },
+      select: { deletedAt: true },
+    });
+    const cuentaBorrada = !cuenta || cuenta.deletedAt !== null;
+    if (!ibanCompletoVisible(fila.status as EstadoRetirada, cuentaBorrada)) {
+      return { estado: "rechazado", motivo: "NO_DISPONIBLE" };
+    }
+    const datos = leerDestino(fila.datosPago);
+    if (!datos) return { estado: "rechazado", motivo: "ILEGIBLE" };
+
+    await tx.auditLog.create({
+      data: {
+        actorId: entrada.actorId,
+        action: "WITHDRAWAL_IBAN_VIEW",
+        targetType: "WITHDRAWAL",
+        targetId: fila.id,
+        metadata: { userId: fila.userId },
+      },
+    });
+    return { estado: "hecho", iban: datos.iban, titular: datos.titular };
+  });
 }

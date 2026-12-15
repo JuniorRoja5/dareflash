@@ -2392,6 +2392,7 @@ export const de = conMarcasConocidas({
     accion_CUENTA_BORRADA: "Hat das eigene Konto gelöscht",
     accion_WALLET_EXPORT: "Hat Wallet-Daten exportiert",
     accion_WITHDRAWAL_TRANSITION: "Hat den Status einer Auszahlung geändert",
+    accion_WITHDRAWAL_IBAN_VIEW: "Hat die vollständige IBAN einer Auszahlung angesehen",
     accion_SPONSOR_EXPORT: "Hat Sponsoring-Daten exportiert",
     accion_TITULAR_APROBADO: "Hat den Inhaber eines Bankkontos bestätigt",
     accion_TITULAR_RECHAZADO: "Hat den Inhaber eines Bankkontos abgelehnt",

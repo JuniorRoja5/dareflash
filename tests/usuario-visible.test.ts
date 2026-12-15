@@ -181,6 +181,8 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/recalculo-scores.ts#barridoUsuarios": "interno (job)",
   "src/server/services/referidos.ts#misReferidos": "la propia sesión",
   "src/server/services/referidos.ts#resumenReferidos": "la propia sesión",
+  // PQA-1: mira si la cuenta está borrada para NO dar el IBAN completo (una borrada no lo da nunca).
+  "src/server/services/retirada-admin.ts#ibanCompletoDeRetirada": "panel",
   "src/server/services/retirada-admin.ts#listarRetiradas": "panel",
   "src/server/services/retirada.ts#solicitarRetirada": "la propia sesión",
   // PRS: el script de rotación de PAGOS_SECRET lee los nombres cifrados para recifrarlos.

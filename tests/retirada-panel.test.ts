@@ -451,11 +451,12 @@ describe("la traza de cada transición", () => {
 });
 
 describe("la cola del panel", () => {
-  it("descifra el destino: es el único sitio donde el IBAN vuelve a estar en claro", async () => {
+  it("el destino sale ENMASCARADO (PQA-1): país, control y los cuatro últimos; nunca el número", async () => {
     await pedir();
     const [fila] = (await listarRetiradas(prisma)).items;
-    expect(fila!.destino.iban).toBe(IBAN_OK);
-    expect(fila!.destino.titular).toBe("Marta Ruiz");
+    expect(fila!.destino).toEqual({ tipo: "banco", iban: "ES91 ···· 1332", titular: "Marta Ruiz" });
+    expect(JSON.stringify(fila), "el IBAN completo viaja en la lista").not.toContain(IBAN_OK);
+    expect(fila!.ibanCompletoDisponible, "un cobro pendiente no ofrece verlo").toBe(true);
   });
 
   it("y trae los SIGUIENTES estados, para que la pantalla no ofrezca lo que no existe", async () => {
@@ -484,7 +485,8 @@ describe("la cola del panel", () => {
     await prisma.withdrawal.update({ where: { id }, data: { datosPago: "v1:aa:bb:cc" } });
 
     const [fila] = (await listarRetiradas(prisma)).items;
-    expect(fila!.destino.error).toMatch(/descifrar/i);
+    expect(fila!.destino).toEqual({ tipo: "error" });
+    expect(fila!.ibanCompletoDisponible, "ofrece ver un IBAN que no se puede leer").toBe(false);
     expect(fila!.amountCents, "la fila se perdió entera").toBe(7500);
   });
 });

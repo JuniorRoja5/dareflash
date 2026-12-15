@@ -97,6 +97,22 @@ export function normalizarIban(iban: string): string {
   return iban.replace(/[\s-]+/g, "").toUpperCase();
 }
 
+/**
+ * EL IBAN ENMASCARADO del panel (PQA-1): el país con su control y los cuatro últimos,
+ * «ES91 ···· 1332». Es lo que se ve en cualquier lista o detalle; el completo solo se pide, de uno en
+ * uno y con rastro, al procesar un cobro vivo (`ibanCompletoDeRetirada`).
+ *
+ * POR QUÉ ESOS OCHO: el país dice a qué banco va (y si es una transferencia SEPA), y los cuatro
+ * últimos son los mismos que ve la persona en su monedero (`pistaDeDestino`): así el admin y ella
+ * hablan de la misma cuenta sin que ninguno vea el número. Un IBAN demasiado corto para quedarse con
+ * algo oculto en medio no enseña nada, en vez de enseñarlo entero.
+ */
+export function enmascararIban(iban: string): string {
+  const limpio = normalizarIban(iban);
+  if (limpio.length < 12) return "····";
+  return `${limpio.slice(0, 4)} ···· ${limpio.slice(-4)}`;
+}
+
 /** Lo que se enseña sin descifrar nada: los últimos caracteres del IBAN. */
 export function colaDelDestino(destino: DestinoRetirada): string {
   return destino.iban.replace(/\s+/g, "");
@@ -153,6 +169,16 @@ export function esEstadoFinal(estado: EstadoRetirada): boolean {
 export const ESTADOS_RETIRADA_EN_CURSO: readonly EstadoRetirada[] = ESTADOS_RETIRADA.filter(
   (e) => !esEstadoFinal(e),
 );
+
+/**
+ * ¿Se puede pedir el IBAN COMPLETO de esta retirada? (PQA-1). Solo mientras el cobro está VIVO —es
+ * cuando hace falta para transferir o para comprobar el destino— y solo si la cuenta sigue existiendo.
+ * Una pagada o rechazada ya no necesita el número de nadie, y una cuenta borrada tampoco: su persona
+ * se fue, y lo que queda es historial, no un pago que hacer.
+ */
+export function ibanCompletoVisible(estado: EstadoRetirada, cuentaBorrada: boolean): boolean {
+  return !cuentaBorrada && ESTADOS_RETIRADA_EN_CURSO.includes(estado);
+}
 
 /**
  * ¿Esta transición DEVUELVE el dinero? Solo una: rechazar. Las demás no mueven saldo porque el

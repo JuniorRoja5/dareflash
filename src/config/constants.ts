@@ -2457,6 +2457,8 @@ export const VALORES_AUDIT_ACCION = [
   "CUENTA_BORRADA",
   "WALLET_EXPORT",
   "WITHDRAWAL_TRANSITION",
+  // PQA-1: el admin pidió el IBAN COMPLETO de un cobro vivo (solo el `userId` en la traza).
+  "WITHDRAWAL_IBAN_VIEW",
   "SPONSOR_EXPORT",
   // El titular y el IBAN (PV4).
   "TITULAR_APROBADO",

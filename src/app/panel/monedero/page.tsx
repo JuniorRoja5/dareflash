@@ -19,6 +19,7 @@ import { AccionesRetirada } from "./acciones-retirada";
 import { AjustarSaldo } from "./ajustar-saldo";
 import { BuscarIban } from "./buscar-iban";
 import { ExportarCsv } from "./exportar-csv";
+import { VerIbanRetirada } from "./ver-iban-retirada";
 import { limitesDeExport } from "@/lib/rango-export";
 import { IDIOMA_PANEL, fechaPanel } from "@/app/panel/formato-panel";
 
@@ -61,10 +62,11 @@ function cuando(fecha: Date): string {
 /**
  * MONEDERO Y RETIRADAS (Fase 7) — la cola de cobros y su máquina de estados.
  *
- * ┌─ ES EL ÚNICO SITIO DONDE UN IBAN VUELVE A ESTAR EN CLARO ─────────────────────────────────────┐
- * │ Y es a propósito: sin verlo no se puede hacer la transferencia. Por eso esta pantalla es de   │
- * │ ADMIN —derivado de `secciones.ts`, no de un `requireRole` suelto— y por eso el dato no entra  │
- * │ en el `AuditLog`, ni en un log, ni en la respuesta de la ruta de transición.                  │
+ * ┌─ EL IBAN, ENMASCARADO; EL COMPLETO SE PIDE (PQA-1) ───────────────────────────────────────────┐
+ * │ La app le dice a la persona que el equipo solo ve sus datos al procesar un cobro suyo. La     │
+ * │ lista enseña «ES91 ···· 1332»; el número entero solo sale de «Ver IBAN completo», con el      │
+ * │ cobro en curso y la cuenta existente, y cada consulta deja `WITHDRAWAL_IBAN_VIEW` en la       │
+ * │ auditoría (sin el número). El HTML de esta página no lleva ningún IBAN completo.              │
  * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  * ┌─ EL DINERO YA SALIÓ ──────────────────────────────────────────────────────────────────────────┐
@@ -218,7 +220,9 @@ export default async function Pagina({
                     {importeConMoneda(r.amountCents, IDIOMA_PANEL, r.currency)}
                   </span>
                   <span className="ml-2 text-sm text-text-dim">
-                    {nombreMostrado(r.displayName, r.username)} · @{r.username}
+                    {r.username === null
+                      ? "Cuenta eliminada"
+                      : `${nombreMostrado(r.displayName, r.username)} · @${r.username}`}
                   </span>
                 </span>
                 <span className="text-2xs uppercase tracking-widest text-text-dim">
@@ -226,19 +230,40 @@ export default async function Pagina({
                 </span>
               </div>
 
-              {/* EL DESTINO DEL PAGO, descifrado y solo aquí. En `font-mono` porque se va a copiar a
-                  mano al banco, y un IBAN mal leído es una transferencia que no llega. */}
+              {/* EL DESTINO DEL PAGO, ENMASCARADO (PQA-1): «ES91 ···· 1332». El completo se pide con
+                  «Ver IBAN completo», solo con el cobro en curso y la cuenta existente, y deja rastro.
+                  Una cuenta borrada no enseña ni el número ni el titular escrito. */}
               <dl className="rounded-sm border border-line bg-raised/40 p-3 text-xs">
                 <div className="flex gap-2">
                   <dt className="shrink-0 text-text-dim">Método</dt>
                   <dd className="text-text">{nombreDeMetodo(r)}</dd>
                 </div>
-                {Object.entries(r.destino).map(([clave, valor]) => (
-                  <div key={clave} className="mt-1 flex gap-2">
-                    <dt className="shrink-0 text-text-dim">{clave}</dt>
-                    <dd className="font-mono break-all text-text">{valor}</dd>
+                {r.destino.tipo === "error" ? (
+                  <div className="mt-1 flex gap-2">
+                    <dt className="shrink-0 text-text-dim">IBAN</dt>
+                    <dd className="text-alarm">
+                      No se ha podido descifrar. Revisa la clave de pagos.
+                    </dd>
                   </div>
-                ))}
+                ) : (
+                  <>
+                    <div className="mt-1 flex gap-2">
+                      <dt className="shrink-0 text-text-dim">IBAN</dt>
+                      <dd className="flex min-w-0 flex-col gap-1">
+                        <span className="font-mono text-text" data-iban-mascara>
+                          {r.destino.iban}
+                        </span>
+                        {r.ibanCompletoDisponible ? <VerIbanRetirada retiradaId={r.id} /> : null}
+                      </dd>
+                    </div>
+                    {r.destino.titular !== null ? (
+                      <div className="mt-1 flex gap-2">
+                        <dt className="shrink-0 text-text-dim">Titular</dt>
+                        <dd className="break-words text-text">{r.destino.titular}</dd>
+                      </div>
+                    ) : null}
+                  </>
+                )}
                 {/* PV4: contra qué identidad se comprobó el titular al pedirla. El nombre del
                     documento solo lo ve el admin, y solo aquí y en la lista de titulares. */}
                 <div data-titular-retirada className="mt-2 border-t border-line pt-2">
