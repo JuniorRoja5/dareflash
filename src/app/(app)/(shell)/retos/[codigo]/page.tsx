@@ -27,6 +27,18 @@ const COPY_MI_ESTADO: Record<
 };
 
 /**
+ * EL TÍTULO DE LA PESTAÑA ES EL DEL RETO (PQA): «<título> · <marca>» (la marca la pone la plantilla
+ * del layout raíz). Antes todas las fichas decían solo la marca. La consulta es la de la puerta y la
+ * página (`cache()`): el título no añade ninguna. Si el reto no se sirve, nada: manda el 404 o el 308.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ codigo: string }> }) {
+  const { codigo } = await params;
+  const { retoDeLaPeticion } = await import("@/server/puerta-recurso");
+  const r = await retoDeLaPeticion(codigo);
+  return r.tipo === "ok" ? { title: r.reto.titulo } : {};
+}
+
+/**
  * DETALLE de un reto público: `/retos/{publicCode}-{slug}`. Resuelve por `publicCode` (clave
  * autoritativa): inexistente/DRAFT -> notFound() (404); si el slug de la URL no es el canónico ->
  * permanentRedirect (308) a la URL canónica.
@@ -39,14 +51,15 @@ const COPY_MI_ESTADO: Record<
 export default async function RetoDetallePage({ params }: { params: Promise<{ codigo: string }> }) {
   const { codigo } = await params;
   const { prisma } = await import("@/server/db/client");
-  const { resolverRetoDetalle } = await import("@/server/services/retos-publico");
+  // La MISMA consulta que ya hizo la puerta del armazon (`cache()` por peticion): no se repite.
+  const { retoDeLaPeticion } = await import("@/server/puerta-recurso");
   const { getCurrentUser } = await import("@/server/auth/current-user");
   const { listarParticipacionesVisibles, miParticipacion } =
     await import("@/server/services/participaciones-lista");
   const { firmarReproduccion } = await import("@/server/services/reproduccion-servidor");
   const { postDeParticipacion } = await import("@/lib/post-de-participacion");
 
-  const r = await resolverRetoDetalle(prisma, codigo);
+  const r = await retoDeLaPeticion(codigo);
   if (r.tipo === "noEncontrado") notFound();
   if (r.tipo === "redirect") return redirigirPermanente(r.a);
   const reto = r.reto;

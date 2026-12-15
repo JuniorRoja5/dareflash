@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 const RAIZ = join(__dirname, "..");
 const LAYOUT = "src/app/(app)/(shell)/layout.tsx";
 const PERFIL = "src/app/(app)/(shell)/u/[username]/page.tsx";
+const RETO = "src/app/(app)/(shell)/retos/[codigo]/page.tsx";
 const LOADING = "src/app/(app)/(shell)/loading.tsx";
 
 function fuente(rel: string): ts.SourceFile {
@@ -89,5 +90,12 @@ describe("la puerta del recurso en el armazón", () => {
     const cuerpo = exportPorDefecto(sf).body!;
     expect(llamadasA(cuerpo, "perfilDeLaPeticion")).toHaveLength(1);
     expect(llamadasA(sf, "perfilPublicoPorUsername")).toHaveLength(0);
+  });
+
+  it("y la del reto, el reto por la suya (punto 6)", () => {
+    const sf = fuente(RETO);
+    const cuerpo = exportPorDefecto(sf).body!;
+    expect(llamadasA(cuerpo, "retoDeLaPeticion")).toHaveLength(1);
+    expect(llamadasA(sf, "resolverRetoDetalle")).toHaveLength(0);
   });
 });

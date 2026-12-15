@@ -11,9 +11,22 @@ export const dynamic = "force-dynamic";
 /** El username de la URL, validado. Un valor absurdo -> 404 (no se consulta la BD con basura). */
 const ParamsSchema = z.object({ username: z.string().min(1).max(USERNAME_MAX_URL) });
 
+/**
+ * EL TÍTULO ES EL DE LA PERSONA (PQA): «<nombre> (@handle) · <marca>», o «@handle · <marca>» sin
+ * nombre visible. Antes era «@<lo que dijera la URL>», también para un handle que no existe. Sale del
+ * perfil que ya cargó la puerta (`cache()`): ninguna consulta más. Si no se sirve, nada: manda el 404.
+ */
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }) {
-  const { username } = await params;
-  return { title: `@${username}` };
+  const parsed = ParamsSchema.safeParse(await params);
+  if (!parsed.success) return {};
+  const { perfilDeLaPeticion } = await import("@/server/puerta-recurso");
+  const perfil = await perfilDeLaPeticion(parsed.data.username);
+  if (!perfil) return {};
+  return {
+    title: perfil.displayName
+      ? `${perfil.displayName} (@${perfil.username})`
+      : `@${perfil.username}`,
+  };
 }
 
 /**

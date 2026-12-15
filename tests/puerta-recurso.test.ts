@@ -24,6 +24,12 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NOT_FOUND");
   },
+  permanentRedirect: (a: string) => {
+    throw new Error(`308 ${a}`);
+  },
+  redirect: (a: string) => {
+    throw new Error(`307 ${a}`);
+  },
 }));
 vi.mock("@/server/db/client", () => ({
   get prisma() {
@@ -52,14 +58,15 @@ beforeEach(async () => {
   H.ruta = null;
 });
 
-/** Pasa la puerta con esta ruta: `"pasa"` o `"404"`. */
-async function puerta(ruta: string | null): Promise<"pasa" | "404"> {
+/** Pasa la puerta con esta ruta: `"pasa"`, `"404"` o `"308 <destino>"`. */
+async function puerta(ruta: string | null): Promise<string> {
   H.ruta = ruta;
   try {
     await puertaDelRecurso();
     return "pasa";
   } catch (e) {
     if (e instanceof Error && e.message === "NOT_FOUND") return "404";
+    if (e instanceof Error && e.message.startsWith("308 ")) return e.message;
     throw e;
   }
 }
@@ -135,13 +142,91 @@ describe("la puerta del armazón", () => {
     expect(await puerta("/u/existe_y/")).toBe("pasa");
   });
 
-  it("fuera de /u/<x>, o sin ruta, no decide nada (ni consulta)", async () => {
+  it("fuera de /u/<x> y /retos/<x>, o sin ruta, no decide nada (ni consulta)", async () => {
     const espia = vi.spyOn(H.prisma.user, "findFirst");
     const espiaUnico = vi.spyOn(H.prisma.user, "findUnique");
-    for (const ruta of [null, "/", "/u", "/u/", "/ranking", "/perfil", "/u/x/otra", "/retos"]) {
+    const espiaReto = vi.spyOn(H.prisma.challenge, "findFirst");
+    const rutas = [null, "/", "/u", "/u/", "/ranking", "/perfil", "/u/x/otra", "/retos", "/retos/"];
+    for (const ruta of [...rutas, "/retos/x/otra"]) {
       expect(await puerta(ruta)).toBe("pasa");
     }
     expect(espia).not.toHaveBeenCalled();
     expect(espiaUnico).not.toHaveBeenCalled();
+    expect(espiaReto).not.toHaveBeenCalled();
+  });
+});
+
+/** Un reto con su código; `estado` decide si se sirve. */
+async function reto(
+  autor: string,
+  slug: string,
+  estado: "publicado" | "borrador" | "borrado" | "programado" = "publicado",
+) {
+  const { generarPublicCode } = await import("../src/server/services/reto-codigo");
+  const ahora = Date.now();
+  return H.prisma.challenge.create({
+    data: {
+      title: `Reto ${slug}`,
+      slug,
+      publicCode: generarPublicCode(),
+      category: "fitness",
+      status: estado === "borrador" ? "DRAFT" : "PUBLISHED",
+      prizeCurrency: "USD",
+      startsAt: new Date(ahora - 86_400_000),
+      deadline: new Date(ahora + 86_400_000),
+      createdById: autor,
+      ...(estado === "borrado" ? { deletedAt: new Date() } : {}),
+      ...(estado === "programado" ? { eliminacionProgramadaEn: new Date() } : {}),
+    },
+    select: { publicCode: true, slug: true },
+  });
+}
+
+describe("la puerta y los retos (punto 6)", () => {
+  it("con slug, pasa; sin slug o con otro, 308 a la URL con slug; oculto o inexistente, 404", async () => {
+    const admin = await crearUsuario(H.prisma, { username: "la_admin" });
+    const r = await reto(admin, "salto-largo");
+    const canonica = `/retos/${r.publicCode}-${r.slug}`;
+
+    expect(await puerta(canonica)).toBe("pasa");
+    expect(await puerta(`/retos/${r.publicCode}`)).toBe(`308 ${canonica}`);
+    expect(await puerta(`/retos/${r.publicCode}-otro-slug`)).toBe(`308 ${canonica}`);
+    expect(await puerta("/retos/zzzzzzzz")).toBe("404");
+    expect(await puerta("/retos/%E0%A4%A")).toBe("404");
+
+    for (const estado of ["borrador", "borrado", "programado"] as const) {
+      const oculto = await reto(admin, `oculto-${estado}`, estado);
+      expect(await puerta(`/retos/${oculto.publicCode}-${oculto.slug}`), estado).toBe("404");
+      // Y sin slug tampoco redirige: no se revela que existe.
+      expect(await puerta(`/retos/${oculto.publicCode}`), estado).toBe("404");
+    }
+  });
+});
+
+describe("los títulos de la pestaña (punto 6)", () => {
+  it("el reto lleva su título; el que no se sirve, ninguno", async () => {
+    const { generateMetadata } = await import("../src/app/(app)/(shell)/retos/[codigo]/page");
+    const admin = await crearUsuario(H.prisma, { username: "la_admin" });
+    const r = await reto(admin, "salto-largo");
+    const meta = (codigo: string) => generateMetadata({ params: Promise.resolve({ codigo }) });
+
+    expect(await meta(`${r.publicCode}-${r.slug}`)).toEqual({ title: "Reto salto-largo" });
+    expect(await meta(r.publicCode)).toEqual({});
+    expect(await meta("zzzzzzzz")).toEqual({});
+  });
+
+  it("el perfil, «nombre (@handle)» o «@handle»; el que no se sirve, ninguno", async () => {
+    const { generateMetadata } = await import("../src/app/(app)/(shell)/u/[username]/page");
+    await crearUsuario(H.prisma, { username: "con_nombre", displayName: "Ana Pérez" });
+    await crearUsuario(H.prisma, { username: "sin_nombre" });
+    const sus = await crearUsuario(H.prisma, { username: "suspendida_z" });
+    await H.prisma.user.update({ where: { id: sus }, data: { bannedAt: new Date() } });
+    const meta = (username: string) => generateMetadata({ params: Promise.resolve({ username }) });
+
+    expect(await meta("con_nombre")).toEqual({ title: "Ana Pérez (@con_nombre)" });
+    expect(await meta("sin_nombre")).toEqual({ title: "@sin_nombre" });
+    expect(await meta("suspendida_z")).toEqual({});
+    expect(await meta("nadie_aqui")).toEqual({});
+    expect(await meta("a".repeat(65))).toEqual({});
   });
 });
