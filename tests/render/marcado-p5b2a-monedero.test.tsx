@@ -139,15 +139,27 @@ describe("/wallet", () => {
     H.saldo = 1234;
     H.metodos = [metodo("m1", "1332")];
     H.movimientos = {
-      items: ["PRIZE", "WITHDRAWAL", "WITHDRAWAL_REFUND", "ADMIN", "RARO", null].map(
-        (concepto, i) => ({
-          id: `mv${i}`,
-          amountCents: i % 2 === 0 ? 5000 : -2500,
-          currency: "USD",
-          concepto,
-          createdAt: T0,
-        }),
-      ),
+      // Los `refType` que se escriben DE VERDAD (antes decía "PRIZE", que nadie escribe: PQA-1), el
+      // premio con su reto y sin él, y dos desconocidos.
+      items: (
+        [
+          ["CHALLENGE", "Reto de saltos"],
+          ["CHALLENGE", null],
+          ["WITHDRAWAL", null],
+          ["WITHDRAWAL_REFUND", null],
+          ["ADMIN", null],
+          ["BAJA_CUENTA", null],
+          ["RARO", null],
+          [null, null],
+        ] as const
+      ).map(([concepto, reto], i) => ({
+        id: `mv${i}`,
+        amountCents: i % 2 === 0 ? 5000 : -2500,
+        currency: "USD",
+        concepto,
+        reto,
+        createdAt: T0,
+      })),
       nextCursor: null,
     };
     expect((await pagina()).innerHTML).toMatchSnapshot();

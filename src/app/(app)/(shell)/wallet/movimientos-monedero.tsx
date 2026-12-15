@@ -1,3 +1,5 @@
+import { type RefWallet, VALORES_REF_WALLET } from "@/config/constants";
+import { esUnoDe } from "@/lib/valores";
 import type { FuncionT } from "@/textos/plantilla";
 import { textos, type Textos } from "@/textos/servidor";
 import { importeConMoneda } from "@/lib/dinero";
@@ -37,20 +39,31 @@ const TH =
 
 const fecha = (d: Date, idioma: Idioma, zona: ZonaHoraria | null) =>
   formatearFechaParaQuienMira(d, idioma, zona, "diaMesAno");
-/** El concepto por su `refType`; uno que ya no está en el catálogo se dice con el genérico. */
-function concepto(t: FuncionT<Textos["monedero"]>, m: MovimientoMonedero): string {
-  switch (m.concepto) {
-    case "PRIZE":
-      return t("concepto_PRIZE");
-    case "WITHDRAWAL":
-      return t("concepto_WITHDRAWAL");
-    case "WITHDRAWAL_REFUND":
-      return t("concepto_WITHDRAWAL_REFUND");
-    case "ADMIN":
-      return t("concepto_ADMIN");
-    default:
-      return t("conceptoOtro");
-  }
+/**
+ * UNA FRASE POR CADA `refType` QUE EL SISTEMA ESCRIBE (PQA-1, hallazgo 39). Es un `Record` sobre la
+ * unión `RefWallet` —la misma que vigila `catalogos-sin-check` en cada `applyWallet`—: un `refType`
+ * nuevo sin su frase NO COMPILA. Antes era un `switch` que esperaba `"PRIZE"` mientras el cierre
+ * escribía `"CHALLENGE"`, y todos los premios salían como «Movimiento».
+ */
+const CONCEPTO: Record<
+  RefWallet,
+  (t: FuncionT<Textos["monedero"]>, reto: string | null) => string
+> = {
+  CHALLENGE: (t, reto) => (reto ? t("concepto_CHALLENGE", { reto }) : t("conceptoPremioSinReto")),
+  ADMIN: (t) => t("concepto_ADMIN"),
+  WITHDRAWAL: (t) => t("concepto_WITHDRAWAL"),
+  WITHDRAWAL_REFUND: (t) => t("concepto_WITHDRAWAL_REFUND"),
+  BAJA_CUENTA: (t) => t("concepto_BAJA_CUENTA"),
+};
+
+/** El concepto de un movimiento; un `refType` que ya no está en el catálogo, con el genérico. */
+export function conceptoDeMovimiento(
+  t: FuncionT<Textos["monedero"]>,
+  m: Pick<MovimientoMonedero, "concepto" | "reto">,
+): string {
+  return esUnoDe(VALORES_REF_WALLET, m.concepto)
+    ? CONCEPTO[m.concepto](t, m.reto)
+    : t("conceptoOtro");
 }
 
 /**
@@ -114,7 +127,7 @@ export async function MovimientosMonedero({
                     <td className="py-3 pr-4 pl-4 whitespace-nowrap text-text-dim tabular-nums">
                       {fecha(m.createdAt, idioma, zona)}
                     </td>
-                    <td className="py-3 pr-4 text-text">{concepto(t, m)}</td>
+                    <td className="py-3 pr-4 text-text">{conceptoDeMovimiento(t, m)}</td>
                     <td className="py-3 pr-4 text-right whitespace-nowrap">
                       <Importe m={m} idioma={idioma} />
                     </td>
@@ -133,7 +146,7 @@ export async function MovimientosMonedero({
                 className="flex items-baseline justify-between gap-4 px-4 py-3 text-sm"
               >
                 <span className="min-w-0">
-                  <span className="block text-text">{concepto(t, m)}</span>
+                  <span className="block text-text">{conceptoDeMovimiento(t, m)}</span>
                   <span className="block text-2xs text-text-dim">
                     {fecha(m.createdAt, idioma, zona)}
                   </span>

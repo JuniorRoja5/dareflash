@@ -1104,10 +1104,13 @@ export const es = conMarcasConocidas({
      * mentir en el historial de dinero de alguien— y aquí no entra ni su motivo ni quién lo firmó (eso
      * es traza interna, en el `AuditLog`).
      */
-    concepto_PRIZE: "Premio de un reto",
+    // El premio dice DE QUÉ reto (PQA-1, hallazgo 39); sin título (el reto ya no está), el genérico.
+    concepto_CHALLENGE: "Premio · {reto}",
+    conceptoPremioSinReto: "Premio de un reto",
     concepto_WITHDRAWAL: "Cobro solicitado",
     concepto_WITHDRAWAL_REFUND: "Cobro devuelto",
     concepto_ADMIN: "Ajuste del equipo",
+    concepto_BAJA_CUENTA: "Saldo al borrar la cuenta",
     /** Un `refType` que ya no está en el catálogo: honesto, no un hueco. */
     conceptoOtro: "Movimiento",
     sinMinimo:
@@ -1179,6 +1182,11 @@ export const es = conMarcasConocidas({
     hecho: "Solicitud registrada. El importe ya ha salido de tu saldo y el equipo la revisará.",
     enviando: "Enviando…",
     pedir: "Pedir cobro",
+    // Por qué el botón de pedir está apagado (PQA-1, hallazgo 49), a su lado.
+    sinPedir_FALTA_IMPORTE: "Escribe cuánto quieres cobrar.",
+    sinPedir_FORMATO: "Escribe el importe con números, como 50 o 50,25.",
+    sinPedir_BAJO_MINIMO: "El mínimo es {minimo}.",
+    sinPedir_SIN_SALDO: "Tu saldo es {saldo}.",
     // El titular que no coincide con el documento (PV4): el método se guarda y se revisa a mano.
     titularPendiente: "Pendiente de revisión",
     titularPendienteExplica:

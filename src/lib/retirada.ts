@@ -8,6 +8,7 @@ import {
   VALORES_METODO_RETIRADA,
   VALORES_MOTIVO_RECHAZO,
 } from "@/config/constants";
+import { importeACentimos } from "@/lib/dinero";
 import { esUnoDe } from "@/lib/valores";
 
 /**
@@ -41,6 +42,27 @@ export function evaluarImporte(
   if (importeCents < RETIRADA_MINIMA_CENTS) return { ok: false, motivo: "BAJO_MINIMO" };
   if (importeCents > saldoCents) return { ok: false, motivo: "SIN_SALDO" };
   return { ok: true };
+}
+
+/**
+ * POR QUÉ NO SE PUEDE PEDIR TODAVÍA lo que hay escrito en el importe (PQA-1, hallazgo 49): el botón
+ * deshabilitado lo dice a su lado, en vez de quedarse gris sin explicación. `null` = se puede. El
+ * MISMO orden que `evaluarImporte` (el mínimo antes que el saldo) y la misma lectura del importe
+ * que el formulario (`importeACentimos`).
+ */
+export type MotivoSinPedir = "FALTA_IMPORTE" | "FORMATO" | "BAJO_MINIMO" | "SIN_SALDO";
+
+export function porQueNoSePuedePedir(entrada: string, saldoCents: number): MotivoSinPedir | null {
+  if (entrada.trim() === "") return "FALTA_IMPORTE";
+  const cents = importeACentimos(entrada);
+  if (cents === null) return "FORMATO";
+  const r = evaluarImporte(cents, saldoCents);
+  if (r.ok) return null;
+  return r.motivo === "SIN_SALDO"
+    ? "SIN_SALDO"
+    : r.motivo === "BAJO_MINIMO"
+      ? "BAJO_MINIMO"
+      : "FORMATO";
 }
 
 /** ¿Tiene esta persona bastante para que la sección de cobro le sirva de algo? */

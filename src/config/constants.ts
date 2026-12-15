@@ -2511,6 +2511,7 @@ export const VALORES_REF_WALLET = [
   // El DEBIT que deja el monedero a 0 al borrar la cuenta (PBC): la renuncia. Ver `RAZON_BAJA_CUENTA`.
   RAZON_BAJA_CUENTA,
 ] as const;
+export type RefWallet = (typeof VALORES_REF_WALLET)[number];
 /** `BoostLedger.refType`: `REF_BOOST_STRIPE`, `REF_BOOST_ACTIVACION`, `REF_BOOST_VIP` y el ajuste. */
 export const VALORES_REF_BOOST = [
   "STRIPE_PAYMENT",

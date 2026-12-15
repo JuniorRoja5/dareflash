@@ -20,6 +20,7 @@ import {
   AJUSTE_NOTA_MIN,
   AJUSTE_SALDO_CENTS_MAX,
   REF_WALLET_AJUSTE_ADMIN,
+  VALORES_REF_WALLET,
 } from "@/config/constants";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import {
@@ -287,7 +288,9 @@ describe("el ajuste se llama por su nombre", () => {
   it("y cada concepto que el sistema escribe de verdad tiene su frase", () => {
     // Los `refType` que el código llega a escribir en `WalletLedger`. Si alguien añade un flujo
     // nuevo y no su frase, el movimiento cae en el genérico y la persona no sabe qué fue.
-    for (const ref of ["PRIZE", "WITHDRAWAL", "WITHDRAWAL_REFUND", REF_WALLET_AJUSTE_ADMIN]) {
+    // TODO el catálogo (`VALORES_REF_WALLET`, el que vigila cada `applyWallet`), no una lista escrita
+    // aquí: esa lista decía "PRIZE" mientras el cierre escribía "CHALLENGE" (PQA-1, hallazgo 39).
+    for (const ref of VALORES_REF_WALLET) {
       expect(CONCEPTO_MOVIMIENTO[ref], `falta la frase de ${ref}`).toBeTruthy();
     }
     // Y el genérico existe: un `refType` desconocido no puede dejar un hueco en la lista.

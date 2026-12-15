@@ -163,6 +163,9 @@ export default async function WalletPage({
             // es dinero.
             enRevisionCents={sumaDe(ESTADOS_RETIRADA_EN_CURSO)}
             cobradoCents={sumaDe(["PAID"])}
+            // Sin NINGÚN movimiento: en la primera página y vacía. Una página posterior ya dice que los
+            // hay. Sin consulta extra: es la lista que ya se pide.
+            sinMovimientos={paginas.movimientos.cursor === null && movimientos.items.length === 0}
           />
 
           {/* PEDIR EL COBRO: al llegar al mínimo Y con algún método guardado. Sin método no hay a dónde

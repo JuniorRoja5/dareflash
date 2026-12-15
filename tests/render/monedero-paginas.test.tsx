@@ -85,7 +85,8 @@ const mov = (id: string) => ({
   id,
   amountCents: 5000,
   currency: "USD",
-  concepto: "PRIZE",
+  concepto: "CHALLENGE",
+  reto: "Reto de saltos",
   createdAt: T0,
 });
 

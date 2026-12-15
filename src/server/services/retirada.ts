@@ -339,6 +339,11 @@ export interface MovimientoMonedero {
   currency: string;
   /** Clave del concepto (`refType`). La frase la pone el copy, no la fila. */
   concepto: string | null;
+  /**
+   * El TÍTULO del reto de un premio (`refType` CHALLENGE), para decir «Premio · <reto>» y no un
+   * genérico (PQA-1, hallazgo 39). `null` en el resto, o si el reto ya no está.
+   */
+  reto: string | null;
   createdAt: Date;
 }
 
@@ -368,14 +373,41 @@ export async function misMovimientosMonedero(
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     // Una de más: así se sabe si hay página siguiente sin un `count` aparte.
     take: limite + 1,
-    // `refId` NO: ver el docblock del DTO. En un ajuste es el id del admin.
-    select: { id: true, amountCents: true, currency: true, refType: true, createdAt: true },
+    // `refId` se LEE pero no SALE: ver el docblock del DTO (en un ajuste es el id del admin). Solo
+    // sirve para buscar el título del reto de un premio, y se queda aquí.
+    select: {
+      id: true,
+      amountCents: true,
+      currency: true,
+      refType: true,
+      refId: true,
+      createdAt: true,
+    },
   });
   const hayMas = filas.length > limite;
   const pagina = hayMas ? filas.slice(0, limite) : filas;
   const ultima = pagina[pagina.length - 1];
+  // LOS TÍTULOS DE LOS RETOS DE LOS PREMIOS DE ESTA PÁGINA, en UNA consulta (como mucho, una página).
+  const idsRetos = [
+    ...new Set(pagina.flatMap((f) => (f.refType === "CHALLENGE" && f.refId ? [f.refId] : []))),
+  ];
+  const titulos =
+    idsRetos.length === 0
+      ? new Map<string, string>()
+      : new Map(
+          (
+            await db.challenge.findMany({
+              where: { id: { in: idsRetos } },
+              select: { id: true, title: true },
+            })
+          ).map((c) => [c.id, c.title]),
+        );
   return {
-    items: pagina.map(({ refType, ...f }) => ({ ...f, concepto: refType })),
+    items: pagina.map(({ refType, refId, ...f }) => ({
+      ...f,
+      concepto: refType,
+      reto: refType === "CHALLENGE" && refId ? (titulos.get(refId) ?? null) : null,
+    })),
     nextCursor:
       hayMas && ultima
         ? codificarCursorTiempo({ creadoMs: ultima.createdAt.getTime(), id: ultima.id })

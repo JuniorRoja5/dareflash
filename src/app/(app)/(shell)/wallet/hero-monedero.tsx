@@ -35,6 +35,7 @@ export async function HeroMonedero({
   idioma,
   enRevisionCents,
   cobradoCents,
+  sinMovimientos,
 }: {
   saldoCents: number;
   /** El de quien mira (Fase 11): los importes salen de `lib/formato`. */
@@ -42,6 +43,11 @@ export async function HeroMonedero({
   /** Lo pedido que aún no es final (en revisión, aceptado o en camino). */
   enRevisionCents: number;
   cobradoCents: number;
+  /**
+   * Que la persona NO tiene ni un movimiento en el monedero (PQA-1, hallazgo 48). «Todavía no has
+   * ganado nada» solo es verdad entonces: con el saldo a cero después de cobrar, mentía.
+   */
+  sinMovimientos: boolean;
 }) {
   const llegaAlMinimo = saldoCents >= RETIRADA_MINIMA_CENTS;
   const t = await textos("monedero");
@@ -103,7 +109,7 @@ export async function HeroMonedero({
           ) : null}
         </div>
 
-        {saldoCents === 0 ? (
+        {saldoCents === 0 && sinMovimientos ? (
           <p className="mt-4 max-w-prose text-sm text-text-dim">{t("sinGanar")}</p>
         ) : llegaAlMinimo ? null : (
           <p className="mt-4 max-w-prose text-sm text-text-dim">{t("sinMinimo")}</p>

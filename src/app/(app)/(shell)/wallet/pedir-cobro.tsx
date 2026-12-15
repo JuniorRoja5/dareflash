@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useId, useMemo, useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { DEFAULT_CURRENCY, RETIRADA_MINIMA_CENTS } from "@/config/constants";
 import { codigoDe, mensajeDe, postJsonCsrf } from "@/lib/cliente-http";
 import { importeACentimos, importeConMoneda } from "@/lib/dinero";
-import { evaluarImporte } from "@/lib/retirada";
+import { evaluarImporte, porQueNoSePuedePedir } from "@/lib/retirada";
 import { useTextos } from "@/components/textos-provider";
 import { AvisoVerificacion } from "@/components/verificacion/aviso-verificacion";
 import { CODIGOS_PIDEN_VERIFICACION } from "@/lib/verificacion-vista";
@@ -53,6 +53,24 @@ export function PedirCobro({
   const cents = useMemo(() => importeACentimos(importe), [importe]);
   const importeOk = cents !== null && evaluarImporte(cents, saldoCents).ok;
   const puede = importeOk && metodoId !== "" && !ocupado;
+  // POR QUÉ ESTÁ APAGADO (PQA-1, hallazgo 49): un botón gris sin explicación obliga a adivinar. Se
+  // dice a su lado y el botón lo anuncia (`aria-describedby`). Mientras se envía no hay motivo.
+  const motivo = ocupado ? null : porQueNoSePuedePedir(importe, saldoCents);
+  const idMotivo = useId();
+  const fraseMotivo =
+    motivo === "BAJO_MINIMO"
+      ? t("sinPedir_BAJO_MINIMO", {
+          minimo: importeConMoneda(RETIRADA_MINIMA_CENTS, idioma, DEFAULT_CURRENCY),
+        })
+      : motivo === "SIN_SALDO"
+        ? t("sinPedir_SIN_SALDO", {
+            saldo: importeConMoneda(saldoCents, idioma, DEFAULT_CURRENCY),
+          })
+        : motivo === "FORMATO"
+          ? t("sinPedir_FORMATO")
+          : motivo === "FALTA_IMPORTE"
+            ? t("sinPedir_FALTA_IMPORTE")
+            : null;
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -142,9 +160,22 @@ export function PedirCobro({
 
       {/* ÚNICA acción principal de la pantalla: guardar un método es secundario, pedir el cobro es
           LA acción. Un acento por pantalla. */}
-      <Boton type="submit" variante="principal" disabled={!puede} className="w-full sm:w-auto">
-        {ocupado ? t("enviando") : t("pedir")}
-      </Boton>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+        <Boton
+          type="submit"
+          variante="principal"
+          disabled={!puede}
+          aria-describedby={fraseMotivo ? idMotivo : undefined}
+          className="w-full sm:w-auto"
+        >
+          {ocupado ? t("enviando") : t("pedir")}
+        </Boton>
+        {fraseMotivo ? (
+          <p id={idMotivo} data-motivo-sin-pedir={motivo} className="text-sm text-text-dim">
+            {fraseMotivo}
+          </p>
+        ) : null}
+      </div>
     </form>
   );
 }
