@@ -394,6 +394,12 @@ export function FormularioCuenta({
         <p className="text-sm text-text">
           {t("monedaUnica", { moneda: `${monedas[0]!.codigo} · ${monedas[0]!.nombre}` })}
         </p>
+      ) : pais && paises ? (
+        // Un país sin ninguna moneda en Wise (Venezuela, p. ej.): se dice, en vez de dejar el
+        // formulario vacío sin explicación. No se puede seguir; sí elegir el país de otro banco.
+        <p data-pais-sin-wise role="status" className="max-w-prose text-sm text-text">
+          {t("paisSinWise")}
+        </p>
       ) : null}
 
       {tipos && tipos.length > 1 ? (

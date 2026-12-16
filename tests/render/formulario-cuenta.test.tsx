@@ -48,6 +48,8 @@ const PAISES = [
       { codigo: "EUR", nombre: "euro" },
     ],
   },
+  // Wise no tiene ninguna moneda para Venezuela: el servidor lo manda igual, con la lista vacía.
+  { codigo: "VE", nombre: "Venezuela", monedas: [] },
 ];
 
 const tipos = (moneda: string): TipoCuenta[] =>
@@ -211,6 +213,36 @@ describe("el formulario sigue a Wise", () => {
     mocks.put.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await enviar(c);
     expect(screen.getByRole("alert").textContent).toBe(es.cobros.errorGuardar);
+  });
+});
+
+describe("lo que Wise no puede hacer, se dice", () => {
+  it("un país sin ninguna moneda en Wise: la frase, sin moneda, sin tipos y sin guardar", async () => {
+    const { c } = await montar();
+    await cambiar(c.querySelector("#cuenta-pais")!, "VE");
+    const aviso = c.querySelector("[data-pais-sin-wise]");
+    expect(aviso?.textContent).toBe(es.cobros.paisSinWise);
+    expect(es.cobros.paisSinWise).toContain("dónde está tu banco, no dónde vives");
+    // Nada más que rellenar, ni una petición de requisitos a ciegas.
+    expect(c.querySelector('input[name="cuenta-moneda"]')).toBeNull();
+    expect(c.querySelector('button[type="submit"]')).toBeNull();
+    expect(mocks.get.mock.calls.filter(([u]) => String(u).includes("requisitos"))).toHaveLength(0);
+    // Y elegir el país de otro banco lo quita.
+    await cambiar(c.querySelector("#cuenta-pais")!, "MX");
+    expect(c.querySelector("[data-pais-sin-wise]")).toBeNull();
+  });
+
+  it("España: un IBAN con una cifra cambiada dice que falta o sobra un número, y no se manda", async () => {
+    const { c } = await montar();
+    await cambiar(c.querySelector("#cuenta-pais")!, "ES");
+    // EUR trae dos tipos: el IBAN es «Dentro de Europa».
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("Dentro de Europa"));
+    });
+    await cambiar(campo(c, "IBAN")!, "ES9121000418450200051333");
+    await enviar(c);
+    expect(altas()).toHaveLength(0);
+    expect(c.textContent).toContain(es.cobros.campo_IBAN);
   });
 });
 

@@ -287,6 +287,15 @@ describe("el alta valida contra Wise, en el servidor", () => {
     await sinNadaGuardado();
   });
 
+  it("un país sin ninguna moneda en Wise (Venezuela) sale en la lista, pero no se guarda", async () => {
+    const r = await respuesta(
+      await darDeAlta({ ...cuerpoDeIban({ iban: IBAN_OK, titular: "Marta Ruiz" }), pais: "VE" }),
+    );
+    expect(r.status).toBe(400);
+    expect(r.error?.code).toMatch(/^CUENTA_(PAIS_NO_VALIDO|MONEDA_NO_DISPONIBLE)$/);
+    await sinNadaGuardado();
+  });
+
   it("se guarda SOLO lo que pide Wise, y siempre como particular", async () => {
     const r = await respuesta(
       await darDeAlta(conValores({ legalType: "BUSINESS", colado: "algo que Wise no pide" })),
@@ -309,6 +318,9 @@ describe("las rutas del formulario", () => {
       paises: { codigo: string; monedas: { codigo: string }[] }[];
     };
     expect(paises.find((p) => p.codigo === "MX")?.monedas.map((m) => m.codigo)).toContain("MXN");
+    // Un país sin ninguna moneda en Wise SALE, con la lista vacía: el formulario dice por qué no se
+    // puede (antes se quitaba y la persona no encontraba su país). Y guardarlo sigue sin poderse.
+    expect(paises.find((p) => p.codigo === "VE")).toMatchObject({ monedas: [] });
 
     H.cliente = crearClienteWise({ base: wise.base, timeoutMs: 1_000 });
     wise.modo = "caido";

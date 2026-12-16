@@ -19,6 +19,7 @@
  */
 import "server-only";
 
+import { PAISES_ISO } from "@/config/constants";
 import { IDIOMA_DEL_EQUIPO, type Idioma } from "@/lib/formato";
 import {
   camposDeRefresco,
@@ -174,7 +175,13 @@ export interface DestinoPais {
 /**
  * LOS PAÍSES Y SUS MONEDAS para el formulario, con los nombres en `idioma` (`Intl.DisplayNames`) y
  * ORDENADOS AQUÍ por su nombre: el ICU del navegador no ordena como el de Node, y una lista ordenada
- * en el cliente no hidrataría igual. Un país sin ninguna moneda no aparece (Wise no paga allí).
+ * en el cliente no hidrataría igual.
+ *
+ * TODOS LOS PAÍSES, también los que no tienen ninguna moneda en Wise (Venezuela, p. ej.): esos llegan
+ * con `monedas: []`. Antes se quitaban, y quien vive allí buscaba su país, no lo encontraba y no sabía
+ * por qué. Ahora lo elige y el formulario le dice que Wise no paga a bancos de allí y que lo que
+ * cuenta es dónde está su banco. Guardar una cuenta así sigue siendo imposible: `prepararCuenta`
+ * rechaza el país sin moneda igual que antes.
  */
 export async function destinosDeCobro(
   cliente: ClienteWise,
@@ -189,14 +196,11 @@ export async function destinosDeCobro(
       return m;
     }
   };
-  return [...porPais]
-    .filter(([, monedas]) => monedas.length > 0)
-    .map(([codigo, monedas]) => ({
-      codigo,
-      nombre: nombrePais(codigo, idioma),
-      monedas: monedas.map((m) => ({ codigo: m, nombre: nombreMoneda(m) })),
-    }))
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, idioma));
+  return PAISES_ISO.map((codigo) => ({
+    codigo,
+    nombre: nombrePais(codigo, idioma),
+    monedas: (porPais.get(codigo) ?? []).map((m) => ({ codigo: m, nombre: nombreMoneda(m) })),
+  })).sort((a, b) => a.nombre.localeCompare(b.nombre, idioma));
 }
 
 /**

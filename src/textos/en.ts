@@ -1010,6 +1010,8 @@ export const en = conMarcasConocidas({
     elegir: "Choose an option",
     monedaCobro: "Currency you want to receive",
     monedaUnica: "You'll receive it in {moneda}.",
+    paisSinWise:
+      "Wise can't send money to banks in this country. If you have an account in another country, choose it: what matters is where your bank is, not where you live.",
     tipoCuenta: "Account type",
     monedaSinTipos: "Wise can't send this currency to a personal account. Choose another one.",
     tuDireccion: "Your address",
