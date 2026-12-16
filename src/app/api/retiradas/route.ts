@@ -41,6 +41,8 @@ const MENSAJE: Record<string, ClaveApi> = {
   TITULAR_SIN_COMPROBAR: "titularSinComprobar",
   // PRC: un descuadre de su saldo sigue abierto. La frase dice qué pasa y qué viene, sin «descuadre».
   SALDO_EN_REVISION: "saldoEnRevision",
+  // PCI: un método de antes de Wise, sin moneda de cobro ni dirección.
+  METODO_INCOMPLETO: "retiradaMetodoIncompleto",
 };
 /**
  * POST /api/retiradas — pide cobrar parte de tu saldo a un método guardado.

@@ -20,7 +20,7 @@
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cuerpoDeIban } from "./helpers/cuentas";
+import { cuentaDeIban, cuerpoDeIban } from "./helpers/cuentas";
 import { levantarWiseFalso, type WiseFalso } from "./helpers/wise-falso";
 
 import type { PrismaClient } from "../src/generated/prisma/client";
@@ -214,10 +214,16 @@ async function metodoGuardado(): Promise<string> {
     data: {
       userId: H.user.userId,
       metodo: "BANK",
-      datosPago: cifrarDatoDePago(JSON.stringify({ iban: IBAN_OK, titular: "Marta Ruiz" })),
+      // Ya con los datos de Wise (PCI): uno de antes, sin moneda, no cobra (METODO_INCOMPLETO).
+      datosPago: cifrarDatoDePago(
+        JSON.stringify(cuentaDeIban({ iban: IBAN_OK, titular: "Marta Ruiz" })),
+      ),
       pista: IBAN_OK.slice(-4),
       ibanHuella: huellaIban(IBAN_OK),
       verificacionId: identidadAprobadaId,
+      pais: "ES",
+      moneda: "EUR",
+      tipoCuenta: "iban",
     },
     select: { id: true },
   });

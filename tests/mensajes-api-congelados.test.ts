@@ -197,6 +197,8 @@ const ANADIDOS: Record<string, readonly string[]> = {
   "src/app/api/retiradas/route.ts": [
     '‹r.rechazo ?? "RECHAZO"› → [TITULAR_SIN_COMPROBAR] Todavía no podemos enviar dinero a esta cuenta: estamos revisando su titular.',
     '‹r.rechazo ?? "RECHAZO"› → [SALDO_EN_REVISION] Estamos revisando tu saldo. Te escribiremos en cuanto esté listo.',
+    // PCI (16 dic): un método de antes de Wise no cobra hasta tener moneda y dirección.
+    '‹r.rechazo ?? "RECHAZO"› → [METODO_INCOMPLETO] A esta cuenta le faltan la moneda y tu dirección. Complétala en «Dónde cobrar» y vuelve a pedir el cobro.',
   ],
   // PCI (16 dic): la cuenta se valida contra los requisitos de Wise. Si Wise no responde no se guarda
   // nada (503), y un rechazo dice QUÉ campos revisar con sus etiquetas (`mensajeRechazoCuenta`).

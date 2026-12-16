@@ -1193,6 +1193,15 @@ export const es = conMarcasConocidas({
       "El titular no coincide del todo con el nombre de tu documento, así que lo revisamos a mano. Te avisamos en cuanto esté.",
     soloPendientes:
       "Podrás pedir un cobro en cuanto terminemos de revisar el titular de tu cuenta bancaria.",
+    // Un método de antes de Wise (PCI): sigue guardado, pero le faltan la moneda y la dirección.
+    metodoIncompleto: "Faltan datos",
+    metodoIncompletoExplica:
+      "Para enviarte dinero a esta cuenta necesitamos la moneda en que la recibes y tu dirección. Complétala antes de pedir el próximo cobro.",
+    completar: "Completar",
+    tituloCompletar: "Completar esta cuenta",
+    completarAviso:
+      "Escribe otra vez los datos de la cuenta y añade la moneda y tu dirección. Al guardar, sustituye a la anterior; un cobro que ya hayas pedido sigue yendo a donde iba.",
+    soloIncompletos: "Podrás pedir un cobro en cuanto completes los datos de tu cuenta bancaria.",
     /**
      * POR QUÉ SE RECHAZÓ UN COBRO, por su clave (`rechazoParaMostrar`, P5b3). El panel dice lo mismo
      * con `FRASE_RECHAZO` (no se traduce): un test exige que sean idénticas.
@@ -2467,6 +2476,8 @@ export const es = conMarcasConocidas({
     retiradaSinSaldo: "No tienes saldo suficiente para pedir ese importe.",
     retiradaImporteNoValido: "El importe no es válido.",
     retiradaMetodoNoExiste: "Ese método de cobro ya no está. Elige otro o añade uno nuevo.",
+    retiradaMetodoIncompleto:
+      "A esta cuenta le faltan la moneda y tu dirección. Complétala en «Dónde cobrar» y vuelve a pedir el cobro.",
     retiradaNoRegistrada: "No hemos podido registrar tu solicitud.",
     nivelInsuficiente: "Necesitas ser {nivel} para participar en este reto.",
     participacionBloqueada:

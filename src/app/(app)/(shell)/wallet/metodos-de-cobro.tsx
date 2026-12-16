@@ -94,6 +94,8 @@ export function MetodosDeCobro({
   const [error, setError] = useState<string | null>(null);
   const [borrando, setBorrando] = useState<string | null>(null);
   const reemplazando = editando !== null && editando !== "";
+  // Completar un método de antes de Wise (PCI) ES reemplazarlo (mismo PUT); solo cambian las palabras.
+  const completando = reemplazando && metodos.some((m) => m.id === editando && !m.completo);
 
   function guardado() {
     setEditando(null);
@@ -152,9 +154,15 @@ export function MetodosDeCobro({
                   viene relleno, y no puede venirlo — los datos se guardan cifrados y no vuelven del
                   servidor ni para su dueño. Lo que ocurre de verdad es que se escribe otro y
                   sustituye al anterior, así que eso es lo que dice el botón. */}
-              {soloLectura ? null : (
+              {/* Un IBAN de antes de Wise (PCI) dice «Completar»: es el mismo reemplazo, pero lo que la
+                  persona viene a hacer es añadir lo que falta. */}
+              {soloLectura ? null : m.completo ? (
                 <Boton variante="fantasma" onClick={() => setEditando(m.id)}>
                   {t("reemplazar")}
+                </Boton>
+              ) : (
+                <Boton variante="fantasma" onClick={() => setEditando(m.id)}>
+                  {t("completar")}
                 </Boton>
               )}
               <Boton
@@ -180,6 +188,18 @@ export function MetodosDeCobro({
                 </span>
               </span>
             ) : null}
+            {/* PCI: un IBAN de antes de Wise. Sigue aquí y se puede borrar, pero no cobra hasta tener
+                la moneda y la dirección; «Completar» abre el formulario sobre ESTE método. */}
+            {m.completo ? null : (
+              <span data-metodo-incompleto className="block basis-full pl-[3.25rem]">
+                <span className="inline-block rounded-full border border-line px-2 py-0.5 text-2xs text-text">
+                  {t("metodoIncompleto")}
+                </span>
+                <span className="mt-1 block max-w-prose text-xs leading-relaxed text-text-dim">
+                  {t("metodoIncompletoExplica")}
+                </span>
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -215,7 +235,11 @@ export function MetodosDeCobro({
         >
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h3 className="font-medium text-text">
-              {reemplazando ? t("tituloReemplazar") : t("tituloNuevo")}
+              {completando
+                ? t("tituloCompletar")
+                : reemplazando
+                  ? t("tituloReemplazar")
+                  : t("tituloNuevo")}
             </h3>
             {metodos.length > 0 ? (
               <Boton variante="fantasma" onClick={() => setEditando(null)}>
@@ -228,7 +252,7 @@ export function MetodosDeCobro({
             // Decirlo evita la pregunta "¿por qué está vacío?" y, sobre todo, evita que alguien crea
             // que el campo en blanco significa "déjalo como estaba".
             <p className="max-w-prose text-xs leading-relaxed text-text-dim">
-              {t("reemplazoAviso")}
+              {completando ? t("completarAviso") : t("reemplazoAviso")}
             </p>
           ) : null}
 

@@ -14,7 +14,7 @@
  */
 import { rellenarSoporte } from "@/lib/soporte";
 import { EMAIL_SOPORTE_PRUEBA } from "../helpers/soporte-prueba";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConfigIdentidad } from "@/lib/identidad-verificada";
@@ -37,13 +37,7 @@ const H = vi.hoisted(() => ({
   saldo: 0,
   /** PRC: la persona tiene un descuadre de saldo abierto. */
   descuadre: false,
-  metodos: [] as {
-    id: string;
-    metodo: string;
-    pista: string;
-    createdAt: Date;
-    comprobacion: "COMPROBADO" | "PENDIENTE" | "SIN_COMPROBAR";
-  }[],
+  metodos: [] as import("../../src/server/services/metodos-pago").MetodoPagoPropio[],
 }));
 
 vi.mock("next/navigation", () => ({
@@ -139,6 +133,10 @@ function conSaldoYMetodo() {
       pista: "4321",
       createdAt: new Date("2026-11-01"),
       comprobacion: "COMPROBADO",
+      pais: "ES",
+      moneda: "EUR",
+      tipoCuenta: "iban",
+      completo: true,
     },
   ];
 }
@@ -378,6 +376,10 @@ describe("el titular en el monedero (PV4)", () => {
     pista,
     createdAt: new Date("2026-11-01"),
     comprobacion,
+    pais: "ES",
+    moneda: "EUR",
+    tipoCuenta: "iban",
+    completo: true,
   });
   const etiquetas = (c: HTMLElement) => [...c.querySelectorAll("[data-titular-pendiente]")];
 
@@ -414,5 +416,62 @@ describe("el titular en el monedero (PV4)", () => {
     expect(formPedirCobro(c)).not.toBeNull();
     expect(etiquetas(c)).toHaveLength(0);
     expect(c.querySelector("[data-solo-pendientes]")).toBeNull();
+  });
+});
+
+describe("un IBAN de antes de Wise en el monedero (PCI)", () => {
+  const antiguo = (id: string, pista: string) => ({
+    id,
+    metodo: "BANK",
+    pista,
+    createdAt: new Date("2026-11-01"),
+    comprobacion: "COMPROBADO" as const,
+    pais: null,
+    moneda: null,
+    tipoCuenta: null,
+    completo: false,
+  });
+  const avisos = (c: HTMLElement) => [...c.querySelectorAll("[data-metodo-incompleto]")];
+  const botonCompletar = (c: HTMLElement) =>
+    [...c.querySelectorAll("button")].find((b) => b.textContent === es.cobros.completar);
+
+  it("solo él → su aviso y «Completar», sin pedir cobro y con la frase de por qué", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    H.identidad = APROBADA_SANDBOX;
+    H.saldo = 10_000;
+    H.metodos = [antiguo("m1", "1332")];
+    const c = await monedero();
+    expect(formPedirCobro(c)).toBeNull();
+    expect(c.querySelector("[data-solo-incompletos]")?.textContent).toBe(es.cobros.soloIncompletos);
+    expect(avisos(c)).toHaveLength(1);
+    expect(avisos(c)[0]!.textContent).toContain(es.cobros.metodoIncompleto);
+    expect(avisos(c)[0]!.textContent).toContain(es.cobros.metodoIncompletoExplica);
+    expect(botonCompletar(c)).not.toBeUndefined();
+    expect(botonReemplazar(c)).toBeUndefined();
+  });
+
+  it("«Completar» abre el formulario SOBRE ese método, con sus palabras", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    H.identidad = APROBADA_SANDBOX;
+    H.metodos = [antiguo("m1", "1332")];
+    const c = await monedero();
+    await act(async () => {
+      fireEvent.click(botonCompletar(c)!);
+    });
+    const caja = c.querySelector(`[role="group"][aria-label="${es.cobros.formAria_reemplazar}"]`);
+    expect(caja?.querySelector("h3")?.textContent).toBe(es.cobros.tituloCompletar);
+    expect(caja?.textContent).toContain(es.cobros.completarAviso);
+  });
+
+  it("uno completo y uno antiguo → pedir cobro ofrece SOLO el completo, sin la frase", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    H.identidad = APROBADA_SANDBOX;
+    conSaldoYMetodo();
+    H.metodos = [...H.metodos, antiguo("m2", "1332")];
+    const c = await monedero();
+    const opciones = [...formPedirCobro(c)!.querySelectorAll("option")].map((o) => o.value);
+    expect(opciones).toEqual(["m1"]);
+    expect(c.querySelector("[data-solo-incompletos]")).toBeNull();
+    expect(avisos(c)).toHaveLength(1);
   });
 });

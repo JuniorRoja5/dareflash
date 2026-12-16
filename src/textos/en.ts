@@ -985,6 +985,15 @@ export const en = conMarcasConocidas({
       "The account holder doesn't fully match the name on your ID, so we're checking it by hand. We'll let you know as soon as it's done.",
     soloPendientes:
       "You'll be able to request a payout as soon as we finish checking your bank account's holder.",
+    metodoIncompleto: "Details missing",
+    metodoIncompletoExplica:
+      "To send money to this account we need the currency you receive it in and your address. Complete it before your next payout.",
+    completar: "Complete",
+    tituloCompletar: "Complete this account",
+    completarAviso:
+      "Enter the account details again and add the currency and your address. Saving replaces the old one; a payout you've already requested still goes where it was going.",
+    soloIncompletos:
+      "You'll be able to request a payout as soon as you complete your bank account's details.",
     rechazo_DATOS_BANCARIOS:
       "We couldn't complete the transfer with those bank details. Check the IBAN and the account holder, and save the method again.",
     rechazo_CUENTA_NO_VERIFICADA:
@@ -2111,6 +2120,8 @@ export const en = conMarcasConocidas({
     retiradaSinSaldo: "You don't have enough balance to request that amount.",
     retiradaImporteNoValido: "The amount isn't valid.",
     retiradaMetodoNoExiste: "That payout method is gone. Choose another or add a new one.",
+    retiradaMetodoIncompleto:
+      "This account is missing the currency and your address. Complete it under “Where to get paid” and request the payout again.",
     retiradaNoRegistrada: "We couldn't register your request.",
     nivelInsuficiente: "You need to be {nivel} to join this challenge.",
     participacionBloqueada:

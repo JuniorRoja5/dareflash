@@ -63,6 +63,11 @@ export type RechazoRetiradaMotivo =
    */
   | "TITULAR_SIN_COMPROBAR"
   /**
+   * Un método de antes de Wise (PCI): sin moneda de cobro ni dirección. Sigue guardado, pero no se
+   * paga a él hasta que la persona lo complete (`moneda` NULL es la marca de la migración).
+   */
+  | "METODO_INCOMPLETO"
+  /**
    * La reconciliación diaria (PRC) ha confirmado un descuadre en un saldo de esta persona y sigue
    * abierto: no se le deja sacar dinero hasta que vuelva a cuadrar.
    */
@@ -176,6 +181,13 @@ export async function solicitarRetirada(
         const exigida = configIdentidad().exigida;
         if (!metodoCobrable(metodo, usuario?.identidadAprobadaId ?? null, exigida)) {
           throw new RechazoDentro({ rechazo: "TITULAR_SIN_COMPROBAR", saldoCents: saldo });
+        }
+
+        // UN IBAN DE ANTES DE WISE (PCI), con la fila del método leída AQUÍ, dentro: si se mirara
+        // fuera, el método podría reemplazarse o borrarse entre la comprobación y el débito. Sin
+        // moneda de cobro no hay a qué convertir el pago, y sin dirección el banco lo devuelve.
+        if (metodo.moneda === null) {
+          throw new RechazoDentro({ rechazo: "METODO_INCOMPLETO", saldoCents: saldo });
         }
 
         // EL IMPORTE, contra el saldo BLOQUEADO (el ledger lo vuelve a mirar al debitar).

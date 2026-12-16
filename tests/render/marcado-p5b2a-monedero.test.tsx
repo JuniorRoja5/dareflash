@@ -104,6 +104,11 @@ const metodo = (id: string, pista: string) => ({
   pista,
   createdAt: T0,
   comprobacion: "COMPROBADO" as const,
+  // Ya con los datos de Wise (PCI): el de antes, sin completar, se fija en su propio test.
+  pais: "ES",
+  moneda: "EUR",
+  tipoCuenta: "iban",
+  completo: true,
 });
 const retirada = (
   id: string,

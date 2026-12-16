@@ -136,9 +136,12 @@ export default async function WalletPage({
   // EL TITULAR (PV4): solo se cobra con un método COMPROBADO contra la identidad. Los pendientes de
   // revisión se ven en «Dónde cobrar» con su etiqueta, pero no se ofrecen para pedir el cobro (el
   // servidor los rechazaría con TITULAR_SIN_COMPROBAR).
-  const cobrables = metodos.filter((m) => m.comprobacion === "COMPROBADO");
+  // Y COMPLETO (PCI): un IBAN de antes de Wise sin moneda ni dirección se ve en «Dónde cobrar» con su
+  // aviso y su botón de completar, pero no se ofrece (el servidor lo rechazaría con METODO_INCOMPLETO).
+  const cobrables = metodos.filter((m) => m.comprobacion === "COMPROBADO" && m.completo);
   const soloPendientes =
     cobrables.length === 0 && metodos.some((m) => m.comprobacion === "PENDIENTE");
+  const soloIncompletos = cobrables.length === 0 && metodos.some((m) => !m.completo);
   const [t, tapi, tcobros, textosCobros] = await Promise.all([
     textos("monedero"),
     textos("api"),
@@ -192,6 +195,15 @@ export default async function WalletPage({
               className="rounded-sm border border-line bg-surface/60 p-5 text-sm text-text backdrop-blur-md"
             >
               {tcobros("soloPendientes")}
+            </p>
+          ) : null}
+          {llegaAlMinimo && soloIncompletos && !cobroCerrado ? (
+            <p
+              data-solo-incompletos
+              role="status"
+              className="rounded-sm border border-line bg-surface/60 p-5 text-sm text-text backdrop-blur-md"
+            >
+              {tcobros("soloIncompletos")}
             </p>
           ) : null}
 

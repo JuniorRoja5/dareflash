@@ -1004,6 +1004,15 @@ export const de = conMarcasConocidas({
       "Der Kontoinhaber stimmt nicht ganz mit dem Namen auf deinem Ausweis überein, deshalb prüfen wir ihn von Hand. Wir sagen dir Bescheid, sobald es so weit ist.",
     soloPendientes:
       "Du kannst eine Auszahlung beantragen, sobald wir den Kontoinhaber deines Bankkontos geprüft haben.",
+    metodoIncompleto: "Angaben fehlen",
+    metodoIncompletoExplica:
+      "Damit wir Geld auf dieses Konto schicken können, brauchen wir die Währung, in der du es empfängst, und deine Adresse. Ergänze sie vor deiner nächsten Auszahlung.",
+    completar: "Ergänzen",
+    tituloCompletar: "Dieses Konto ergänzen",
+    completarAviso:
+      "Gib die Kontodaten noch mal ein und ergänze die Währung und deine Adresse. Beim Speichern ersetzt es das alte; eine Auszahlung, die du schon beantragt hast, geht weiter dorthin, wohin sie ging.",
+    soloIncompletos:
+      "Du kannst eine Auszahlung beantragen, sobald du die Angaben deines Bankkontos ergänzt hast.",
     rechazo_DATOS_BANCARIOS:
       "Mit diesen Bankdaten konnten wir die Überweisung nicht abschließen. Prüf IBAN und Kontoinhaber und speichere die Methode noch mal.",
     rechazo_CUENTA_NO_VERIFICADA:
@@ -2167,6 +2176,8 @@ export const de = conMarcasConocidas({
     retiradaImporteNoValido: "Der Betrag ist ungültig.",
     retiradaMetodoNoExiste:
       "Diese Auszahlungsmethode gibt es nicht mehr. Wähl eine andere oder füge eine neue hinzu.",
+    retiradaMetodoIncompleto:
+      "Bei diesem Konto fehlen die Währung und deine Adresse. Ergänze es unter „Wohin auszahlen“ und beantrage die Auszahlung noch mal.",
     retiradaNoRegistrada: "Dein Antrag konnte nicht gespeichert werden.",
     nivelInsuficiente: "Du musst {nivel} sein, um bei dieser Challenge mitzumachen.",
     participacionBloqueada:
