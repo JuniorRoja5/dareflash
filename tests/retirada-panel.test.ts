@@ -521,12 +521,19 @@ describe("la traza de cada transición", () => {
 });
 
 describe("la cola del panel", () => {
-  it("el destino sale ENMASCARADO (PQA-1): país, control y los cuatro últimos; nunca el número", async () => {
+  it("el destino sale como país, moneda y pista (PCI); nunca el número", async () => {
     await pedir();
     const [fila] = (await listarRetiradas(prisma)).items;
-    expect(fila!.destino).toEqual({ tipo: "banco", iban: "ES91 ···· 1332", titular: "Marta Ruiz" });
+    expect(fila!.destino).toEqual({
+      tipo: "banco",
+      pais: "ES",
+      moneda: "EUR",
+      pista: "1332",
+      titular: "Marta Ruiz",
+      falta: [],
+    });
     expect(JSON.stringify(fila), "el IBAN completo viaja en la lista").not.toContain(IBAN_OK);
-    expect(fila!.ibanCompletoDisponible, "un cobro pendiente no ofrece verlo").toBe(true);
+    expect(fila!.datosCompletosDisponibles, "un cobro pendiente no ofrece verlo").toBe(true);
   });
 
   it("y trae los SIGUIENTES estados, para que la pantalla no ofrezca lo que no existe", async () => {
@@ -572,7 +579,9 @@ describe("la cola del panel", () => {
 
     const [fila] = (await listarRetiradas(prisma)).items;
     expect(fila!.destino).toEqual({ tipo: "error" });
-    expect(fila!.ibanCompletoDisponible, "ofrece ver un IBAN que no se puede leer").toBe(false);
+    expect(fila!.datosCompletosDisponibles, "ofrece ver unos datos que no se pueden leer").toBe(
+      false,
+    );
     expect(fila!.amountCents, "la fila se perdió entera").toBe(7500);
   });
 });

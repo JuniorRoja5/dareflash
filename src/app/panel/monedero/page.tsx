@@ -20,7 +20,8 @@ import { etiquetaReferenciaPago, frasesAccionesRetirada } from "./frases-retirad
 import { AjustarSaldo } from "./ajustar-saldo";
 import { BuscarIban } from "./buscar-iban";
 import { ExportarCsv } from "./exportar-csv";
-import { VerIbanRetirada } from "./ver-iban-retirada";
+import { fraseFalta } from "./falta-cobro";
+import { VerDatosRetirada } from "./ver-datos-retirada";
 import { limitesDeExport } from "@/lib/rango-export";
 import { IDIOMA_PANEL, fechaPanel } from "@/app/panel/formato-panel";
 
@@ -63,11 +64,12 @@ function cuando(fecha: Date): string {
 /**
  * MONEDERO Y RETIRADAS (Fase 7) — la cola de cobros y su máquina de estados.
  *
- * ┌─ EL IBAN, ENMASCARADO; EL COMPLETO SE PIDE (PQA-1) ───────────────────────────────────────────┐
+ * ┌─ LA CUENTA, EN PISTA; LOS DATOS COMPLETOS SE PIDEN (PQA-1, PCI) ──────────────────────────────┐
  * │ La app le dice a la persona que el equipo solo ve sus datos al procesar un cobro suyo. La     │
- * │ lista enseña «ES91 ···· 1332»; el número entero solo sale de «Ver IBAN completo», con el      │
- * │ cobro en curso y la cuenta existente, y cada consulta deja `WITHDRAWAL_IBAN_VIEW` en la       │
- * │ auditoría (sin el número). El HTML de esta página no lleva ningún IBAN completo.              │
+ * │ lista enseña país, moneda y «····1332»; los datos para pagar desde Wise solo salen de «Ver    │
+ * │ datos para pagar», con el cobro en curso y la cuenta existente, y cada consulta deja          │
+ * │ `WITHDRAWAL_IBAN_VIEW` en la auditoría (sin ningún dato). El HTML de esta página no lleva     │
+ * │ ningún identificador de cuenta completo.                                                      │
  * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  * ┌─ EL DINERO YA SALIÓ ──────────────────────────────────────────────────────────────────────────┐
@@ -232,9 +234,9 @@ export default async function Pagina({
                 </span>
               </div>
 
-              {/* EL DESTINO DEL PAGO, ENMASCARADO (PQA-1): «ES91 ···· 1332». El completo se pide con
-                  «Ver IBAN completo», solo con el cobro en curso y la cuenta existente, y deja rastro.
-                  Una cuenta borrada no enseña ni el número ni el titular escrito. */}
+              {/* EL DESTINO DEL PAGO (PCI): país, moneda y «····1332». Los datos completos se piden con
+                  «Ver datos para pagar», solo con el cobro en curso y la cuenta existente, y dejan
+                  rastro. Una cuenta borrada no enseña ni el titular escrito. */}
               <dl className="rounded-sm border border-line bg-raised/40 p-3 text-xs">
                 <div className="flex gap-2">
                   <dt className="shrink-0 text-text-dim">Método</dt>
@@ -242,7 +244,7 @@ export default async function Pagina({
                 </div>
                 {r.destino.tipo === "error" ? (
                   <div className="mt-1 flex gap-2">
-                    <dt className="shrink-0 text-text-dim">IBAN</dt>
+                    <dt className="shrink-0 text-text-dim">Cuenta</dt>
                     <dd className="text-alarm">
                       No se ha podido descifrar. Revisa la clave de pagos.
                     </dd>
@@ -250,12 +252,20 @@ export default async function Pagina({
                 ) : (
                   <>
                     <div className="mt-1 flex gap-2">
-                      <dt className="shrink-0 text-text-dim">IBAN</dt>
-                      <dd className="flex min-w-0 flex-col gap-1">
-                        <span className="font-mono text-text" data-iban-mascara>
-                          {r.destino.iban}
+                      <dt className="shrink-0 text-text-dim">Cuenta</dt>
+                      <dd className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="text-text" data-cuenta-pista>
+                          {r.destino.pais} · {r.destino.moneda ?? "sin moneda"} ·{" "}
+                          <span className="font-mono">····{r.destino.pista}</span>
                         </span>
-                        {r.ibanCompletoDisponible ? <VerIbanRetirada retiradaId={r.id} /> : null}
+                        {r.destino.falta.length > 0 ? (
+                          <span data-cuenta-falta className="text-2xs text-alarm">
+                            {fraseFalta(r.destino.falta)}
+                          </span>
+                        ) : null}
+                        {r.datosCompletosDisponibles ? (
+                          <VerDatosRetirada retiradaId={r.id} />
+                        ) : null}
                       </dd>
                     </div>
                     {r.destino.titular !== null ? (

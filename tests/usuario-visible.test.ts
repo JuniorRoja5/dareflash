@@ -183,7 +183,7 @@ const PRIVADAS: Record<string, string> = {
   // P11 y PQA-1: el correo de la propia cuenta, para los tres Checkout (VIP, Boost, créditos) y el
   // recibo de Stripe. Antes lo leía solo la ruta de créditos.
   "src/server/pagos/checkout-comun.ts#parametrosComunesCheckout": "la propia sesión",
-  "src/server/services/retirada-admin.ts#ibanCompletoDeRetirada": "panel",
+  "src/server/services/retirada-admin.ts#datosCompletosDeRetirada": "panel",
   "src/server/services/retirada-admin.ts#listarRetiradas": "panel",
   // PQA-1: al resolver un cobro, el panel lee correo e idioma del dueño para avisarle a él.
   "src/server/services/retirada-admin.ts#transicionarRetirada": "panel",

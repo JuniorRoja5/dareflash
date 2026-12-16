@@ -144,6 +144,69 @@ export function valorDeCampo(d: DatosCuenta, clave: string): string | null {
   return d.campos.find((c) => c.clave.toLowerCase() === k)?.valor ?? null;
 }
 
+/** Lo que le falta a una cuenta para poder pagarle desde Wise. Solo le pasa a la de antes de Wise. */
+export type FaltaCobro = "MONEDA" | "DIRECCION";
+
+export function faltaParaCobrar(d: DatosCobro): FaltaCobro[] {
+  if (d.v === 1) return ["MONEDA", "DIRECCION"];
+  return d.direccion.length === 0 ? ["DIRECCION"] : [];
+}
+
+/** Un dato que el admin copia en el formulario de Wise: su etiqueta, su valor y, en un `select`, su nombre. */
+export interface DatoParaCopiar {
+  etiqueta: string;
+  valor: string;
+  nombre?: string;
+}
+
+/**
+ * LO QUE EL ADMIN NECESITA PARA PAGAR DESDE WISE (PCI · paso 5), en el orden en que lo pide Wise: la
+ * moneda de destino, el tipo de cuenta, sus campos, el titular y la dirección. Lo que falta (una cuenta
+ * de antes de Wise) va en `falta`, para decirlo en vez de dejar un hueco.
+ */
+export interface DatosParaPagar {
+  moneda: string | null;
+  tipo: string;
+  campos: DatoParaCopiar[];
+  titular: string;
+  direccion: DatoParaCopiar[];
+  falta: FaltaCobro[];
+}
+
+const paraCopiar = (c: CampoGuardado): DatoParaCopiar => ({
+  etiqueta: c.etiqueta,
+  valor: c.valor,
+  ...(c.nombre ? { nombre: c.nombre } : {}),
+});
+
+export function datosParaPagar(d: DatosCobro): DatosParaPagar {
+  if (d.v === 1) {
+    return {
+      moneda: null,
+      tipo: "IBAN",
+      campos: [{ etiqueta: "IBAN", valor: normalizarIban(d.iban) }],
+      titular: d.titular,
+      direccion: [],
+      falta: faltaParaCobrar(d),
+    };
+  }
+  return {
+    moneda: d.moneda,
+    tipo: d.tituloTipo,
+    campos: d.campos.map(paraCopiar),
+    titular: d.titular,
+    direccion: d.direccion.map(paraCopiar),
+    falta: faltaParaCobrar(d),
+  };
+}
+
+/** El país del banco y la moneda de cobro de cualquiera de las dos formas (la de antes no tiene moneda). */
+export function paisYMoneda(d: DatosCobro): { pais: string; moneda: string | null } {
+  return d.v === 1
+    ? { pais: paisDeIban(d.iban), moneda: null }
+    : { pais: d.pais, moneda: d.moneda };
+}
+
 /** El país de un IBAN (sus dos primeras letras), para un método de antes de Wise. */
 export function paisDeIban(iban: string): string {
   return normalizarIban(iban).slice(0, 2);

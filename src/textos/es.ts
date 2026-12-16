@@ -2763,7 +2763,7 @@ export const es = conMarcasConocidas({
     accion_CUENTA_BORRADA: "Borró su propia cuenta",
     accion_WALLET_EXPORT: "Exportó datos del monedero",
     accion_WITHDRAWAL_TRANSITION: "Cambió el estado de un cobro",
-    accion_WITHDRAWAL_IBAN_VIEW: "Consultó el IBAN completo de un cobro",
+    accion_WITHDRAWAL_IBAN_VIEW: "Consultó los datos para pagar un cobro",
     accion_SPONSOR_EXPORT: "Exportó datos de patrocinios",
     accion_TITULAR_APROBADO: "Aprobó el titular de una cuenta bancaria",
     accion_TITULAR_RECHAZADO: "Rechazó el titular de una cuenta bancaria",

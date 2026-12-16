@@ -5,10 +5,9 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { codificarCursorTiempo, decodificarCursorTiempo, dondeDesde } from "@/lib/cursor-tiempo";
 import {
   claveReembolso,
+  datosCompletosVisibles,
   devuelveDinero,
-  enmascararIban,
   esDevolucion,
-  ibanCompletoVisible,
   normalizarReferenciaPago,
   rechazoParaMostrar,
   siguientesEstados,
@@ -16,7 +15,15 @@ import {
   validarMotivoRechazo,
   type EstadoRetirada,
 } from "@/lib/retirada";
-import { identificadorDeCuenta, leerDatosCobro, titularDeDatos } from "@/lib/datos-cobro";
+import {
+  datosParaPagar,
+  faltaParaCobrar,
+  leerDatosCobro,
+  paisYMoneda,
+  type DatosCobro,
+  type DatosParaPagar,
+  type FaltaCobro,
+} from "@/lib/datos-cobro";
 import { nombreVerificadoEnUnaLinea } from "@/lib/titular-coincide";
 import { descifrarDatoDePago, descifrarNombreVerificado } from "@/server/security/cifrado-pagos";
 
@@ -269,8 +276,21 @@ function avisoDeTransicion(e: {
  * escrito, nunca el número entero. El titular es `null` en una cuenta borrada: su nombre se fue con
  * ella. `error`: el dato no se pudo descifrar (la fila se marca y la lista sigue).
  */
+/**
+ * EL DESTINO EN LA LISTA (PCI · paso 5): el país del banco, la moneda de cobro y la PISTA (los cuatro
+ * últimos), nunca el identificador entero. Y lo que le falta (una cuenta de antes de Wise), dicho.
+ */
 export type DestinoPanel =
-  { tipo: "banco"; iban: string; titular: string | null } | { tipo: "error" };
+  | {
+      tipo: "banco";
+      pais: string;
+      /** `null` = una cuenta de antes de Wise: falta la moneda. */
+      moneda: string | null;
+      pista: string;
+      titular: string | null;
+      falta: FaltaCobro[];
+    }
+  | { tipo: "error" };
 
 export interface RetiradaPanel {
   id: string;
@@ -284,10 +304,10 @@ export interface RetiradaPanel {
   estado: EstadoRetirada;
   metodo: string;
   createdAt: Date;
-  /** ENMASCARADO. El IBAN completo no sale de este servicio por la lista: ver `ibanCompletoDeRetirada`. */
+  /** País, moneda y pista. Los datos completos no salen por la lista: ver `datosCompletosDeRetirada`. */
   destino: DestinoPanel;
-  /** ¿Se ofrece «Ver IBAN completo»? Cobro vivo y cuenta existente (`ibanCompletoVisible`). */
-  ibanCompletoDisponible: boolean;
+  /** ¿Se ofrece «Ver datos para pagar»? Cobro vivo y cuenta existente (`datosCompletosVisibles`). */
+  datosCompletosDisponibles: boolean;
   /** La referencia de la transferencia que escribió el admin al pagarla (PQA-1); `null` si no hay. */
   referenciaPago: string | null;
   /** A dónde se puede ir desde aquí, para pintar SOLO los botones que existen. */
@@ -355,6 +375,7 @@ export async function listarRetiradas(
       status: true,
       metodo: true,
       datosPago: true,
+      pista: true,
       createdAt: true,
       referenciaPago: true,
       verificacionId: true,
@@ -394,14 +415,16 @@ export async function listarRetiradas(
     // Borrada (`deletedAt`) o una fila que ya no existe: lo mismo para el panel.
     const cuentaBorrada = !u || u.deletedAt !== null;
     const estado = f.status as EstadoRetirada;
-    // SE DESCIFRA PARA ENMASCARAR, y el número entero muere aquí: lo que sale de esta función es la
-    // máscara. El país no está en la `pista` (solo guarda los cuatro últimos), por eso hace falta.
+    // SE DESCIFRA para el país de un IBAN antiguo, el titular y lo que falta; el identificador entero
+    // muere aquí. Lo que sale es la `pista` (los cuatro últimos), la misma que ve la persona.
     const datos = leerDestino(f.datosPago);
     const destino: DestinoPanel = datos
       ? {
           tipo: "banco",
-          iban: enmascararIban(datos.iban),
+          ...paisYMoneda(datos),
+          pista: f.pista,
           titular: cuentaBorrada ? null : datos.titular,
+          falta: faltaParaCobrar(datos),
         }
       : { tipo: "error" };
     return {
@@ -416,7 +439,7 @@ export async function listarRetiradas(
       metodo: f.metodo,
       createdAt: f.createdAt,
       destino,
-      ibanCompletoDisponible: datos !== null && ibanCompletoVisible(estado, cuentaBorrada),
+      datosCompletosDisponibles: datos !== null && datosCompletosVisibles(estado, cuentaBorrada),
       referenciaPago: f.referenciaPago,
       siguientes: siguientesEstados(estado),
       titular:
@@ -445,43 +468,54 @@ export async function listarRetiradas(
  * El destino descifrado, o `null` si no se puede (secreto rotado mal, fila corrupta). Sin detalle del
  * error y sin el valor: lo que falló ya se sabe porque la fila sale marcada.
  */
-function leerDestino(datosPago: string): { iban: string; titular: string } | null {
+function leerDestino(datosPago: string): DatosCobro | null {
   try {
-    // Las dos formas (`leerDatosCobro`): el IBAN de antes o la cuenta de Wise (PCI), de la que sale
-    // su identificador (IBAN, CLABE o número de cuenta).
-    const d = leerDatosCobro(descifrarDatoDePago(datosPago));
-    if (!d) return null;
-    const iban = identificadorDeCuenta(d);
-    return iban ? { iban, titular: titularDeDatos(d) } : null;
+    // Las dos formas (`leerDatosCobro`): el IBAN de antes o la cuenta de Wise (PCI).
+    return leerDatosCobro(descifrarDatoDePago(datosPago));
   } catch {
     return null;
   }
 }
 
-export type ResultadoIbanCompleto =
-  | { estado: "hecho"; iban: string; titular: string }
+export type ResultadoDatosCompletos =
+  | {
+      estado: "hecho";
+      datos: DatosParaPagar;
+      /** Lo que se paga: el importe solicitado, en su moneda (dólares). Wise convierte. */
+      importeCents: number;
+      currency: string;
+    }
   | { estado: "rechazado"; motivo: "NO_EXISTE" | "NO_DISPONIBLE" | "ILEGIBLE" };
 
 /**
- * EL IBAN COMPLETO DE UNA RETIRADA, con rastro (PQA-1, el patrón de `emailDeCuenta`).
+ * LOS DATOS COMPLETOS DE UNA RETIRADA, con rastro (PQA-1 para el IBAN; la PCI lo generaliza a todo lo
+ * que pide Wise: la moneda de destino, el tipo de cuenta, sus campos, el titular, la dirección y el
+ * importe). El patrón de `emailDeCuenta`.
  *
  * La app le dice a la persona que «el equipo solo ve sus datos al procesar un cobro suyo», y esta es la
  * función que hace verdad esa frase: solo con el cobro VIVO y la cuenta existente
- * (`ibanCompletoVisible`), y cada vez que se pide queda una fila `WITHDRAWAL_IBAN_VIEW` con quién y de
- * quién. Se lee y se anota en la MISMA transacción, y la anotación va ANTES de devolver: si falla,
- * revierte y nadie se lleva el número. El IBAN no entra en la traza (solo el `userId`, como el resto
- * de la auditoría del panel).
+ * (`datosCompletosVisibles`), y cada vez que se pide queda una fila `WITHDRAWAL_IBAN_VIEW` (el nombre
+ * de siempre: la misma traza para lo mismo) con quién y de quién. Se lee y se anota en la MISMA
+ * transacción, y la anotación va ANTES de devolver: si falla, revierte y nadie se lleva nada. Ningún
+ * dato de la cuenta entra en la traza (solo el `userId`, como el resto de la auditoría del panel).
  *
- * Una pagada, una rechazada o la de una cuenta borrada dicen `NO_DISPONIBLE`, nunca el número.
+ * Una pagada, una rechazada o la de una cuenta borrada dicen `NO_DISPONIBLE`, nunca los datos.
  */
-export async function ibanCompletoDeRetirada(
+export async function datosCompletosDeRetirada(
   db: PrismaClient,
   entrada: { actorId: string; retiradaId: string },
-): Promise<ResultadoIbanCompleto> {
-  return db.$transaction(async (tx): Promise<ResultadoIbanCompleto> => {
+): Promise<ResultadoDatosCompletos> {
+  return db.$transaction(async (tx): Promise<ResultadoDatosCompletos> => {
     const fila = await tx.withdrawal.findUnique({
       where: { id: entrada.retiradaId },
-      select: { id: true, userId: true, status: true, datosPago: true },
+      select: {
+        id: true,
+        userId: true,
+        status: true,
+        datosPago: true,
+        amountCents: true,
+        currency: true,
+      },
     });
     if (!fila) return { estado: "rechazado", motivo: "NO_EXISTE" };
     const cuenta = await tx.user.findUnique({
@@ -489,7 +523,7 @@ export async function ibanCompletoDeRetirada(
       select: { deletedAt: true },
     });
     const cuentaBorrada = !cuenta || cuenta.deletedAt !== null;
-    if (!ibanCompletoVisible(fila.status as EstadoRetirada, cuentaBorrada)) {
+    if (!datosCompletosVisibles(fila.status as EstadoRetirada, cuentaBorrada)) {
       return { estado: "rechazado", motivo: "NO_DISPONIBLE" };
     }
     const datos = leerDestino(fila.datosPago);
@@ -504,6 +538,11 @@ export async function ibanCompletoDeRetirada(
         metadata: { userId: fila.userId },
       },
     });
-    return { estado: "hecho", iban: datos.iban, titular: datos.titular };
+    return {
+      estado: "hecho",
+      datos: datosParaPagar(datos),
+      importeCents: fila.amountCents,
+      currency: fila.currency,
+    };
   });
 }
