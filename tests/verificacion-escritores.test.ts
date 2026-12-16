@@ -3,7 +3,8 @@
  *
  * Censo por AST sobre `src`, como el de la puerta (`identidad-puerta`):
  *
- *  1. `identidadAprobadaId`, `identidadAprobadaEntorno` y `nombreVerificadoCifrado` solo se ESCRIBEN
+ *  1. `identidadAprobadaId`, `identidadAprobadaEntorno`, `nombreVerificadoCifrado` e
+ *     `identidadDuplicadaEn` (PDC) solo se ESCRIBEN
  *     dentro de `aplicarAprobacion` (`services/verificacion-sincronizar`). Cuenta como escritura:
  *     una propiedad con ese nombre en un objeto (con su valor, o abreviada, o entre corchetes) que no
  *     sea un `select` (`: true`); una asignación `x.campo = …` o `x["campo"] = …`; y un UPDATE/INSERT
@@ -26,6 +27,8 @@ const CAMPOS = new Set([
   "identidadAprobadaId",
   "identidadAprobadaEntorno",
   "nombreVerificadoCifrado",
+  // PDC: el bloqueo por documento en otra cuenta viva. Lo pone y lo quita la aprobación; nadie más.
+  "identidadDuplicadaEn",
 ]);
 const UNICO = {
   fichero: "src/server/services/verificacion-sincronizar.ts",
@@ -101,6 +104,15 @@ const esBorradoDeCuenta = (e: Sitio) =>
   e.fichero === "src/server/services/baja-cuenta.ts" &&
   e.funcion === "borrarCuenta" &&
   e.nulo === true;
+
+/**
+ * LOS FILTROS DEL PANEL (PDC): `identidadDuplicadaEn` aparece en el `where` de las incidencias y del
+ * resumen diario. Es una LECTURA con forma de objeto; solo esas dos funciones y solo ese campo.
+ */
+const esFiltroDelPanel = (e: Sitio) =>
+  e.fichero === "src/server/services/verificaciones-panel.ts" &&
+  ["filtroVerificaciones", "decididasEnVentana"].includes(e.funcion) &&
+  e.campo === "identidadDuplicadaEn";
 
 function censar(): { escrituras: Sitio[]; payloads: { fichero: string; claves: string[] }[] } {
   const escrituras: Sitio[] = [];
@@ -192,7 +204,7 @@ describe("solo aplicarAprobacion escribe la aprobación", () => {
     const dentro = escrituras.filter(
       (e) => e.fichero === UNICO.fichero && e.funcion === UNICO.funcion,
     );
-    expect(dentro.map((e) => e.campo).sort()).toEqual([...CAMPOS].sort());
+    expect([...new Set(dentro.map((e) => e.campo))].sort()).toEqual([...CAMPOS].sort());
   });
 
   it("nadie más las escribe", () => {
@@ -201,18 +213,16 @@ describe("solo aplicarAprobacion escribe la aprobación", () => {
         (e) =>
           (e.fichero !== UNICO.fichero || e.funcion !== UNICO.funcion) &&
           !esRecifrado(e) &&
-          !esBorradoDeCuenta(e),
+          !esBorradoDeCuenta(e) &&
+          !esFiltroDelPanel(e),
       ),
     ).toEqual([]);
   });
 
   it("borrar la cuenta solo los pone a NULL (control: el detector ve los tres)", () => {
-    expect(
-      escrituras
-        .filter(esBorradoDeCuenta)
-        .map((e) => e.campo)
-        .sort(),
-    ).toEqual([...CAMPOS].sort());
+    expect([...new Set(escrituras.filter(esBorradoDeCuenta).map((e) => e.campo))].sort()).toEqual(
+      [...CAMPOS].sort(),
+    );
   });
 
   it("la rotación de PAGOS_SECRET solo RECIFRA el nombre (control: el detector la ve)", () => {

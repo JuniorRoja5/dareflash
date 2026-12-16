@@ -343,6 +343,7 @@ describe("GET /api/verificacion/estado", () => {
     // decide aquí, no se cuela.
     expect(Object.keys(cuerpo).sort()).toEqual([
       "disponible",
+      "duplicada",
       "estado",
       "habilitado",
       "intentosRestantes",
@@ -355,6 +356,7 @@ describe("GET /api/verificacion/estado", () => {
       habilitado: false,
       intentosRestantes: 2,
       menor: false,
+      duplicada: false,
       disponible: true,
       // Con la puerta apagada no hay motivo: nadie tiene que verificarse.
       puerta: null,

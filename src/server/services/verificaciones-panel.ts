@@ -77,6 +77,9 @@ export function filtroVerificaciones(
         // c) la aprobación de una cuenta marcada como menor hace poco. Es UNA fila por cuenta: una
         //    vez marcada, no puede abrir otra sesión (`verificacion.ts`, rechazo MENOR).
         { estado: "APROBADA", user: { identidadMenorEn: { gte: c.menorDesde } } },
+        // d) PDC: la aprobación de una cuenta bloqueada hace poco porque su documento ya estaba en
+        //    otra cuenta viva (con la misma ventana que los menores).
+        { estado: "APROBADA", user: { identidadDuplicadaEn: { gte: c.menorDesde } } },
       ],
     };
   }
@@ -117,6 +120,57 @@ export interface VerificacionEnPanel {
   persona: { id: string; alias: string } | null;
   /** La cuenta está marcada como menor (la fila es su aprobación). */
   menor: boolean;
+  /**
+   * PDC: el documento de esta aprobación ya lo tiene OTRA cuenta viva (y por eso esta no quedó
+   * habilitada). Con enlace a aquella ficha.
+   */
+  documentoEnOtraCuenta: { id: string; alias: string } | null;
+  /** PDC, solo informativo: el mismo documento estuvo en una cuenta que ya está borrada. */
+  documentoEnCuentaBorrada: boolean;
+}
+
+/**
+ * LO QUE DICE LA HUELLA DEL DOCUMENTO DE CADA FILA (PDC). Dos consultas por página, sean cuantas sean
+ * las filas: las huellas que trajeron estas verificaciones, y quién más tiene cada una. Nunca el
+ * documento: solo cuentas.
+ */
+async function marcasDeDocumento(
+  db: Db,
+  filas: readonly { id: string; userId: string }[],
+): Promise<
+  Map<string, Pick<VerificacionEnPanel, "documentoEnOtraCuenta" | "documentoEnCuentaBorrada">>
+> {
+  const marcas = new Map<
+    string,
+    Pick<VerificacionEnPanel, "documentoEnOtraCuenta" | "documentoEnCuentaBorrada">
+  >();
+  if (filas.length === 0) return marcas;
+  const propias = await db.documentoHuella.findMany({
+    where: { verificacionId: { in: filas.map((f) => f.id) } },
+    select: { huella: true, userId: true, verificacionId: true },
+  });
+  if (propias.length === 0) return marcas;
+  const otras = await db.documentoHuella.findMany({
+    where: { huella: { in: [...new Set(propias.map((p) => p.huella))] } },
+    select: {
+      huella: true,
+      userId: true,
+      huellaViva: true,
+      user: { select: { username: true, deletedAt: true } },
+    },
+  });
+  for (const p of propias) {
+    if (!p.verificacionId) continue;
+    const ajenas = otras.filter((o) => o.huella === p.huella && o.userId !== p.userId);
+    // La dueña es la OTRA fila con `huellaViva`. La que ganó no se marca sola: el UNIQUE deja una
+    // única fila viva por huella, y es la suya.
+    const duena = ajenas.find((o) => o.huellaViva !== null && o.user.deletedAt === null);
+    marcas.set(p.verificacionId, {
+      documentoEnOtraCuenta: duena ? { id: duena.userId, alias: duena.user.username } : null,
+      documentoEnCuentaBorrada: ajenas.some((o) => o.user.deletedAt !== null),
+    });
+  }
+  return marcas;
 }
 
 export async function listarVerificaciones(
@@ -150,6 +204,10 @@ export async function listarVerificaciones(
   const hayMas = filas.length > VERIFICACION_PANEL_PAGINA;
   const pagina = hayMas ? filas.slice(0, VERIFICACION_PANEL_PAGINA) : filas;
   const ultima = pagina.at(-1);
+  const documento = await marcasDeDocumento(
+    db,
+    pagina.filter((f) => f.estado === "APROBADA").map((f) => ({ id: f.id, userId: f.user.id })),
+  );
   return {
     items: pagina.map((f) => ({
       id: f.id,
@@ -162,6 +220,8 @@ export async function listarVerificaciones(
       sincronizadaEn: f.sincronizadaEn,
       persona: f.user.deletedAt ? null : { id: f.user.id, alias: f.user.username },
       menor: f.estado === "APROBADA" && f.user.identidadMenorEn !== null,
+      documentoEnOtraCuenta: documento.get(f.id)?.documentoEnOtraCuenta ?? null,
+      documentoEnCuentaBorrada: documento.get(f.id)?.documentoEnCuentaBorrada ?? false,
     })),
     proximoCursor:
       hayMas && ultima
@@ -172,8 +232,8 @@ export async function listarVerificaciones(
 
 /**
  * Las aprobadas y rechazadas de una ventana (el «ayer» del resumen diario): por la fecha en que la fila
- * LLEGÓ a ese estado. Las aprobaciones de una cuenta menor no cuentan como aprobadas: no habilitan, y ya
- * salen en las incidencias.
+ * LLEGÓ a ese estado. Las aprobaciones de una cuenta menor, o con el documento en otra cuenta viva (PDC),
+ * no cuentan como aprobadas: no habilitan, y ya salen en las incidencias.
  */
 export async function decididasEnVentana(
   db: Db,
@@ -181,7 +241,11 @@ export async function decididasEnVentana(
 ): Promise<{ aprobadas: number; rechazadas: number }> {
   const [aprobadas, rechazadas] = await Promise.all([
     db.verificacionIdentidad.count({
-      where: { estado: "APROBADA", estadoEn: ventana, user: { identidadMenorEn: null } },
+      where: {
+        estado: "APROBADA",
+        estadoEn: ventana,
+        user: { identidadMenorEn: null, identidadDuplicadaEn: null },
+      },
     }),
     db.verificacionIdentidad.count({ where: { estado: "RECHAZADA", estadoEn: ventana } }),
   ]);

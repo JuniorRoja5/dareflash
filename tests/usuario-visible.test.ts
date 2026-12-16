@@ -195,6 +195,8 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/verificacion.ts#prepararSesion": "la propia sesión",
   "src/server/services/verificacion.ts#estadoDeVerificacion": "la propia sesión",
   "src/server/services/verificacion-sincronizar.ts#aplicarAprobacion": "interno (job de Didit)",
+  "src/server/services/verificacion-sincronizar.ts#avisarEquipoDocumentoDuplicado":
+    "interno (job de Didit): los admins a los que avisar de un documento repetido (PDC)",
   // PV4 · F1/F2: el panel de titulares por revisar y el de desligar un IBAN (cerrojo de la cuenta).
   "src/server/services/titulares-panel.ts#listarTitularesPorRevisar": "panel",
   "src/server/services/titulares-panel.ts#revisarTitular": "panel",

@@ -4,6 +4,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:
 
 import { env } from "@/config/env";
 import { canonicaDeCuenta, canonicasDeBusqueda, type DatosCobro } from "@/lib/datos-cobro";
+import { canonicaDeDocumento, type DocumentoDidit } from "@/lib/documento-identidad";
 import { normalizarIban } from "@/lib/retirada";
 
 /**
@@ -41,11 +42,13 @@ const VERSION = "v1";
  * —sus bytes no pueden cambiar: hay datos guardados con él— e `identidad.v1` el del nombre verificado
  * (PV1). Un dominio nuevo, para otra cosa, se añade aquí.
  */
-type Dominio = "pagos.v1" | "identidad.v1" | "huella-iban.v1";
+type Dominio = "pagos.v1" | "identidad.v1" | "huella-iban.v1" | "huella-documento.v1";
 const DOMINIO_PAGOS: Dominio = "pagos.v1";
 const DOMINIO_IDENTIDAD: Dominio = "identidad.v1";
 /** La HUELLA del IBAN (PV4): un HMAC, no un cifrado. Su clave no cifra nada ni descifra nada. */
 const DOMINIO_HUELLA_IBAN: Dominio = "huella-iban.v1";
+/** La HUELLA del documento de identidad (PDC): otro HMAC, con su propio dominio. */
+const DOMINIO_HUELLA_DOCUMENTO: Dominio = "huella-documento.v1";
 
 class SinSecretoDePagos extends Error {
   constructor() {
@@ -246,11 +249,32 @@ export function huellasDeBusqueda(texto: string): string[] {
   return canonicasDeBusqueda(texto).flatMap((c) => huellasDeCanonica(c));
 }
 
-function huellasDeCanonica(canonica: string): [actual: string, ...anteriores: string[]] {
+function huellasDeCanonica(
+  canonica: string,
+  dominio: Dominio = DOMINIO_HUELLA_IBAN,
+): [actual: string, ...anteriores: string[]] {
   const [actual, ...anteriores] = secretosDeHuella().map((s) =>
-    createHmac("sha256", derivar(s, DOMINIO_HUELLA_IBAN)).update(canonica).digest("hex"),
+    createHmac("sha256", derivar(s, dominio)).update(canonica).digest("hex"),
   );
   return [actual!, ...anteriores];
+}
+
+/**
+ * LA HUELLA DEL DOCUMENTO DE IDENTIDAD (PDC, 16 dic): HMAC-SHA256 de su forma canónica
+ * (`canonicaDeDocumento`: país emisor + tipo + número normalizado), en hex, con la clave del dominio
+ * `huella-documento.v1`. Las mismas reglas que la del IBAN: determinista (por eso no es un cifrado),
+ * con clave (un número de documento es un espacio pequeño y con estructura: un hash sin clave se
+ * invierte probando), con el secreto de la huella y sus anteriores para siempre, y `null` si el
+ * documento no tiene forma (quien llama no habilita).
+ *
+ * Otro dominio que el del IBAN: una cuenta bancaria y un documento con el mismo texto no dan la misma
+ * huella, y la de uno no sirve para buscar el otro.
+ */
+export function huellasDocumento(
+  documento: DocumentoDidit,
+): [actual: string, ...anteriores: string[]] | null {
+  const canonica = canonicaDeDocumento(documento);
+  return canonica === null ? null : huellasDeCanonica(canonica, DOMINIO_HUELLA_DOCUMENTO);
 }
 
 /** El secreto de la huella actual y los retirados, en ese orden. */

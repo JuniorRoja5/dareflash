@@ -131,6 +131,7 @@ export default async function EditarPerfilPage() {
                 sinVerificar: tv("estadoSinVerificar"),
                 boton: tv("verificarMiIdentidad"),
                 menor: tapi("identidadNoHabilitada"),
+                duplicada: tapi("documentoEnOtraCuenta"),
               }}
             />
           ) : null}

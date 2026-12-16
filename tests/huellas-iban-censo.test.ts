@@ -11,8 +11,14 @@
  *     `TABLAS_ROTADAS`. Un campo cifrado nuevo sin entrar en la rotación es rojo aquí, no un dato
  *     ilegible el día que se quite la clave anterior.
  *
+ *  4. LA HUELLA DEL DOCUMENTO (PDC): el dominio `huella-documento.v1` vive solo en `cifrado-pagos`, la
+ *     pide solo la sincronización de la verificación (en la decisión de Didit, antes de purgar), y en
+ *     `DocumentoHuella` escriben solo `huella-documento` (el reclamo) y el borrado de la cuenta (que
+ *     suelta `huellaViva`). Nadie borra una fila: la huella se conserva.
+ *
  * Para romperlo: calcular una huella con `createHmac` y el dominio en otro fichero (rojo 1); un
- * `INSERT IGNORE INTO IbanHuella` fuera de `ligar-iban` (rojo 2); cifrar algo nuevo (rojo 3).
+ * `INSERT IGNORE INTO IbanHuella` fuera de `ligar-iban` (rojo 2); cifrar algo nuevo (rojo 3); pedir
+ * `huellasDocumento` o escribir en `DocumentoHuella` desde otro sitio, o borrar una fila (rojo 4).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -154,6 +160,40 @@ describe("3 · lo cifrado con PAGOS_SECRET es lo que la rotación recifra", () =
     ]);
     expect([...new Set(cifradas.map((c) => c.split(".")[0]))].sort()).toEqual(
       [...TABLAS_ROTADAS].sort(),
+    );
+  });
+});
+
+describe("4 · la huella del documento (PDC): un sitio la calcula, dos la escriben, nadie la borra", () => {
+  it("solo `cifrado-pagos` escribe el dominio, y solo la sincronización la pide", () => {
+    const d = buscar((n) => textoDe(n)?.includes("huella-documento.v1") === true);
+    expect(ficherosDe(d), donde(d)).toEqual(["src/server/security/cifrado-pagos.ts"]);
+    const s = llamadasA("huellasDocumento");
+    expect(ficherosDe(s), donde(s)).toEqual(["src/server/services/verificacion-sincronizar.ts"]);
+  });
+
+  it("el SQL que escribe en `DocumentoHuella` vive solo en `huella-documento`", () => {
+    const s = buscar((n) => {
+      const t = textoDe(n);
+      return t !== null && /(INSERT|UPDATE|DELETE)[\s\S]*DocumentoHuella/i.test(t);
+    });
+    expect(ficherosDe(s), donde(s)).toEqual(["src/server/services/huella-documento.ts"]);
+  });
+
+  it("por el delegado, solo leer, y soltar `huellaViva` al borrar la cuenta", () => {
+    const s = buscar(
+      (n) =>
+        ts.isPropertyAccessExpression(n) &&
+        ts.isPropertyAccessExpression(n.expression) &&
+        n.expression.name.text === "documentoHuella" &&
+        !["findUnique", "findFirst", "findMany", "count"].includes(n.name.text),
+    );
+    expect(
+      s.map((x) => x.fichero),
+      donde(s),
+    ).toEqual(["src/server/services/baja-cuenta.ts"]);
+    expect(readFileSync(join(RAIZ, "src/server/services/baja-cuenta.ts"), "utf8")).toContain(
+      "tx.documentoHuella.updateMany({ where: { userId }, data: { huellaViva: null } })",
     );
   });
 });

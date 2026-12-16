@@ -88,12 +88,13 @@ export default async function WalletPage({
   });
   const saldo = usuario.walletBalanceCents;
   const { configIdentidad } = await import("@/server/identidad-verificada");
-  // LA PUERTA DE COBRO CERRADA PARA ESTA PERSONA (PV3b): sin verificar, o menor. Entonces no se pinta
-  // NADA que lleve a escribir un IBAN ni a pedir el cobro: la UI no invita a lo que el servidor va a
-  // rechazar (`COBRO_REQUIERE_VERIFICACION` se queda como red, no como camino). Con la puerta apagada,
+  // LA PUERTA DE COBRO CERRADA PARA ESTA PERSONA (PV3b): sin verificar, menor o con el documento en
+  // otra cuenta viva (PDC). Entonces no se pinta NADA que lleve a escribir un IBAN ni a pedir el
+  // cobro: la UI no invita a lo que el servidor va a rechazar (`COBRO_REQUIERE_VERIFICACION` se queda como red, no como camino). Con la puerta apagada,
   // verificada o `NO_DISPONIBLE` (entrada «NADA»), todo como siempre.
   const entrada = entradaIdentidad(usuario, configIdentidad());
-  const cobroCerrado = entrada === "SIN_VERIFICAR" || entrada === "MENOR";
+  const cobroCerrado =
+    entrada === "SIN_VERIFICAR" || entrada === "MENOR" || entrada === "DUPLICADA";
   // DÓNDE ESTÁ CADA LISTA (PU1): cada una con sus parámetros, así que pasar de página en una no
   // mueve la otra. Ver `lib/paginas-monedero`.
   const paginas = leerPaginasMonedero(await searchParams);
@@ -218,6 +219,10 @@ export default async function WalletPage({
               {entrada === "MENOR" ? (
                 <p role="status" className="text-sm text-text">
                   <TextoConSoporte texto={tapi("identidadNoHabilitada")} caso="IDENTIDAD" />
+                </p>
+              ) : entrada === "DUPLICADA" ? (
+                <p role="status" className="text-sm text-text">
+                  <TextoConSoporte texto={tapi("documentoEnOtraCuenta")} caso="IDENTIDAD" />
                 </p>
               ) : (
                 <AvisoVerificacion

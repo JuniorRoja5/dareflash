@@ -30,6 +30,8 @@ export function EstadoIdentidad({
     boton: string;
     /** `api.identidadNoHabilitada`: el bloqueo definitivo, sin botón. */
     menor: string;
+    /** `api.documentoEnOtraCuenta` (PDC): el documento ya está en otra cuenta viva. */
+    duplicada: string;
   };
 }) {
   if (entrada === "NADA") return null;
@@ -67,6 +69,10 @@ export function EstadoIdentidad({
       ) : entrada === "MENOR" ? (
         <p className="mt-2 text-sm text-text">
           <TextoConSoporte texto={textos.menor} caso="IDENTIDAD" />
+        </p>
+      ) : entrada === "DUPLICADA" ? (
+        <p className="mt-2 text-sm text-text">
+          <TextoConSoporte texto={textos.duplicada} caso="IDENTIDAD" />
         </p>
       ) : (
         <>

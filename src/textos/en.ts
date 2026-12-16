@@ -218,6 +218,8 @@ export const en = conMarcasConocidas({
       "To take part in prize challenges you'll need to verify your identity once. We'll ask you when you enter your first challenge.",
     identidadVerificada: "Your identity is verified",
     identidadRechazada: "We couldn't verify your identity",
+    documentoDuplicado:
+      "A verified document was already on another account: check it in Verifications",
     titularAprobado: "Your bank account is ready for payouts",
     titularRechazado: "We couldn't accept your bank account",
     ibanDesligado:
@@ -656,7 +658,7 @@ export const en = conMarcasConocidas({
     queNecesitas:
       "Have a valid ID document to hand. We'll ask you for a photo of the document and a short selfie.",
     noGuardamos:
-      "Didit does this on its own page. We only keep the fact that you're verified, the date and your name; never your document or your photos.",
+      "Didit does this on its own page. We only keep the fact that you're verified, the date, your name and an encrypted fingerprint of the document, which can't be turned back into it and makes sure each person has only one account; never your document or your photos.",
     intentosQuedan: { one: "You have {n} attempt left", other: "You have {n} attempts left" },
     empezar: "Start verification",
     reintentar: "Try again",
@@ -1986,6 +1988,8 @@ export const en = conMarcasConocidas({
       "Identity verification isn't available right now. Please try again later.",
     identidadNoHabilitada:
       "We can't let you take part in prize challenges or get paid. If you think this is a mistake, write to us at {soporte}.",
+    documentoEnOtraCuenta:
+      "This document is already verified on another account, so on this one you can't take part in prize challenges or get paid. If it's yours and you think this is a mistake, write to us at {soporte}.",
     // La verificación con Didit (PV2): `api/verificacion/sesion`.
     limiteVerificaciones:
       "You've used up your verification attempts. Write to us at {soporte} and we'll look into it.",

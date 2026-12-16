@@ -153,7 +153,13 @@ export function BotonParticipar({
     ) : (
       <p role="status" data-aviso-verificacion className="text-sm text-text">
         <TextoConSoporte
-          texto={puerta === "MENOR" ? frasesIdentidad.menor : frasesIdentidad.noDisponible}
+          texto={
+            puerta === "MENOR"
+              ? frasesIdentidad.menor
+              : puerta === "DOCUMENTO_EN_OTRA_CUENTA"
+                ? frasesIdentidad.duplicada
+                : frasesIdentidad.noDisponible
+          }
           caso="IDENTIDAD"
         />
       </p>

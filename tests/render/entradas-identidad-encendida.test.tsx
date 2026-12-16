@@ -41,6 +41,7 @@ const SIN_IDENTIDAD = {
   identidadAprobadaId: null,
   identidadAprobadaEntorno: null,
   identidadMenorEn: null,
+  identidadDuplicadaEn: null,
 };
 vi.mock("@/server/db/client", () => ({
   prisma: {

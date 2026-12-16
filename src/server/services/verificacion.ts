@@ -169,6 +169,7 @@ export async function estadoDeVerificacion(
     intentosRestantes: intentosDeVerificacion(filas, entrada.ahora).restantes,
     habilitado,
     menor: fila.identidadMenorEn !== null,
+    duplicada: fila.identidadDuplicadaEn !== null,
     disponible: entrada.disponible,
     puerta: habilitacionIdentidad(fila, entrada.puerta).motivo,
     siguiente: esRutaLocalSegura(siguiente) ? siguiente : null,

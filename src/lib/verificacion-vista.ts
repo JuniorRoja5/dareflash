@@ -29,6 +29,11 @@ export interface EstadoVerificacionPersona {
   habilitado: boolean;
   /** Bloqueada por menor de edad (definitivo). */
   menor: boolean;
+  /**
+   * PDC: su última aprobación traía un documento que ya está verificado en OTRA cuenta viva. No es
+   * definitivo: si aquella cuenta se borra, verificarse otra vez lo resuelve (la huella queda libre).
+   */
+  duplicada: boolean;
   /** Didit está configurado: se puede empezar una verificación. */
   disponible: boolean;
   /**
@@ -49,6 +54,7 @@ export type VistaVerificacion =
   | "enRevision"
   | "noTerminaste"
   | "menor"
+  | "duplicada"
   | "noDisponible";
 
 /** Lo que enseña /verificacion/vuelta con sesión: «comprobando» y «listo», o un estado de /verificacion. */
@@ -70,6 +76,9 @@ export function vistaDeVerificacion(e: EstadoVerificacionPersona): VistaVerifica
   if (e.habilitado) return "yaVerificado";
   if (!e.disponible) return "noDisponible";
   if (e.estado && EN_REVISION.has(e.estado)) return "enRevision";
+  // El documento en otra cuenta va ANTES que «sin intentos»: es lo que la persona tiene que saber, y
+  // la frase ya le dice que escriba a soporte. El botón solo sale si le quedan intentos.
+  if (e.duplicada) return "duplicada";
   if (e.intentosRestantes <= 0) return "sinIntentos";
   if (e.estado && RECHAZADA.has(e.estado)) return "rechazada";
   if (e.estado && SIN_TERMINAR.has(e.estado)) return "noTerminaste";
@@ -86,6 +95,7 @@ export function vistaDeVuelta(e: EstadoVerificacionPersona): VistaVuelta {
   if (e.habilitado) return "listo";
   if (!e.disponible) return "noDisponible";
   if (e.estado && EN_REVISION.has(e.estado)) return "enRevision";
+  if (e.duplicada && e.estado === "APROBADA") return "duplicada";
   if (e.estado && RECHAZADA.has(e.estado)) {
     return e.intentosRestantes > 0 ? "rechazada" : "sinIntentos";
   }
@@ -98,8 +108,15 @@ export function vueltaSigueComprobando(v: VistaVuelta): boolean {
   return v === "comprobando";
 }
 
-/** Las vistas que llevan el botón de empezar (o de volver a intentarlo). */
-export function vistaConBotonEmpezar(v: VistaVerificacion | VistaVuelta): boolean {
+/**
+ * Las vistas que llevan el botón de empezar (o de volver a intentarlo). «duplicada», solo con intentos:
+ * si la otra cuenta ya no está viva, verificarse otra vez la habilita.
+ */
+export function vistaConBotonEmpezar(
+  v: VistaVerificacion | VistaVuelta,
+  intentosRestantes = 1,
+): boolean {
+  if (v === "duplicada") return intentosRestantes > 0;
   return v === "previa" || v === "rechazada" || v === "noTerminaste";
 }
 
@@ -128,6 +145,8 @@ export interface FrasesIdentidadApi {
   requerida: string;
   /** `api.identidadNoHabilitada`: bloqueo definitivo (menor). */
   menor: string;
+  /** `api.documentoEnOtraCuenta` (PDC): el documento ya está verificado en otra cuenta viva. */
+  duplicada: string;
   /** `api.verificacionNoDisponible`. */
   noDisponible: string;
   /** `api.limiteVerificaciones`: sin intentos. */
@@ -151,17 +170,18 @@ export const CODIGOS_PIDEN_VERIFICACION: ReadonlySet<string> = new Set([
  *
  *  - `NADA`: no se pinta nada. Con la puerta APAGADA (no hay nada que pedir) y sin Didit configurado
  *    (no hay con qué verificarse: pedirlo sería un botón que no lleva a ningún sitio).
- *  - `VERIFICADA`, `SIN_VERIFICAR`, `MENOR`: lo que dice la puerta.
+ *  - `VERIFICADA`, `SIN_VERIFICAR`, `MENOR`, `DUPLICADA` (PDC): lo que dice la puerta.
  *
  * El detalle (rechazada, en revisión, intentos) lo enseña /verificacion: aquí no se repite.
  */
-export type EntradaIdentidad = "NADA" | "VERIFICADA" | "SIN_VERIFICAR" | "MENOR";
+export type EntradaIdentidad = "NADA" | "VERIFICADA" | "SIN_VERIFICAR" | "MENOR" | "DUPLICADA";
 
 export function entradaIdentidad(fila: FilaIdentidad, config: ConfigIdentidad): EntradaIdentidad {
   if (!config.exigida) return "NADA";
   const h = habilitacionIdentidad(fila, config);
   if (h.motivo === null) return "VERIFICADA";
   if (h.motivo === "MENOR") return "MENOR";
+  if (h.motivo === "DOCUMENTO_EN_OTRA_CUENTA") return "DUPLICADA";
   if (h.motivo === "NO_DISPONIBLE") return "NADA";
   return "SIN_VERIFICAR";
 }

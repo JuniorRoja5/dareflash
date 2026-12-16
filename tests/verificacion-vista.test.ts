@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   destinoAlContinuar,
+  entradaIdentidad,
   enlaceVerificacion,
   vistaConBotonEmpezar,
   vistaDeVerificacion,
@@ -28,6 +29,7 @@ const base: EstadoVerificacionPersona = {
   intentosRestantes: 3,
   habilitado: false,
   menor: false,
+  duplicada: false,
   disponible: true,
   puerta: null,
   siguiente: null,
@@ -48,6 +50,13 @@ describe("/verificacion: una vista por estado", () => {
     ["abandonada", e({ estado: "ABANDONADA" }), "noTerminaste"],
     ["menor", e({ menor: true, estado: "APROBADA" }), "menor"],
     ["no disponible", e({ disponible: false }), "noDisponible"],
+    // PDC: el documento ya está en otra cuenta viva; gana a «sin intentos» (es lo que hay que saber).
+    ["documento en otra cuenta", e({ duplicada: true, estado: "APROBADA" }), "duplicada"],
+    [
+      "documento en otra cuenta, sin intentos",
+      e({ duplicada: true, intentosRestantes: 0 }),
+      "duplicada",
+    ],
   ] as const)("%s → %s", (_, estado, vista) => {
     expect(vistaDeVerificacion(estado)).toBe(vista);
   });
@@ -75,6 +84,13 @@ describe("/verificacion: una vista por estado", () => {
       expect(vistaConBotonEmpezar(v)).toBe(con.includes(v));
     }
   });
+
+  it("PDC: «duplicada» lleva el botón solo con intentos (si la otra cuenta se borró, se habilita)", () => {
+    expect(vistaConBotonEmpezar("duplicada", 1)).toBe(true);
+    expect(vistaConBotonEmpezar("duplicada", 0)).toBe(false);
+    // menor gana; habilitado también (una aprobación nueva con su documento quita el bloqueo).
+    expect(vistaDeVerificacion(e({ duplicada: true, menor: true }))).toBe("menor");
+  });
 });
 
 describe("la vuelta no se cree la URL", () => {
@@ -94,7 +110,15 @@ describe("la vuelta no se cree la URL", () => {
     expect(vistaDeVuelta(e({ estado: "RECHAZADA", intentosRestantes: 0 }))).toBe("sinIntentos");
     expect(vistaDeVuelta(e({ estado: "EN_REVISION" }))).toBe("enRevision");
     expect(vistaDeVuelta(e({ menor: true }))).toBe("menor");
-    for (const v of ["listo", "rechazada", "sinIntentos", "enRevision", "menor"] as const) {
+    expect(vistaDeVuelta(e({ duplicada: true, estado: "APROBADA" }))).toBe("duplicada");
+    for (const v of [
+      "listo",
+      "rechazada",
+      "sinIntentos",
+      "enRevision",
+      "menor",
+      "duplicada",
+    ] as const) {
       expect(vueltaSigueComprobando(v)).toBe(false);
     }
   });
@@ -113,4 +137,19 @@ describe("`siguiente`: solo una ruta local segura", () => {
       expect(destinoAlContinuar(malo)).toBe("/");
     },
   );
+});
+
+describe("la entrada fija (Editar perfil, monedero)", () => {
+  it("PDC: con el documento en otra cuenta viva → DUPLICADA (y MENOR sigue ganando)", () => {
+    const fila = {
+      identidadAprobadaId: null,
+      identidadAprobadaEntorno: null,
+      identidadMenorEn: null,
+      identidadDuplicadaEn: new Date(),
+    };
+    const config = { exigida: true, disponible: true, entorno: "live" as const };
+    expect(entradaIdentidad(fila, config)).toBe("DUPLICADA");
+    expect(entradaIdentidad({ ...fila, identidadMenorEn: new Date() }, config)).toBe("MENOR");
+    expect(entradaIdentidad(fila, { ...config, exigida: false })).toBe("NADA");
+  });
 });

@@ -75,6 +75,8 @@ const fila = (o: Partial<VerificacionEnPanel> = {}): VerificacionEnPanel => ({
   sincronizadaEn: T,
   persona: { id: "u1", alias: "ana" },
   menor: false,
+  documentoEnOtraCuenta: null,
+  documentoEnCuentaBorrada: false,
   ...o,
 });
 
@@ -147,6 +149,31 @@ describe("/panel/verificaciones", () => {
     expect(tabla.textContent).toContain("Cuenta borrada");
     expect(tabla.querySelector('a[href^="/panel/usuarios"]')).toBeNull();
     expect(tabla.textContent).toContain("Menor de edad");
+  });
+
+  it("PDC: el documento en otra cuenta viva, con enlace a ella; y el aviso de una cuenta borrada", async () => {
+    H.items = [
+      fila({
+        estado: "APROBADA",
+        documentoEnOtraCuenta: { id: "u9", alias: "la_otra" },
+        documentoEnCuentaBorrada: true,
+      }),
+    ];
+    const c = await pagina({ filtro: "INCIDENCIAS" });
+    const tabla = c.querySelector("table")!;
+    const marca = tabla.querySelector('[data-documento-en-otra-cuenta="u9"]')!;
+    expect(marca.textContent).toBe("Documento ya verificado en @la_otra");
+    expect(marca.querySelector("a")!.getAttribute("href")).toBe("/panel/usuarios?u=u9");
+    expect(tabla.querySelector("[data-documento-en-cuenta-borrada]")!.textContent).toBe(
+      "Este documento ya estuvo en una cuenta borrada",
+    );
+  });
+
+  it("PDC: sin marcas, nada del documento", async () => {
+    H.items = [fila({ estado: "APROBADA" })];
+    const tabla = (await pagina({ filtro: "TODAS" })).querySelector("table")!;
+    expect(tabla.querySelector("[data-documento-en-otra-cuenta]")).toBeNull();
+    expect(tabla.querySelector("[data-documento-en-cuenta-borrada]")).toBeNull();
   });
 
   it("las pestañas llevan la cifra de la insignia y piden su filtro", async () => {

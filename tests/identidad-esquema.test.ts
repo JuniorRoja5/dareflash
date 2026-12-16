@@ -12,8 +12,12 @@
  *  2. Los catálogos de la base de datos (los CHECK de la migración) dicen lo mismo que las constantes:
  *     `VALORES_ESTADO_VERIFICACION` y `VALORES_ENTORNO_DIDIT`. Una sola fuente.
  *
+ *  3. (PDC, 16 dic) `DocumentoHuella` guarda la HUELLA del documento (HMAC de país + tipo + número) y
+ *     NADA más: sus columnas son exactamente las acordadas. Un `numero`, `tipo` o `pais` ahí es rojo.
+ *
  * Para romperlo: añadir `numeroDocumento` (o `fotoUrl`, `fechaNacimientoDocumento`…) a cualquiera de los
- * dos modelos (rojo 1); añadir un estado a la constante sin su CHECK, o al revés (rojo 2).
+ * tres modelos (rojo 1, o 3 en `DocumentoHuella`); añadir un estado a la constante sin su CHECK, o al
+ * revés (rojo 2).
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -47,7 +51,7 @@ function campos(modelo: string): string[] {
 }
 
 describe("ni un dato del documento en el esquema", () => {
-  it.each(["User", "VerificacionIdentidad"])(
+  it.each(["User", "VerificacionIdentidad", "DocumentoHuella"])(
     "%s no tiene columnas del documento ni de imágenes",
     (modelo) => {
       const fuera = campos(modelo)
@@ -66,7 +70,13 @@ describe("ni un dato del documento en el esquema", () => {
     expect(campos("VerificacionIdentidad")).toContain("diditSessionId");
   });
 
-  it("y las columnas que lee la puerta son exactamente las cuatro acordadas", () => {
+  it("DocumentoHuella: solo la huella, la dueña viva, la cuenta y la verificación (PDC)", () => {
+    expect(campos("DocumentoHuella").sort()).toEqual(
+      ["creadaEn", "huella", "huellaViva", "id", "user", "userId", "verificacionId"].sort(),
+    );
+  });
+
+  it("y las columnas que lee la puerta son exactamente las acordadas", () => {
     expect(
       campos("User")
         .filter((c) => /identidad|verificad/i.test(c))
@@ -76,7 +86,9 @@ describe("ni un dato del documento en el esquema", () => {
         "identidadAprobada",
         "identidadAprobadaEntorno",
         "identidadAprobadaId",
+        "identidadDuplicadaEn",
         "identidadMenorEn",
+        "huellasIdentidad",
         "nombreVerificadoCifrado",
         "verificacionesIdentidad",
       ].sort(),

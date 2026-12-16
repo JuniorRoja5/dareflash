@@ -47,6 +47,7 @@ beforeEach(() => mocks.getJson.mockReset());
 const FRASES: FrasesIdentidadApi = {
   requerida: es.api.verificacionRequerida,
   menor: es.api.identidadNoHabilitada,
+  duplicada: es.api.documentoEnOtraCuenta,
   noDisponible: es.api.verificacionNoDisponible,
   limite: es.api.limiteVerificaciones,
   yaVerificado: es.api.yaVerificado,

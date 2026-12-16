@@ -167,6 +167,20 @@ export const AvisoSchema = z.discriminatedUnion("tipo", [
     refId: Id,
     datos: z.object({}).strict(),
   }),
+  // PDC: el documento ya es de OTRA cuenta viva. A la persona (la frase de la API, con {soporte}) y al
+  // equipo (al panel de verificaciones). VACÍOS los dos: ni el documento, ni la otra cuenta.
+  z.object({
+    tipo: z.literal("IDENTIDAD_DUPLICADA"),
+    refType: z.literal("VERIFICACION"),
+    refId: Id,
+    datos: z.object({}).strict(),
+  }),
+  z.object({
+    tipo: z.literal("DOCUMENTO_DUPLICADO"),
+    refType: z.literal("VERIFICACION"),
+    refId: Id,
+    datos: z.object({}).strict(),
+  }),
   // El titular de una cuenta bancaria (PV4), revisado a mano. VACÍOS: ni el nombre verificado (decisión
   // 4: la persona nunca lo ve) ni el titular. Apuntan al MÉTODO.
   z.object({
@@ -367,7 +381,7 @@ export function avisoVerificacionRegistro(userId: string): Aviso {
  */
 export function avisoResultadoIdentidad(
   verificacionId: string,
-  resultado: "VERIFICADA" | "RECHAZADA" | "NO_HABILITADA",
+  resultado: "VERIFICADA" | "RECHAZADA" | "NO_HABILITADA" | "DUPLICADA",
 ): Aviso {
   return {
     tipo: `IDENTIDAD_${resultado}`,
@@ -375,6 +389,11 @@ export function avisoResultadoIdentidad(
     refId: verificacionId,
     datos: {},
   };
+}
+
+/** PDC: al EQUIPO, un documento aprobado que ya es de otra cuenta viva. Uno por verificación. */
+export function avisoDocumentoDuplicado(verificacionId: string): Aviso {
+  return { tipo: "DOCUMENTO_DUPLICADO", refType: "VERIFICACION", refId: verificacionId, datos: {} };
 }
 
 /** EL TITULAR DE UN MÉTODO, REVISADO A MANO (PV4). Uno por método y resultado. */
@@ -473,7 +492,7 @@ export type FraseAviso =
   /** Los dos fallos de un vídeo que ya dice la pantalla de subida: una frase, UNA clave. */
   | { espacio: "subida"; clave: "estado_demasiado-largo" | "estado_fallo-codificacion" }
   /** El bloqueo de identidad (menor): la MISMA frase que da la API al participar o cobrar. */
-  | { espacio: "api"; clave: "identidadNoHabilitada" }
+  | { espacio: "api"; clave: "identidadNoHabilitada" | "documentoEnOtraCuenta" }
   /** El de un ANUNCIO: lo escribió el equipo, en un idioma, y no hay traducción que inventar. */
   | { texto: string };
 
@@ -539,6 +558,11 @@ export function datosDeAviso(
       return ok({ espacio: "avisos", clave: "identidadRechazada" }, "/verificacion");
     case "IDENTIDAD_NO_HABILITADA":
       return ok({ espacio: "api", clave: "identidadNoHabilitada" }, "/verificacion");
+    case "IDENTIDAD_DUPLICADA":
+      return ok({ espacio: "api", clave: "documentoEnOtraCuenta" }, "/verificacion");
+    // Al equipo: al panel, donde la fila lleva el enlace a la otra cuenta.
+    case "DOCUMENTO_DUPLICADO":
+      return ok({ espacio: "avisos", clave: "documentoDuplicado" }, "/panel/verificaciones");
     // El titular y el IBAN (PV4): los tres llevan al monedero, donde están los métodos.
     case "TITULAR_APROBADO":
       return ok({ espacio: "avisos", clave: "titularAprobado" }, "/wallet");

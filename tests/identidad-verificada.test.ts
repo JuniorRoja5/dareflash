@@ -37,6 +37,7 @@ const SIN: FilaIdentidad = {
   identidadAprobadaId: null,
   identidadAprobadaEntorno: null,
   identidadMenorEn: null,
+  identidadDuplicadaEn: null,
 };
 const APROBADA_LIVE: FilaIdentidad = {
   ...SIN,
@@ -99,6 +100,22 @@ describe("habilitacionIdentidad", () => {
     expect(habilitacionIdentidad(menor, { ...ENCENDIDA_LIVE, disponible: false }).motivo).toBe(
       "MENOR",
     );
+  });
+
+  it("PDC: el documento en otra cuenta viva gana a una aprobación (y a la falta de configuración)", () => {
+    const duplicada = { ...APROBADA_LIVE, identidadDuplicadaEn: new Date() };
+    expect(habilitacionIdentidad(duplicada, ENCENDIDA_LIVE)).toEqual({
+      participa: false,
+      cobra: false,
+      motivo: "DOCUMENTO_EN_OTRA_CUENTA",
+    });
+    expect(habilitacionIdentidad(duplicada, { ...ENCENDIDA_LIVE, disponible: false }).motivo).toBe(
+      "DOCUMENTO_EN_OTRA_CUENTA",
+    );
+    // MENOR sigue ganando: es definitivo.
+    expect(
+      habilitacionIdentidad({ ...duplicada, identidadMenorEn: new Date() }, ENCENDIDA_LIVE).motivo,
+    ).toBe("MENOR");
   });
 
   it("sin configuración (o sin entorno) → NO_DISPONIBLE, incluso con aprobación", () => {

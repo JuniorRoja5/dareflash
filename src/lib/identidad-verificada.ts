@@ -11,7 +11,8 @@
  * └───────────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  * EL ORDEN DE LOS MOTIVOS: `MENOR` primero (es definitivo y es la verdad, esté o no configurado Didit),
- * luego `NO_DISPONIBLE` (no se le puede pedir a nadie que se verifique si no hay con qué) y por último
+ * luego `DOCUMENTO_EN_OTRA_CUENTA` (PDC: el documento aprobado ya es de otra cuenta viva; también es la
+ * verdad y gana a cualquier aprobación), luego `NO_DISPONIBLE` (no se le puede pedir a nadie que se verifique si no hay con qué) y por último
  * `SIN_VERIFICAR`. Una aprobación de OTRO entorno se presenta como `SIN_VERIFICAR`: para la persona es
  * lo mismo —tiene que verificarse aquí— y el detalle del entorno no le sirve de nada.
  *
@@ -20,13 +21,19 @@
 import type { EntornoDidit } from "@/config/constants";
 
 /** Por qué una cuenta no está habilitada. Unión cerrada: cada uno tiene su código y su texto. */
-export type MotivoIdentidad = "SIN_VERIFICAR" | "MENOR" | "NO_DISPONIBLE";
+export type MotivoIdentidad =
+  | "SIN_VERIFICAR"
+  | "MENOR"
+  | "NO_DISPONIBLE"
+  /** PDC: Didit aprobó un documento que ya es de OTRA cuenta viva (`User.identidadDuplicadaEn`). */
+  | "DOCUMENTO_EN_OTRA_CUENTA";
 
 /** Lo ÚNICO que la puerta lee de `User`. Va en el `select` que cada camino ya hacía. */
 export interface FilaIdentidad {
   identidadAprobadaId: string | null;
   identidadAprobadaEntorno: string | null;
   identidadMenorEn: Date | null;
+  identidadDuplicadaEn: Date | null;
 }
 
 /** El `select` de esas columnas, para no escribirlo a mano en cada sitio. */
@@ -34,6 +41,7 @@ export const SELECT_IDENTIDAD = {
   identidadAprobadaId: true,
   identidadAprobadaEntorno: true,
   identidadMenorEn: true,
+  identidadDuplicadaEn: true,
 } as const;
 
 /** Una cuenta sin nada verificado: lo que se decide cuando no hay fila que leer. */
@@ -41,6 +49,7 @@ export const FILA_SIN_IDENTIDAD: FilaIdentidad = {
   identidadAprobadaId: null,
   identidadAprobadaEntorno: null,
   identidadMenorEn: null,
+  identidadDuplicadaEn: null,
 };
 
 export interface ConfigIdentidad {
@@ -62,6 +71,7 @@ const no = (motivo: MotivoIdentidad): Habilitacion => ({ participa: false, cobra
 export function habilitacionIdentidad(fila: FilaIdentidad, config: ConfigIdentidad): Habilitacion {
   if (!config.exigida) return HABILITADA;
   if (fila.identidadMenorEn !== null) return no("MENOR");
+  if (fila.identidadDuplicadaEn !== null) return no("DOCUMENTO_EN_OTRA_CUENTA");
   if (!config.disponible || config.entorno === null) return no("NO_DISPONIBLE");
   if (fila.identidadAprobadaId === null || fila.identidadAprobadaEntorno !== config.entorno) {
     return no("SIN_VERIFICAR");

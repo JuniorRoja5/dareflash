@@ -21,6 +21,7 @@ import {
   avisoAnuncio,
   avisoComentario,
   avisoContenidoAutoOculto,
+  avisoDocumentoDuplicado,
   avisoGanasteReto,
   avisoSubisteNivel,
   avisoToque,
@@ -88,6 +89,9 @@ const UNO_DE_CADA: Aviso[] = [
   avisoResultadoIdentidad("vf1", "VERIFICADA"),
   avisoResultadoIdentidad("vf1", "RECHAZADA"),
   avisoResultadoIdentidad("vf1", "NO_HABILITADA"),
+  // PDC: el documento ya estaba en otra cuenta viva (a la persona) y el aviso al equipo.
+  avisoResultadoIdentidad("vf1", "DUPLICADA"),
+  avisoDocumentoDuplicado("vf1"),
   avisoTitularRevisado("pm1", "APROBADO"),
   avisoTitularRevisado("pm1", "RECHAZADO"),
   avisoIbanDesligado("al1", "1332"),
@@ -211,6 +215,9 @@ describe("la unión de tipos", () => {
         "IDENTIDAD_VERIFICADA",
         "IDENTIDAD_RECHAZADA",
         "IDENTIDAD_NO_HABILITADA",
+        // PDC: el documento ya está verificado en otra cuenta viva (a la persona y al equipo).
+        "IDENTIDAD_DUPLICADA",
+        "DOCUMENTO_DUPLICADO",
         // El titular bancario revisado a mano y el IBAN desligado por el equipo (PV4).
         "TITULAR_APROBADO",
         "TITULAR_RECHAZADO",

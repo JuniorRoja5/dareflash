@@ -83,6 +83,12 @@ export const POST = mutatingRoute(async (req, { prisma }) => {
     const { rechazoIdentidad } = await import("@/server/http/identidad-api");
     return rechazoIdentidad(t, r.identidad, "cobrar");
   }
+  // PDC: el documento en otra cuenta viva tiene su motivo en la retirada, pero el código y el texto
+  // son los de la puerta (los mismos que al participar o al guardar un método).
+  if (!r.ok && r.rechazo === "DOCUMENTO_EN_OTRA_CUENTA") {
+    const { rechazoIdentidad } = await import("@/server/http/identidad-api");
+    return rechazoIdentidad(t, "DOCUMENTO_EN_OTRA_CUENTA", "cobrar");
+  }
   if (!r.ok) {
     const mensaje = t(MENSAJE[r.rechazo ?? ""] ?? "retiradaNoRegistrada");
     // 409 y no 400: el cuerpo era válido; lo que no cuadra es el estado (saldo, mínimo, método).

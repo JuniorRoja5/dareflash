@@ -68,7 +68,7 @@ export default async function VerificacionPage({
   const vista = vistaDeVerificacion(estado);
   // Lo que se necesita y lo que no se guarda solo se cuenta donde se puede empezar: en los demás
   // estados no hay nada que preparar.
-  const conDetalle = vistaConBotonEmpezar(vista);
+  const conDetalle = vistaConBotonEmpezar(vista, estado.intentosRestantes);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 lg:px-8 lg:py-14">

@@ -31,6 +31,7 @@ const H = vi.hoisted(() => ({
     identidadAprobadaId: null as string | null,
     identidadAprobadaEntorno: null as string | null,
     identidadMenorEn: null as Date | null,
+    identidadDuplicadaEn: null as Date | null,
   },
   lecturasPerfil: [] as unknown[],
   lecturasMonedero: [] as unknown[],
@@ -105,6 +106,7 @@ const SIN_NADA = {
   identidadAprobadaId: null,
   identidadAprobadaEntorno: null,
   identidadMenorEn: null,
+  identidadDuplicadaEn: null,
 };
 const APROBADA_SANDBOX = {
   ...SIN_NADA,
@@ -112,6 +114,8 @@ const APROBADA_SANDBOX = {
   identidadAprobadaEntorno: "sandbox",
 };
 const MENOR = { ...SIN_NADA, identidadMenorEn: new Date("2026-12-01T00:00:00Z") };
+/** PDC: aprobada, pero su documento ya estaba en otra cuenta viva. */
+const DUPLICADA = { ...SIN_NADA, identidadDuplicadaEn: new Date("2026-12-16T00:00:00Z") };
 
 beforeEach(() => {
   H.descuadre = false;
@@ -225,6 +229,15 @@ describe("Editar perfil, con la puerta encendida", () => {
     expect(a.querySelector('a[href^="mailto:"]')).not.toBeNull();
   });
 
+  it("PDC: documento en otra cuenta → su frase con soporte, sin botón", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    H.identidad = DUPLICADA;
+    const a = apartado(await perfil())!;
+    expect(a.dataset["estadoIdentidad"]).toBe("DUPLICADA");
+    expect(a.textContent).toContain(conSoporte(es.api.documentoEnOtraCuenta));
+    expect(enlacesQueNoSonSoporte(a)).toEqual([]);
+  });
+
   it("aprobada en sandbox con Didit en live → «Sin verificar» (la misma regla que la puerta)", async () => {
     H.config = ENCENDIDA_LIVE;
     H.identidad = APROBADA_SANDBOX;
@@ -241,7 +254,12 @@ describe("Editar perfil, con la puerta encendida", () => {
     await perfil();
     expect(H.lecturasPerfil).toHaveLength(1);
     expect(H.lecturasPerfil[0]).toMatchObject({
-      select: { identidadAprobadaId: true, identidadAprobadaEntorno: true, identidadMenorEn: true },
+      select: {
+        identidadAprobadaId: true,
+        identidadAprobadaEntorno: true,
+        identidadMenorEn: true,
+        identidadDuplicadaEn: true,
+      },
     });
   });
 });
@@ -321,6 +339,19 @@ describe("el monedero, con la puerta encendida", () => {
     expect(botonAnadir(c)).toBeUndefined();
   });
 
+  it("PDC: documento en otra cuenta → su frase SIN botón, y tampoco IBAN ni pedir cobro", async () => {
+    H.config = ENCENDIDA_SANDBOX;
+    H.identidad = DUPLICADA;
+    conSaldoYMetodo();
+    const c = await monedero();
+    const aviso = avisoPrevio(c)!;
+    expect(aviso.dataset["avisoPrevioCobro"]).toBe("DUPLICADA");
+    expect(aviso.textContent).toContain(conSoporte(es.api.documentoEnOtraCuenta));
+    expect(enlacesQueNoSonSoporte(aviso)).toEqual([]);
+    expect(formPedirCobro(c)).toBeNull();
+    expect(inputIban(c)).toBeNull();
+  });
+
   it("verificada → el formulario de pedir cobro y el del IBAN existen", async () => {
     H.config = ENCENDIDA_SANDBOX;
     H.identidad = APROBADA_SANDBOX;
@@ -364,6 +395,7 @@ describe("el monedero, con la puerta encendida", () => {
         identidadAprobadaId: true,
         identidadAprobadaEntorno: true,
         identidadMenorEn: true,
+        identidadDuplicadaEn: true,
       },
     });
   });

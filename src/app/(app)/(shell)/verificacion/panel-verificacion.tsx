@@ -106,6 +106,22 @@ export function PanelVerificacion({
                 <TextoConSoporte texto={frases.menor} caso="IDENTIDAD" />
               </Titular>
             );
+          case "duplicada":
+            // PDC: el documento ya está en otra cuenta viva. Con intentos, se puede volver a probar
+            // (si aquella cuenta se borró, la huella está libre y esta se habilita).
+            return (
+              <>
+                <Titular>
+                  <TextoConSoporte texto={frases.duplicada} caso="IDENTIDAD" />
+                </Titular>
+                {intentosRestantes > 0 ? (
+                  <>
+                    {intentos}
+                    {reintentar}
+                  </>
+                ) : null}
+              </>
+            );
           case "noDisponible":
             return <Titular>{frases.noDisponible}</Titular>;
           case "comprobando":

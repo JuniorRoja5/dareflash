@@ -16,9 +16,10 @@
  *
  * ┌─ LO QUE SALE DE AQUÍ, Y LO QUE NO ────────────────────────────────────────────────────────────┐
  * │ La decisión de Didit trae el documento entero: número, fecha de nacimiento, fotos, URLs. De     │
- * │ aquí sale SOLO `DecisionDidit` (cinco claves): el estado, el entorno, a quién pertenece, el     │
- * │ nombre y si es MAYOR DE EDAD. La fecha de nacimiento se usa DENTRO para calcular eso y no sale,   │
- * │ ni va a un log. Lo fija `tests/didit-cliente` (las claves exactas).                              │
+ * │ aquí sale SOLO `DecisionDidit` (seis claves): el estado, el entorno, a quién pertenece, el      │
+ * │ nombre, si es MAYOR DE EDAD y el documento (país, tipo y número, PDC) para calcular su HUELLA en │
+ * │ el acto: quien lo recibe no lo guarda. La fecha de nacimiento se usa DENTRO y no sale, ni va a un │
+ * │ log. Lo fija `tests/didit-cliente` (las claves exactas).                                         │
  * │                                                                                                  │
  * │ NINGÚN ERROR LLEVA EL CUERPO DE LA RESPUESTA: solo el método, la ruta y el estado HTTP. Un cuerpo │
  * │ de error de Didit puede traer datos de la sesión.                                                 │
@@ -32,6 +33,7 @@ import {
   type EntornoDidit,
   type EstadoVerificacion,
 } from "@/config/constants";
+import type { DocumentoDidit } from "@/lib/documento-identidad";
 import { edadEn, leerFechaNacimiento } from "@/lib/edad";
 
 const API_BASE = "https://verification.didit.me";
@@ -123,7 +125,7 @@ export function estadoDeDidit(valor: unknown, sessionId: string): EstadoVerifica
 
 // ── La decisión ─────────────────────────────────────────────────────────────────────────────────
 
-/** LO ÚNICO que sale de una decisión de Didit. Cinco claves; ni una más (`tests/didit-cliente`). */
+/** LO ÚNICO que sale de una decisión de Didit. Seis claves; ni una más (`tests/didit-cliente`). */
 export interface DecisionDidit {
   estado: EstadoVerificacion;
   /** `live` | `sandbox` según Didit, o `null` si no lo dice. */
@@ -137,6 +139,13 @@ export interface DecisionDidit {
    * hay documento aprobado o la fecha no vino (falla cerrada: quien llama no habilita).
    */
   mayorDeEdad: boolean | null;
+  /**
+   * EL DOCUMENTO APROBADO (PDC), para su HUELLA y nada más: `issuing_state`, `document_type` y
+   * `document_number` de la entrada aprobada. Quien lo recibe calcula la huella en el acto y lo
+   * descarta: no se guarda, no se registra y no sale hacia ningún log. `null` si falta alguno (falla
+   * cerrada: sin huella no se habilita).
+   */
+  documento: DocumentoDidit | null;
 }
 
 const texto = (v: unknown): string | null =>
@@ -161,6 +170,7 @@ export function leerCuerpoDecision(json: unknown, sessionId: string, ahora: Date
 
   let nombre: DecisionDidit["nombre"] = null;
   let mayorDeEdad: boolean | null = null;
+  let documento: DocumentoDidit | null = null;
   if (aprobada) {
     const n = texto(aprobada["first_name"]);
     const a = texto(aprobada["last_name"]);
@@ -169,6 +179,10 @@ export function leerCuerpoDecision(json: unknown, sessionId: string, ahora: Date
     // que no pase es `null`, y `null` no habilita.
     const nacimiento = leerFechaNacimiento(aprobada["date_of_birth"], ahora);
     mayorDeEdad = nacimiento ? edadEn(nacimiento, ahora) >= EDAD_MIN_USO : null;
+    const pais = texto(aprobada["issuing_state"]);
+    const tipo = texto(aprobada["document_type"]);
+    const numero = texto(aprobada["document_number"]);
+    documento = pais && tipo && numero ? { pais, tipo, numero } : null;
   }
 
   return {
@@ -177,6 +191,7 @@ export function leerCuerpoDecision(json: unknown, sessionId: string, ahora: Date
     vendorData: texto(d["vendor_data"]),
     nombre,
     mayorDeEdad,
+    documento,
   };
 }
 

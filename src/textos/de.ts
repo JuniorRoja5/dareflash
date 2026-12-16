@@ -220,6 +220,8 @@ export const de = conMarcasConocidas({
       "Um bei Challenges mit Preisen mitzumachen, musst du einmal deine Identität bestätigen. Wir fragen dich danach, wenn du an deiner ersten Challenge teilnimmst.",
     identidadVerificada: "Deine Identität ist bestätigt",
     identidadRechazada: "Wir konnten deine Identität nicht bestätigen",
+    documentoDuplicado:
+      "Ein bestätigtes Dokument war schon in einem anderen Konto: prüf es unter Verifizierungen",
     titularAprobado: "Dein Bankkonto ist bereit für Auszahlungen",
     titularRechazado: "Wir konnten dein Bankkonto nicht annehmen",
     ibanDesligado:
@@ -666,7 +668,7 @@ export const de = conMarcasConocidas({
     queNecesitas:
       "Halte einen gültigen Ausweis bereit. Wir bitten dich um ein Foto des Ausweises und ein kurzes Selfie.",
     noGuardamos:
-      "Das erledigt Didit auf seiner eigenen Seite. Wir speichern nur, dass du verifiziert bist, das Datum und deinen Namen – nie deinen Ausweis oder deine Fotos.",
+      "Das erledigt Didit auf seiner eigenen Seite. Wir speichern nur, dass du verifiziert bist, das Datum, deinen Namen und einen verschlüsselten Fingerabdruck des Ausweises, aus dem er sich nicht wiederherstellen lässt und der dafür sorgt, dass jede Person nur ein Konto hat – nie deinen Ausweis oder deine Fotos.",
     intentosQuedan: { one: "Du hast noch {n} Versuch", other: "Du hast noch {n} Versuche" },
     empezar: "Verifizierung starten",
     reintentar: "Erneut versuchen",
@@ -2030,6 +2032,8 @@ export const de = conMarcasConocidas({
       "Die Identitätsprüfung ist gerade nicht verfügbar. Versuch es später noch einmal.",
     identidadNoHabilitada:
       "Wir können dich nicht an Challenges mit Preisen teilnehmen oder Auszahlungen erhalten lassen. Wenn du glaubst, dass das ein Fehler ist, schreib uns an {soporte}.",
+    documentoEnOtraCuenta:
+      "Dieses Dokument ist schon in einem anderen Konto bestätigt. Deshalb kannst du mit diesem Konto nicht an Challenges mit Preisen teilnehmen und keine Auszahlungen erhalten. Wenn es deins ist und du glaubst, dass das ein Fehler ist, schreib uns an {soporte}.",
     // La verificación con Didit (PV2): `api/verificacion/sesion`.
     limiteVerificaciones:
       "Du hast alle Verifizierungsversuche aufgebraucht. Schreib uns an {soporte}, dann schauen wir es uns an.",

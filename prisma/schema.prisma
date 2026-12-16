@@ -277,6 +277,11 @@ model User {
   /// menor de `EDAD_MIN_USO`. Gana a cualquier aprobación. Quitarlo (o suspender la cuenta) lo decide
   /// una persona. La fecha del documento NO se guarda: solo cuándo se supo.
   identidadMenorEn         DateTime?
+  /// NO NULO = BLOQUEO (PDC, 16 dic): Didit aprobó, pero el DOCUMENTO ya es de OTRA cuenta viva (su
+  /// huella, `DocumentoHuella`). La cuenta no participa con premio ni cobra hasta que lo resuelva una
+  /// persona; una aprobación posterior con un documento propio lo quita. Lo escribe solo
+  /// `aplicarAprobacion`. Del documento no se guarda nada: solo cuándo se supo.
+  identidadDuplicadaEn     DateTime?
   /// El nombre verificado (nombre y apellidos del documento), CIFRADO con la clave de `PAGOS_SECRET`
   /// en el dominio `identidad.v1` (`server/security/cifrado-pagos`). Es PII: solo lo descifra la
   /// comparación con el titular del IBAN (PV4) y el panel.
@@ -306,6 +311,7 @@ model User {
   verificacionesIdentidad VerificacionIdentidad[] @relation("VerificacionesDeUsuario")
   /// Las cuentas bancarias ligadas a esta cuenta para siempre (PV4, «un IBAN, una cuenta»).
   ibanesLigados           IbanHuella[]            @relation("IbanesLigados")
+  huellasIdentidad        DocumentoHuella[]       @relation("HuellasIdentidad")
 
   @@index([role])
   @@index([deletedAt])
@@ -1039,6 +1045,31 @@ model IbanHuella {
   @@index([userId])
 }
 
+/// LA HUELLA DEL DOCUMENTO DE IDENTIDAD (PDC, 16 dic): «una persona, una cuenta viva» para participar
+/// con premio y cobrar. HMAC-SHA256 (dominio `huella-documento.v1`, `server/security/cifrado-pagos`) de
+/// país emisor + tipo + número NORMALIZADO, calculada en la decisión de Didit ANTES de borrar la
+/// sesión. Del documento NO se guarda nada más: ni el número, ni el tipo, ni el país.
+///
+/// UNA FILA POR CUENTA Y DOCUMENTO, y se CONSERVA al borrar la cuenta (antifraude, como `IbanHuella`).
+/// `huellaViva` es la dueña: vale `huella` mientras la cuenta está viva y la reclamó primero, y NULL si
+/// la cuenta se borró o si llegó tarde (otra viva ya la tenía). Su UNIQUE es el candado: dos cuentas
+/// aprobándose a la vez con el mismo documento chocan en el índice y una sola gana (MariaDB admite
+/// varios NULL en un UNIQUE, así que las huellas de cuentas borradas no chocan entre sí ni con la viva).
+model DocumentoHuella {
+  id             String   @id @default(cuid())
+  huella         String   @db.Char(64)
+  userId         String
+  user           User     @relation("HuellasIdentidad", fields: [userId], references: [id], onDelete: Restrict)
+  huellaViva     String?  @unique @db.Char(64)
+  /// La verificación que la trajo: el panel la usa para señalar esa fila.
+  verificacionId String?  @db.VarChar(191)
+  creadaEn       DateTime @default(now())
+
+  @@unique([huella, userId])
+  @@index([userId])
+  @@index([verificacionId])
+}
+
 /// UNA SESIÓN DE VERIFICACIÓN DE IDENTIDAD EN DIDIT (PV1). Una fila por sesión.
 ///
 /// NADIE LA ESCRIBE HASTA LA PV2 (crear la sesión, el webhook y el worker que lee la decisión). En la
@@ -1074,7 +1105,7 @@ model VerificacionIdentidad {
   /// filas atascadas acaparaban el lote para siempre y el resto no se sincronizaba nunca.
   sincronizadaEn DateTime?
 
-  aprobadaDe User? @relation("IdentidadAprobada")
+  aprobadaDe           User?           @relation("IdentidadAprobada")
   /// Los métodos de pago cuyo titular se comprobó contra esta aprobación (PV4).
   titularesComprobados PaymentMethod[] @relation("TitularesComprobados")
   /// Las retiradas que se pidieron con un titular comprobado contra esta aprobación (PV4).
@@ -1117,9 +1148,9 @@ model Withdrawal {
   metodo      String // BANK, el unico (union en constants); CHECK `Withdrawal_metodo_catalogo` (PCK)
 
   /// PII financiera CIFRADA. Formato versionado (`v1:iv:tag:dato`) para poder rotar.
-  datosPago String @db.Text
+  datosPago   String  @db.Text
   /// Lo NO sensible, para listar sin descifrar: los ultimos caracteres del destino.
-  pista     String @db.VarChar(16)
+  pista       String  @db.VarChar(16)
   /// La copia de país, moneda de cobro y tipo de cuenta de Wise del método al pedirla (PCI), para
   /// listar sin descifrar. NULL = pedida con un método de antes de Wise: le falta la moneda y la
   /// dirección (el panel lo dice).

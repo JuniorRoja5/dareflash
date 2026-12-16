@@ -7,6 +7,8 @@
  *  - RECHAZADA: aviso + correo (con intentos, «puedes intentarlo de nuevo»; sin ellos, la frase de la
  *    API de «sin intentos»).
  *  - MENOR: solo la campana, con la frase de `identidadNoHabilitada`.
+ *  - DUPLICADA (PDC: el documento ya es de otra cuenta viva): solo la campana, con la frase de
+ *    `documentoEnOtraCuenta` (y su `{soporte}`). Un correo diría lo mismo y no añade nada.
  *  - En revisión: nada; lo dice la pantalla.
  *
  * UNA VEZ POR FILA Y ESTADO: el aviso tiene su clave (`avisoResultadoIdentidad`: fila + tipo) en el
@@ -28,7 +30,10 @@ import { enqueueEmail } from "@/server/email/send";
 import { emitirAviso } from "./notificaciones";
 
 export type ResultadoIdentidad =
-  { tipo: "APROBADA" } | { tipo: "RECHAZADA"; conIntentos: boolean } | { tipo: "MENOR" };
+  | { tipo: "APROBADA" }
+  | { tipo: "RECHAZADA"; conIntentos: boolean }
+  | { tipo: "MENOR" }
+  | { tipo: "DUPLICADA" };
 
 /** La clave del correo del resultado: una vez por fila y estado. */
 export const claveCorreoResultado = (verificacionId: string, estado: "APROBADA" | "RECHAZADA") =>
@@ -56,10 +61,16 @@ export async function avisarResultadoIdentidad(
 
   const r = entrada.resultado;
   const tipoAviso =
-    r.tipo === "APROBADA" ? "VERIFICADA" : r.tipo === "RECHAZADA" ? "RECHAZADA" : "NO_HABILITADA";
+    r.tipo === "APROBADA"
+      ? "VERIFICADA"
+      : r.tipo === "RECHAZADA"
+        ? "RECHAZADA"
+        : r.tipo === "DUPLICADA"
+          ? "DUPLICADA"
+          : "NO_HABILITADA";
   await emitirAviso(tx, entrada.userId, avisoResultadoIdentidad(entrada.verificacionId, tipoAviso));
-  // Sin correo (una cuenta sin dirección) o menor: solo la campana.
-  if (r.tipo === "MENOR" || !u.email) return;
+  // Sin correo (una cuenta sin dirección), menor o documento en otra cuenta: solo la campana.
+  if (r.tipo === "MENOR" || r.tipo === "DUPLICADA" || !u.email) return;
 
   const idioma = idiomaDelDestinatario(u.idioma);
   await enqueueEmail(
@@ -73,7 +84,7 @@ export async function avisarResultadoIdentidad(
 export function correoResultadoIdentidad(
   idioma: Idioma,
   destino: { email: string; appUrl: string },
-  r: Exclude<ResultadoIdentidad, { tipo: "MENOR" }>,
+  r: Exclude<ResultadoIdentidad, { tipo: "MENOR" } | { tipo: "DUPLICADA" }>,
 ): CorreoListo {
   const tAvisos = textosCorreo(idioma, "avisos");
   const tCorreos = textosCorreo(idioma, "correos");

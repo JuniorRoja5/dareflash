@@ -1634,6 +1634,10 @@ export const VALORES_TIPO_NOTIFICACION = [
   "IDENTIDAD_VERIFICADA",
   "IDENTIDAD_RECHAZADA",
   "IDENTIDAD_NO_HABILITADA",
+  // PDC: el documento aprobado ya es de OTRA cuenta viva. A la persona (solo la campana) y AL EQUIPO
+  // (a cada admin, uno por verificación), como `CONTENIDO_AUTO_OCULTO`.
+  "IDENTIDAD_DUPLICADA",
+  "DOCUMENTO_DUPLICADO",
   // El titular de una cuenta bancaria (PV4): el admin lo aprueba o lo rechaza a mano cuando no
   // coincide con el nombre verificado. Uno por MÉTODO de cobro.
   "TITULAR_APROBADO",

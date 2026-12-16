@@ -1,8 +1,10 @@
 /**
  * EL CLIENTE DE DIDIT (PV2): qué sale de una decisión y cómo se dicen los errores.
  *
- *  1. `leerCuerpoDecision` devuelve EXACTAMENTE cinco claves; la fecha de nacimiento entra, se usa para
- *     `mayorDeEdad` y no sale. La entrada que cuenta es la de `id_verifications[]` aprobada.
+ *  1. `leerCuerpoDecision` devuelve EXACTAMENTE seis claves; la fecha de nacimiento entra, se usa para
+ *     `mayorDeEdad` y no sale. La entrada que cuenta es la de `id_verifications[]` aprobada. El
+ *     documento (PDC) sale SOLO con país, tipo y número (de `issuing_state`, `document_type` y
+ *     `document_number`), para calcular su huella; sin uno de los tres, `null`.
  *  2. La mayoría de edad se calcula con `edadEn` y `EDAD_MIN_USO`: el día que cumple 18, sí; el día
  *     antes, no; sin fecha (o con una imposible), `null` (no habilita).
  *  3. Los estados de Didit, por un mapa CERRADO que tolera mayúsculas; uno desconocido es un error con
@@ -51,15 +53,20 @@ const entrada = (dob: unknown, extra: Record<string, unknown> = {}) => ({
   last_name: "Ruiz Gómez",
   full_name: "Marta Ruiz Gómez",
   date_of_birth: dob,
-  document_number: "NO-SALE-NUNCA",
+  document_number: "CAA000000",
+  document_type: "Identity Card",
+  issuing_state: "ESP",
+  personal_number: "NO-SALE-NUNCA",
+  expiration_date: "2031-01-01",
   portrait_image: "https://ejemplo.test/foto.jpg",
   ...extra,
 });
 
 describe("leerCuerpoDecision", () => {
-  it("devuelve exactamente sus cinco claves, y ni la fecha ni el documento salen", () => {
+  it("devuelve exactamente sus seis claves, y ni la fecha ni el resto del documento salen", () => {
     const d = leerCuerpoDecision(decision([entrada("1990-05-05")]), "s-1", AHORA);
     expect(Object.keys(d).sort()).toEqual([
+      "documento",
       "entorno",
       "estado",
       "mayorDeEdad",
@@ -72,10 +79,25 @@ describe("leerCuerpoDecision", () => {
       vendorData: "user-1",
       nombre: { nombre: "Marta", apellidos: "Ruiz Gómez" },
       mayorDeEdad: true,
+      documento: { pais: "ESP", tipo: "Identity Card", numero: "CAA000000" },
     });
     const todo = JSON.stringify(d);
-    for (const fuera of ["1990", "NO-SALE-NUNCA", "foto.jpg"]) expect(todo).not.toContain(fuera);
+    for (const fuera of ["1990", "NO-SALE-NUNCA", "2031", "foto.jpg"]) {
+      expect(todo).not.toContain(fuera);
+    }
   });
+
+  it.each(["issuing_state", "document_type", "document_number"])(
+    "sin %s, el documento es null (quien llama falla cerrada)",
+    (campo) => {
+      const d = leerCuerpoDecision(
+        decision([entrada("1990-05-05", { [campo]: undefined })]),
+        "s-1",
+        AHORA,
+      );
+      expect(d.documento).toBeNull();
+    },
+  );
 
   it("el día que cumple 18, mayor; el día antes, no", () => {
     expect(leerCuerpoDecision(decision([entrada("2008-12-04")]), "s", AHORA).mayorDeEdad).toBe(

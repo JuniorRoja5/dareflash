@@ -280,6 +280,8 @@ export const es = conMarcasConocidas({
       "Para participar en retos con premio tendrás que verificar tu identidad una vez. Te lo pediremos al entrar en tu primer reto.",
     identidadVerificada: "Tu identidad está verificada",
     identidadRechazada: "No hemos podido verificar tu identidad",
+    documentoDuplicado:
+      "Un documento verificado ya estaba en otra cuenta: revísalo en Verificaciones",
     // El titular de una cuenta bancaria, revisado a mano (PV4): también son el asunto del correo. Y el
     // IBAN que el equipo desliga de la cuenta (solo en la campana).
     titularAprobado: "Tu cuenta bancaria está lista para cobrar",
@@ -804,7 +806,7 @@ export const es = conMarcasConocidas({
     queNecesitas:
       "Ten a mano un documento de identidad en vigor. Te pediremos una foto del documento y un selfie corto.",
     noGuardamos:
-      "Lo hace Didit en su página. Nosotros solo guardamos que estás verificado, la fecha y tu nombre; nunca tu documento ni tus fotos.",
+      "Lo hace Didit en su página. Nosotros solo guardamos que estás verificado, la fecha, tu nombre y una huella cifrada del documento, que no permite recuperarlo y sirve para que cada persona tenga una sola cuenta; nunca tu documento ni tus fotos.",
     intentosQuedan: { one: "Te queda {n} intento", other: "Te quedan {n} intentos" },
     empezar: "Empezar la verificación",
     // Rechazada y con intentos: el botón vuelve a empezar, y lo dice (corrección del 6 dic).
@@ -2338,6 +2340,8 @@ export const es = conMarcasConocidas({
       "La verificación de identidad no está disponible ahora mismo. Vuelve a intentarlo más tarde.",
     identidadNoHabilitada:
       "No podemos dejarte participar en retos con premio ni cobrar. Si crees que es un error, escríbenos a {soporte}.",
+    documentoEnOtraCuenta:
+      "Este documento ya está verificado en otra cuenta, así que en esta no puedes participar en retos con premio ni cobrar. Si es tuyo y crees que es un error, escríbenos a {soporte}.",
     // La verificación con Didit (PV2): `api/verificacion/sesion`.
     limiteVerificaciones:
       "Has agotado los intentos de verificación. Escríbenos a {soporte} y lo revisamos.",

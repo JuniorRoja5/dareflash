@@ -33,6 +33,7 @@ afterEach(cleanup);
 const FRASES: FrasesIdentidadApi = {
   requerida: es.api.verificacionRequerida,
   menor: es.api.identidadNoHabilitada,
+  duplicada: es.api.documentoEnOtraCuenta,
   noDisponible: es.api.verificacionNoDisponible,
   limite: es.api.limiteVerificaciones,
   yaVerificado: es.api.yaVerificado,
@@ -70,5 +71,28 @@ describe("«te avisamos» tiene una salida, secundaria", () => {
     const enlace = screen.getByRole("link", { name: es.verificacion.continuar });
     expect(enlace.getAttribute("href")).toBe("/");
     expect(enlace.className).not.toContain("bg-action");
+  });
+});
+
+describe("PDC: el documento ya está en otra cuenta", () => {
+  it("la frase con el enlace a soporte y, con intentos, «Volver a intentarlo»", () => {
+    const { container } = pintar("duplicada");
+    expect(container.textContent).toContain("Este documento ya está verificado en otra cuenta");
+    expect(container.textContent).not.toContain("{soporte}");
+    expect(container.querySelector('a[href^="mailto:"]')).toBeTruthy();
+    expect(screen.getByRole("button", { name: es.verificacion.reintentar })).toBeTruthy();
+  });
+
+  it("sin intentos, solo la frase", () => {
+    const { container } = render(
+      <PanelVerificacion
+        vista="duplicada"
+        intentosRestantes={0}
+        siguiente={null}
+        frases={FRASES}
+      />,
+    );
+    expect(container.textContent).toContain("Este documento ya está verificado en otra cuenta");
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

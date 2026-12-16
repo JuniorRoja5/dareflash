@@ -32,6 +32,7 @@ import type { DatosCuenta } from "../src/lib/datos-cobro";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 import { cuentaDeIban } from "./helpers/cuentas";
+import { huellasDe } from "./helpers/huella-documento";
 
 const H = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 
@@ -372,6 +373,7 @@ describe("5 · una aprobación nueva revalida los métodos", () => {
     await aplicarAprobacion(prisma, {
       verificacionId: otra.id,
       userId: ana,
+      huellasDocumento: huellasDe(ana),
       nombre: { nombre: "Pedro", apellidos: "López" },
       appUrl: "https://x.test",
       ahora,
@@ -386,6 +388,7 @@ describe("5 · una aprobación nueva revalida los métodos", () => {
     await aplicarAprobacion(prisma, {
       verificacionId: tercera.id,
       userId: ana,
+      huellasDocumento: huellasDe(ana),
       nombre: { nombre: "Marta", apellidos: "Ruiz" },
       appUrl: "https://x.test",
       ahora: new Date(),
@@ -566,6 +569,7 @@ describe("7 · un método ilegible no para a los demás (PCK)", () => {
     await aplicarAprobacion(prisma, {
       verificacionId: otra.id,
       userId: ana,
+      huellasDocumento: huellasDe(ana),
       nombre: { nombre: "Marta", apellidos: "Ruiz" },
       appUrl: "https://x.test",
       ahora: new Date(),

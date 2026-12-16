@@ -15,6 +15,7 @@ export async function frasesIdentidadApi(): Promise<FrasesIdentidadApi> {
   return {
     requerida: t("verificacionRequerida"),
     menor: t("identidadNoHabilitada"),
+    duplicada: t("documentoEnOtraCuenta"),
     noDisponible: t("verificacionNoDisponible"),
     limite: t("limiteVerificaciones"),
     yaVerificado: t("yaVerificado"),

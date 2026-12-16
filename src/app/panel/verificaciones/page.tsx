@@ -65,8 +65,8 @@ function TextoVacio({
   if (filtro === "INCIDENCIAS") {
     return (
       <>
-        Sin incidencias: ninguna sesión atascada, ninguna pendiente de borrar en Didit y ninguna
-        cuenta marcada como menor en los últimos días.
+        Sin incidencias: ninguna sesión atascada, ninguna pendiente de borrar en Didit, ninguna
+        cuenta marcada como menor y ningún documento repetido en otra cuenta en los últimos días.
       </>
     );
   }
@@ -91,6 +91,22 @@ function Estado({ v }: { v: VerificacionEnPanel }) {
     <span className="flex flex-wrap gap-1.5">
       <span className={PILDORA}>{etiquetaEstado(v.estado)}</span>
       {v.menor ? <span className={PILDORA}>Menor de edad</span> : null}
+      {v.documentoEnOtraCuenta ? (
+        <span className={PILDORA} data-documento-en-otra-cuenta={v.documentoEnOtraCuenta.id}>
+          Documento ya verificado en{" "}
+          <Link
+            href={`/panel/usuarios?u=${encodeURIComponent(v.documentoEnOtraCuenta.id)}`}
+            className="font-medium [overflow-wrap:anywhere] underline underline-offset-2"
+          >
+            @{v.documentoEnOtraCuenta.alias}
+          </Link>
+        </span>
+      ) : null}
+      {v.documentoEnCuentaBorrada ? (
+        <span className="text-xs text-text-dim" data-documento-en-cuenta-borrada>
+          Este documento ya estuvo en una cuenta borrada
+        </span>
+      ) : null}
     </span>
   );
 }

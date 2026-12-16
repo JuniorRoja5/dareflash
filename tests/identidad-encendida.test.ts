@@ -269,6 +269,50 @@ describe("la puerta sale ENCENDIDA", () => {
     expect(await prisma.withdrawal.count()).toBe(1);
   });
 
+  describe("PDC: con el documento en otra cuenta viva (`identidadDuplicadaEn`), nada", () => {
+    const duplicar = () =>
+      prisma.user.update({
+        where: { id: H.user.userId },
+        data: { identidadDuplicadaEn: new Date() },
+      });
+
+    it("participar → 403 DOCUMENTO_EN_OTRA_CUENTA, sin vídeo", async () => {
+      await duplicar();
+      expect(await codigo(await subida({ title: "V", challengeId: await reto() }))).toEqual({
+        status: 403,
+        code: "DOCUMENTO_EN_OTRA_CUENTA",
+      });
+      expect(await prisma.submission.count()).toBe(0);
+    });
+
+    it("guardar un método → 403 DOCUMENTO_EN_OTRA_CUENTA, sin método", async () => {
+      await duplicar();
+      expect(await codigo(await metodo(banco()))).toEqual({
+        status: 403,
+        code: "DOCUMENTO_EN_OTRA_CUENTA",
+      });
+      expect(await prisma.paymentMethod.count()).toBe(0);
+    });
+
+    it("pedir el cobro (con un método de antes) → 403 DOCUMENTO_EN_OTRA_CUENTA, saldo intacto", async () => {
+      await aprobar(H.user.userId);
+      const id = ((await (await metodo(banco())).json()) as { id: string }).id;
+      await duplicar();
+      const res = await retirada(id, 6_000);
+      expect(res.status).toBe(403);
+      const cuerpo = (await res.json()) as { error: { code: string; message: string } };
+      expect(cuerpo.error.code).toBe("DOCUMENTO_EN_OTRA_CUENTA");
+      expect(cuerpo.error.message).toContain("Este documento ya está verificado en otra cuenta");
+      expect(cuerpo.error.message).not.toContain("{soporte}");
+      expect(await prisma.withdrawal.count()).toBe(0);
+      const u = await prisma.user.findUniqueOrThrow({
+        where: { id: H.user.userId },
+        select: { walletBalanceCents: true },
+      });
+      expect(u.walletBalanceCents).toBe(20_000);
+    });
+  });
+
   it("aprobada en OTRO entorno (live, con Didit en sandbox) no habilita", async () => {
     await aprobar(H.user.userId, "live");
     expect((await codigo(await metodo(banco()))).code).toBe("COBRO_REQUIERE_VERIFICACION");

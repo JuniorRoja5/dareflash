@@ -113,6 +113,7 @@ export const DELETE_ORDER = [
   // El IBAN ligado a una cuenta (PV4): FK al User (Restrict), y uno que sobreviva al reset haría que el
   // mismo IBAN de prueba fuera «de otra cuenta» en el caso siguiente.
   "IbanHuella",
+  "DocumentoHuella",
   // La suscripción VIP: tiene FK al User (Restrict), así que va antes. Y además, una que sobreviva
   // al reset deja a un usuario nuevo siendo VIP sin que su caso lo haya pedido.
   "Subscription",

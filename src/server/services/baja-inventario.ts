@@ -99,7 +99,7 @@ export const INVENTARIO: Record<string, TablaInventario> = {
       ),
       esCuentaEmpresa: NO_PERSONAL,
       ...todas(
-        "identidadAprobadaId identidadAprobadaEntorno identidadMenorEn nombreVerificadoCifrado",
+        "identidadAprobadaId identidadAprobadaEntorno identidadMenorEn identidadDuplicadaEn nombreVerificadoCifrado",
         anonimiza("NULL (el nombre verificado, cifrado, se va con ella)"),
       ),
       createdAt: conserva("cuándo existió la cuenta: sin ella el resto de filas no se explican"),
@@ -257,6 +257,22 @@ export const INVENTARIO: Record<string, TablaInventario> = {
         "los últimos caracteres, para que el admin reconozca la cuenta al desligarla",
       ),
       creadaEn: NO_PERSONAL,
+    },
+  },
+
+  DocumentoHuella: {
+    filas:
+      "se CONSERVAN (antifraude, PDC): ni el número, ni el tipo, ni el país del documento están aquí, solo su huella. Dejan de ser la viva: ya no bloquean a nadie",
+    columnas: {
+      huella: conserva(
+        "antifraude: el panel avisa si el mismo documento vuelve en otra cuenta («ya estuvo en una cuenta borrada»)",
+      ),
+      huellaViva: anonimiza(
+        "NULL: el documento deja de estar en una cuenta viva, y la misma persona puede volver a verificarse con él",
+      ),
+      userId: conserva(PSEUDONIMO),
+      verificacionId: conserva("qué verificación la trajo, para marcar su fila en el panel"),
+      ...todas("id creadaEn", NO_PERSONAL),
     },
   },
 

@@ -21,6 +21,7 @@ import type { DecisionDidit } from "../src/server/services/didit";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 import { clienteDiditFalso } from "./helpers/didit-falso";
+import { documentoDe, huellasDe } from "./helpers/huella-documento";
 
 const H = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@/config/env", () => ({
@@ -73,6 +74,7 @@ const decision = (d: Partial<DecisionDidit> = {}): DecisionDidit => ({
   vendorData: userId,
   nombre: MARTA,
   mayorDeEdad: true,
+  documento: documentoDe(userId),
   ...d,
 });
 
@@ -170,7 +172,13 @@ describe("a quién NO se avisa", () => {
   it("una aprobación más antigua que no se aplica no avisa", async () => {
     const vieja = await fila({ creadaEn: new Date("2026-11-01T00:00:00Z") });
     const nueva = await fila({ creadaEn: new Date("2026-12-01T00:00:00Z") });
-    const entrada = { userId, nombre: MARTA, appUrl: APP_URL, ahora: AHORA };
+    const entrada = {
+      userId,
+      nombre: MARTA,
+      huellasDocumento: huellasDe(userId),
+      appUrl: APP_URL,
+      ahora: AHORA,
+    };
     await aplicarAprobacion(prisma, { ...entrada, verificacionId: nueva.id });
     expect(await aplicarAprobacion(prisma, { ...entrada, verificacionId: vieja.id })).toEqual({
       aplicada: false,

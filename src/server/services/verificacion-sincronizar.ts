@@ -27,9 +27,11 @@ import {
   VERIFICACION_SIN_DECISION_MS,
 } from "@/config/constants";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { avisoDocumentoDuplicado } from "@/lib/notificaciones";
 import { serializarNombreVerificado } from "@/lib/titular-coincide";
 import { intentosDeVerificacion } from "@/lib/verificacion-intentos";
-import { cifrarNombreVerificado } from "@/server/security/cifrado-pagos";
+import type { Db } from "@/server/db/types";
+import { cifrarNombreVerificado, huellasDocumento } from "@/server/security/cifrado-pagos";
 import { revalidarTitulares } from "@/server/titular-verificado";
 
 import {
@@ -40,6 +42,8 @@ import {
   DiditEnInforme,
   DiditNoExiste,
 } from "./didit";
+import { reclamarHuellaDocumento } from "./huella-documento";
+import { emitirAviso } from "./notificaciones";
 import { avisarResultadoIdentidad } from "./verificacion-resultado";
 import { TIPO_JOB_VERIFICACION } from "./verificacion-webhook";
 
@@ -66,6 +70,15 @@ async function actualizarFila(
  *
  * EL AVISO Y EL CORREO (PV3) salen AQUÍ, en la misma transacción y SOLO si se aplica: una aprobación
  * más antigua que no se aplica no avisa. Una vez por fila (ver `verificacion-resultado`).
+ *
+ * ┌─ UNA PERSONA, UNA CUENTA VIVA (PDC, 16 dic) ─────────────────────────────────────────────────────┐
+ * │ Lo PRIMERO, con `User` ya bloqueado y antes de cualquier otra lectura, se reclama la HUELLA del   │
+ * │ documento (`reclamarHuellaDocumento`: el UNIQUE de `huellaViva` decide, sin carreras). Si es de  │
+ * │ OTRA cuenta viva, esta NO queda habilitada: `identidadDuplicadaEn`, nada de la aprobación en      │
+ * │ `User` (ni el id, ni el nombre), el aviso a la persona (con {soporte}) y otro a cada admin. Si es │
+ * │ suya, se aplica como siempre y se quita una `identidadDuplicadaEn` anterior (se ha verificado con │
+ * │ un documento que sí es suyo). La fila queda APROBADA en los dos casos: es lo que dijo Didit.      │
+ * └───────────────────────────────────────────────────────────────────────────────────────────────────┘
  */
 export async function aplicarAprobacion(
   db: PrismaClient,
@@ -73,17 +86,31 @@ export async function aplicarAprobacion(
     verificacionId: string;
     userId: string;
     nombre: { nombre: string; apellidos: string };
+    /** `huellasDocumento(...)` del documento aprobado (PDC): la actual primero. */
+    huellasDocumento: readonly [string, ...string[]];
     /** Para los enlaces del correo del resultado. */
     appUrl: string;
     ahora: Date;
   },
-): Promise<{ aplicada: boolean }> {
+): Promise<{ aplicada: boolean; duplicada?: true }> {
   // Se cifra ANTES de la transacción: dentro solo van las escrituras. Nombre y apellidos POR SEPARADO
   // (PV4): la comparación con el titular del IBAN los necesita así, y una concatenación no se puede
   // volver a partir sin adivinar dónde acaba el nombre.
   const nombreCifrado = cifrarNombreVerificado(serializarNombreVerificado(entrada.nombre));
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT \`id\` FROM \`User\` WHERE \`id\` = ${entrada.userId} FOR UPDATE`;
+    // Que la fila sea de esta persona se comprueba con una lectura BLOQUEANTE: aún no puede haber una
+    // lectura normal antes de reclamar la huella (ver `huella-documento`).
+    const propia = await tx.$queryRaw<{ id: string }[]>`
+      SELECT \`id\` FROM \`VerificacionIdentidad\`
+      WHERE \`id\` = ${entrada.verificacionId} AND \`userId\` = ${entrada.userId} FOR UPDATE`;
+    if (!propia[0]) return { aplicada: false };
+    const huella = await reclamarHuellaDocumento(tx, {
+      userId: entrada.userId,
+      huellas: entrada.huellasDocumento,
+      verificacionId: entrada.verificacionId,
+      ahora: entrada.ahora,
+    });
     const fila = await tx.verificacionIdentidad.findFirst({
       where: { id: entrada.verificacionId, userId: entrada.userId },
       select: { id: true, entorno: true, creadaEn: true, decididaEn: true },
@@ -97,6 +124,21 @@ export async function aplicarAprobacion(
         ...(fila.decididaEn ? {} : { decididaEn: entrada.ahora }),
       },
     });
+    if (huella.estado === "OTRA_VIVA") {
+      await tx.user.updateMany({
+        where: { id: entrada.userId, identidadDuplicadaEn: null },
+        data: { identidadDuplicadaEn: entrada.ahora },
+      });
+      await avisarResultadoIdentidad(tx, {
+        verificacionId: fila.id,
+        userId: entrada.userId,
+        resultado: { tipo: "DUPLICADA" },
+        appUrl: entrada.appUrl,
+        ahora: entrada.ahora,
+      });
+      await avisarEquipoDocumentoDuplicado(tx, fila.id);
+      return { aplicada: false, duplicada: true };
+    }
     const u = await tx.user.findUnique({
       where: { id: entrada.userId },
       select: { identidadAprobadaId: true },
@@ -114,6 +156,8 @@ export async function aplicarAprobacion(
         identidadAprobadaId: fila.id,
         identidadAprobadaEntorno: fila.entorno,
         nombreVerificadoCifrado: nombreCifrado,
+        // Verificada con un documento que SÍ es suyo: un bloqueo por documento duplicado ya no aplica.
+        identidadDuplicadaEn: null,
       },
     });
     // PV4 · E: los métodos de pago de la persona, recomparados con el nombre NUEVO en esta misma
@@ -133,6 +177,19 @@ export async function aplicarAprobacion(
     });
     return { aplicada: true };
   });
+}
+
+/**
+ * PDC: a cada ADMIN (la sección de verificaciones es suya), un aviso por verificación. Como el del
+ * contenido auto-oculto: sin tope (es el equipo, no crece con el uso) y una sola vez por cuenta gracias
+ * al UNIQUE de `Notification`. En la MISMA transacción que el bloqueo.
+ */
+async function avisarEquipoDocumentoDuplicado(tx: Db, verificacionId: string): Promise<void> {
+  const admins = await tx.user.findMany({
+    where: { role: "ADMIN", deletedAt: null, bannedAt: null },
+    select: { id: true },
+  });
+  for (const a of admins) await emitirAviso(tx, a.id, avisoDocumentoDuplicado(verificacionId));
 }
 
 /**
@@ -310,10 +367,19 @@ export async function sincronizarVerificacion(
         anomalia(fila.diditSessionId, "aprobada sin nombre o sin fecha de nacimiento (workflow)");
         return;
       }
+      // PDC: la HUELLA del documento, calculada AQUÍ y ANTES de purgar (después Didit ya no lo tiene).
+      // El número, el tipo y el país no pasan de esta línea: solo la huella. Sin documento con forma,
+      // FALLA CERRADA como sin nombre: no se habilita y no se purga.
+      const huellas = d.documento ? huellasDocumento(d.documento) : null;
+      if (!huellas) {
+        anomalia(fila.diditSessionId, "aprobada sin número, tipo o país del documento (workflow)");
+        return;
+      }
       await aplicarAprobacion(db, {
         verificacionId: fila.id,
         userId: fila.userId,
         nombre: d.nombre,
+        huellasDocumento: huellas,
         appUrl: deps.appUrl,
         ahora,
       });

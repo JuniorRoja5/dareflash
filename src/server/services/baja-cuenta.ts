@@ -367,6 +367,11 @@ export async function borrarCuenta(db: PrismaClient, entrada: EntradaBaja): Prom
         });
       }
 
+      // 10b. PDC: la HUELLA del documento se CONSERVA (antifraude: el panel avisa si el mismo documento
+      //      vuelve), pero deja de ser «la viva»: este documento ya no bloquea a nadie. Así la misma
+      //      persona puede volver a registrarse y verificarse con él.
+      await tx.documentoHuella.updateMany({ where: { userId }, data: { huellaViva: null } });
+
       // 11. La fila: datos personales fuera (ver `baja-inventario`, columna a columna).
       await tx.user.update({
         where: { id: userId },
@@ -393,6 +398,7 @@ export async function borrarCuenta(db: PrismaClient, entrada: EntradaBaja): Prom
           identidadAprobadaId: null,
           identidadAprobadaEntorno: null,
           identidadMenorEn: null,
+          identidadDuplicadaEn: null,
           nombreVerificadoCifrado: null,
         },
       });

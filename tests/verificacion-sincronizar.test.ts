@@ -26,6 +26,7 @@ import { leerNombreVerificado } from "../src/lib/titular-coincide";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 import { clienteDiditFalso } from "./helpers/didit-falso";
+import { documentoDe, huellasDe } from "./helpers/huella-documento";
 
 const H = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 vi.mock("@/config/env", () => ({
@@ -79,6 +80,7 @@ const decision = (d: Partial<DecisionDidit> = {}): DecisionDidit => ({
   vendorData: userId,
   nombre: MARTA,
   mayorDeEdad: true,
+  documento: documentoDe(userId),
   ...d,
 });
 
@@ -144,6 +146,7 @@ describe("aplicarAprobacion: el único escritor, y nunca baja", () => {
       await aplicarAprobacion(prisma, {
         verificacionId: f.id,
         userId,
+        huellasDocumento: huellasDe(userId),
         nombre: MARTA,
         appUrl: APP_URL,
         ahora: AHORA,
@@ -158,6 +161,7 @@ describe("aplicarAprobacion: el único escritor, y nunca baja", () => {
     await aplicarAprobacion(prisma, {
       verificacionId: nueva.id,
       userId,
+      huellasDocumento: huellasDe(userId),
       nombre: MARTA,
       appUrl: APP_URL,
       ahora: AHORA,
@@ -165,6 +169,7 @@ describe("aplicarAprobacion: el único escritor, y nunca baja", () => {
     const r = await aplicarAprobacion(prisma, {
       verificacionId: vieja.id,
       userId,
+      huellasDocumento: huellasDe(userId),
       nombre: { nombre: "Otra", apellidos: "Persona" },
       appUrl: APP_URL,
       ahora: AHORA,

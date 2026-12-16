@@ -58,6 +58,12 @@ export type RechazoRetiradaMotivo =
   /** La puerta de identidad (PV1): el motivo va en `identidad`. */
   | "IDENTIDAD"
   /**
+   * PDC: el documento con el que se verificó ya está verificado en OTRA cuenta viva. Lo decide la misma
+   * puerta (`puedeCobrar`), dentro de la transacción y con `User` bloqueado, como `IDENTIDAD`; tiene
+   * motivo propio porque no se arregla verificándose, sino hablando con soporte.
+   */
+  | "DOCUMENTO_EN_OTRA_CUENTA"
+  /**
    * El titular del método no está comprobado contra la identidad verificada de AHORA (PV4): sin
    * comprobar, de una aprobación antigua o pendiente de revisión.
    */
@@ -169,6 +175,9 @@ export async function solicitarRetirada(
         // LA PUERTA DEL DINERO: la decide `puedeCobrar`, la misma función pura que la del reto.
         // Antes del importe y del débito: quien no puede cobrar no llega a tocar su saldo.
         const identidad = puedeCobrar(usuario ?? FILA_SIN_IDENTIDAD);
+        if (!identidad.cobra && identidad.motivo === "DOCUMENTO_EN_OTRA_CUENTA") {
+          throw new RechazoDentro({ rechazo: "DOCUMENTO_EN_OTRA_CUENTA", saldoCents: saldo });
+        }
         if (!identidad.cobra) {
           throw new RechazoDentro({
             rechazo: "IDENTIDAD",

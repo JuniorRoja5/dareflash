@@ -74,7 +74,7 @@ async function bloquearUsuario(
 ): Promise<UsuarioParaMetodo | null> {
   const [u] = await tx.$queryRaw<UsuarioParaMetodo[]>`
     SELECT \`identidadAprobadaId\`, \`identidadAprobadaEntorno\`, \`identidadMenorEn\`,
-           \`nombreVerificadoCifrado\`
+           \`identidadDuplicadaEn\`, \`nombreVerificadoCifrado\`
       FROM \`User\` WHERE \`id\` = ${userId} FOR UPDATE`;
   return u ?? null;
 }
