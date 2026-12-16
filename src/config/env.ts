@@ -40,7 +40,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { DB_CONNECTION_LIMIT_DEFECTO, VALORES_ENTORNO_DIDIT } from "./constants";
+import { DB_CONNECTION_LIMIT_DEFECTO, VALORES_ENTORNO_DIDIT, VALORES_HOST_WISE } from "./constants";
 
 /**
  * Variables de SERVIDOR (privadas). Nunca llegan al navegador.
@@ -225,6 +225,12 @@ const serverSchema = z.object({
   DIDIT_WEBHOOK_SECRET_ANTERIOR: z.string().min(1).optional(),
   DIDIT_ENTORNO: z.enum(VALORES_ENTORNO_DIDIT).optional(),
   DIDIT_APP_ID: z.string().min(1).optional(),
+  /**
+   * WISE (PCI): solo LECTURA y sin token (los requisitos de cada banco y las monedas de cada país). Sin
+   * ella, `https://api.wise.com`. Solo acepta uno de los hosts de `VALORES_HOST_WISE` (producción o su
+   * sandbox): una URL cualquiera aquí mandaría el formulario de cobro de la gente a otro servidor.
+   */
+  WISE_API_URL: z.enum(VALORES_HOST_WISE).optional(),
   /**
    * LAS COPIAS DE LA BASE DE DATOS (PBK). O están las CUATRO o ninguna (lo exige `reglasDeCopias`, más
    * abajo): con tres, el proceso de copias no podría ni subir ni cifrar, y lo diría a las 3 de la

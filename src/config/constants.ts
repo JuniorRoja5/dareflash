@@ -1117,6 +1117,58 @@ export const DIDIT_TIMEOUT_MS = 10_000;
  */
 export const WEBHOOK_MAX_BYTES = 2 * 1024 * 1024;
 
+/**
+ * WISE, EL COBRO INTERNACIONAL (PCI). Los premios se pagan en dólares desde Wise, a mano; lo que se
+ * le pide a Wise es SOLO lectura y sin token: qué datos pide cada banco (`account-requirements`) y
+ * qué monedas se pueden recibir en cada país (`/v1/currencies`). Ni se mueve dinero ni se crean
+ * destinatarios desde aquí.
+ *
+ * LOS HOSTS, CERRADOS: producción y su sandbox. El sandbox antiguo (`api.sandbox.transferwise.tech`)
+ * responde 410 desde diciembre de 2026 y no entra. `WISE_API_URL` solo acepta uno de estos dos.
+ */
+export const VALORES_HOST_WISE = ["https://api.wise.com", "https://api.wise-sandbox.com"] as const;
+export type HostWise = (typeof VALORES_HOST_WISE)[number];
+
+/** El de siempre, si `WISE_API_URL` no está puesta. */
+export const HOST_WISE_DEFECTO: HostWise = "https://api.wise.com";
+
+/** La moneda en la que SALE el premio (decisión del 13 dic): siempre dólares. */
+export const MONEDA_ORIGEN_WISE = "USD";
+
+/**
+ * EL IMPORTE CON EL QUE SE PREGUNTAN LOS REQUISITOS (`sourceAmount`, en unidades). Wise lo exige y,
+ * para algunas monedas, los datos que pide cambian con el importe. Un método se guarda una vez y vale
+ * para todos los cobros, así que se pregunta con un importe típico de cobro (por encima del mínimo de
+ * retirada), no con el de un cobro concreto.
+ */
+export const WISE_IMPORTE_REFERENCIA = 100;
+
+/** Tope de espera de una llamada a Wise. Pasado, «ahora no podemos cargar el formulario». */
+export const WISE_TIMEOUT_MS = 8_000;
+
+/**
+ * Tope del cuerpo de una respuesta de Wise. La más grande medida (requisitos de BRL, con la lista de
+ * bancos) ronda los 115 KB; con medio mega sobra, y una respuesta que lo pasa se deja de leer.
+ */
+export const WISE_MAX_BYTES = 512 * 1024;
+
+/** Cuánto se guarda en memoria lo que dice Wise (por moneda e idioma): un día. */
+export const WISE_CACHE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Tope de entradas de la caché de REFRESCOS (los requisitos que cambian con lo que la persona elige,
+ * p. ej. el país de su dirección). La clave lleva valores que escribe la persona, así que sin tope
+ * crecería sin fin; con él, se va la más antigua.
+ */
+export const WISE_CACHE_MAX_REFRESCOS = 500;
+
+/**
+ * CÓMO SE PINTA UN CAMPO DE WISE (`account-requirements`): los tres tipos que usa. Uno nuevo es una
+ * respuesta que no se entiende, y se trata como «Wise no disponible» (`lib/cuenta-wise`).
+ */
+export const VALORES_TIPO_CAMPO_WISE = ["text", "select", "radio"] as const;
+export type TipoCampoWise = (typeof VALORES_TIPO_CAMPO_WISE)[number];
+
 /** La ventana de tiempo de la firma de Didit (la doc: rechazar si |ahora − timestamp| > 300 s). */
 export const VERIFICACION_WEBHOOK_VENTANA_S = 300;
 

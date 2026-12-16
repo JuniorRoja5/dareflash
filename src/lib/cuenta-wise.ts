@@ -1,0 +1,210 @@
+/**
+ * LOS DATOS DE UNA CUENTA BANCARIA, COMO LOS PIDE WISE (PCI) — puro: sin red, sin React, sin servidor.
+ *
+ * Wise publica, por moneda de destino, qué datos hacen falta para pagar a una cuenta
+ * (`GET /v1/account-requirements`): varios TIPOS de cuenta (IBAN, ABA, CLABE, sort code…), cada uno con
+ * sus campos, sus reglas (obligatorio, expresión regular, longitud, valores permitidos) y cuáles obligan
+ * a volver a preguntar al cambiar (`refreshRequirementsOnChange`). Aquí se LEE esa respuesta y se
+ * reduce a una forma propia, cerrada y tipada; el formulario se pinta con ella y el servidor valida con
+ * ella. NO hay tablas de países escritas a mano: si Wise cambia lo que pide un banco, cambia aquí solo.
+ *
+ * ┌─ LO QUE SE QUEDA FUERA DE LA RESPUESTA DE WISE ───────────────────────────────────────────────┐
+ * │ `validationAsync` (un validador de Wise al que llamaría el NAVEGADOR: sacaría los datos        │
+ * │ bancarios de la persona hacia un tercero mientras escribe), `displayFormat` y cualquier clave  │
+ * │ que no se use. Lo que no está en `CampoCuenta` no llega ni al formulario ni a la validación.    │
+ * └────────────────────────────────────────────────────────────────────────────────────────────────┘
+ *
+ * FALLA CERRADA: una respuesta con una forma que no se entiende (un campo sin clave, un tipo de campo
+ * desconocido, una expresión regular que no compila) LANZA. Quien llama lo trata como «Wise no está
+ * disponible»: un formulario no se acepta nunca sin validarlo contra los requisitos de verdad.
+ */
+
+import { type TipoCampoWise, VALORES_TIPO_CAMPO_WISE } from "@/config/constants";
+
+export interface ValorPermitido {
+  clave: string;
+  nombre: string;
+}
+
+export interface CampoCuenta {
+  /** La clave de Wise (`accountNumber`, `address.country`…). Con punto, va anidada al mandarla. */
+  clave: string;
+  /** La etiqueta, ya en el idioma pedido (`Accept-Language`). */
+  etiqueta: string;
+  tipo: TipoCampoWise;
+  requerido: boolean;
+  /** Si al cambiarlo hay que volver a preguntar a Wise (pueden aparecer o irse campos). */
+  refrescar: boolean;
+  /** La expresión regular de Wise, tal cual (se comprueba que compila al leerla). */
+  regex: string | null;
+  min: number | null;
+  max: number | null;
+  /** El ejemplo de Wise, para el `placeholder`. `null` si no trae. */
+  ejemplo: string | null;
+  /** Solo en `select` y `radio`: lo que se puede elegir. */
+  valores: ValorPermitido[] | null;
+}
+
+export interface TipoCuenta {
+  /** El tipo de Wise (`iban`, `aba`, `mexican`, `swift_code`…). */
+  tipo: string;
+  /** Su nombre para la persona («IBAN», «ACH», «SWIFT»…), en el idioma pedido. */
+  titulo: string;
+  campos: CampoCuenta[];
+}
+
+/** Una respuesta de Wise que no tiene la forma esperada. Nunca lleva el cuerpo: solo qué faltaba. */
+export class RespuestaWiseInvalida extends Error {
+  constructor(detalle: string) {
+    super(`Wise: respuesta con una forma inesperada (${detalle})`);
+    this.name = "RespuestaWiseInvalida";
+  }
+}
+
+const esObjeto = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+const textoODefecto = (v: unknown): string | null =>
+  typeof v === "string" && v.trim().length > 0 ? v : null;
+
+const enteroONulo = (v: unknown): number | null =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
+
+function leerValores(v: unknown, clave: string): ValorPermitido[] | null {
+  if (v === null || v === undefined) return null;
+  if (!Array.isArray(v)) throw new RespuestaWiseInvalida(`valores de ${clave}`);
+  return v.map((x) => {
+    if (!esObjeto(x) || typeof x["key"] !== "string") {
+      throw new RespuestaWiseInvalida(`un valor de ${clave}`);
+    }
+    return { clave: x["key"], nombre: textoODefecto(x["name"]) ?? x["key"] };
+  });
+}
+
+function leerCampo(g: unknown): CampoCuenta {
+  if (!esObjeto(g) || typeof g["key"] !== "string" || g["key"].length === 0) {
+    throw new RespuestaWiseInvalida("un campo sin clave");
+  }
+  const clave = g["key"];
+  const tipo = g["type"];
+  if (typeof tipo !== "string" || !(VALORES_TIPO_CAMPO_WISE as readonly string[]).includes(tipo)) {
+    throw new RespuestaWiseInvalida(`tipo de campo de ${clave}`);
+  }
+  const regex = textoODefecto(g["validationRegexp"]);
+  if (regex !== null) {
+    try {
+      new RegExp(regex);
+    } catch {
+      throw new RespuestaWiseInvalida(`la expresión de ${clave}`);
+    }
+  }
+  const valores = leerValores(g["valuesAllowed"], clave);
+  if (tipo !== "text" && (valores === null || valores.length === 0)) {
+    throw new RespuestaWiseInvalida(`${clave} sin valores para elegir`);
+  }
+  return {
+    clave,
+    etiqueta: textoODefecto(g["name"]) ?? clave,
+    tipo: tipo as TipoCampoWise,
+    requerido: g["required"] === true,
+    refrescar: g["refreshRequirementsOnChange"] === true,
+    regex,
+    min: enteroONulo(g["minLength"]),
+    max: enteroONulo(g["maxLength"]),
+    ejemplo: textoODefecto(g["example"]),
+    valores: tipo === "text" ? null : valores,
+  };
+}
+
+/**
+ * LEE UNA RESPUESTA DE `account-requirements` (la de la consulta o la de un refresco: tienen la misma
+ * forma). Un campo de Wise viene envuelto en un «grupo»; cada grupo trae hoy uno, pero si trae varios se
+ * aplanan en orden: el orden es el del formulario de Wise, y es el que se enseña y se guarda.
+ */
+export function leerRequisitos(json: unknown): TipoCuenta[] {
+  if (!Array.isArray(json)) throw new RespuestaWiseInvalida("no es una lista");
+  return json.map((t) => {
+    if (!esObjeto(t) || typeof t["type"] !== "string" || !Array.isArray(t["fields"])) {
+      throw new RespuestaWiseInvalida("un tipo de cuenta sin type o sin fields");
+    }
+    const campos = t["fields"].flatMap((f) => {
+      if (!esObjeto(f) || !Array.isArray(f["group"])) {
+        throw new RespuestaWiseInvalida(`un campo de ${t["type"]} sin group`);
+      }
+      return f["group"].map(leerCampo);
+    });
+    return { tipo: t["type"], titulo: textoODefecto(t["title"]) ?? t["type"], campos };
+  });
+}
+
+/**
+ * EL TIPO DE DESTINATARIO, SIEMPRE PARTICULAR (decisión del 13 dic): se paga a personas. El campo
+ * `legalType` no se le pregunta a nadie; lo pone el servidor. Un tipo de cuenta que no admite
+ * `PRIVATE` (p. ej. `brazil_business`) no es para nosotros y no se ofrece.
+ */
+export const LEGAL_TYPE = "legalType";
+export const LEGAL_TYPE_PARTICULAR = "PRIVATE";
+
+/** ¿Admite este tipo de cuenta a un particular? Sin campo `legalType`, sí (no lo distingue). */
+export function admiteParticular(tipo: TipoCuenta): boolean {
+  const campo = tipo.campos.find((c) => c.clave === LEGAL_TYPE);
+  if (!campo) return true;
+  return campo.valores?.some((v) => v.clave === LEGAL_TYPE_PARTICULAR) ?? false;
+}
+
+/** Los tipos de cuenta que se le ofrecen a una persona: los que admiten un particular. */
+export function tiposParaParticular(tipos: readonly TipoCuenta[]): TipoCuenta[] {
+  return tipos.filter(admiteParticular);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// LAS MONEDAS DE CADA PAÍS
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * QUÉ MONEDAS SE PUEDEN RECIBIR EN UN BANCO DE CADA PAÍS, de `GET /v1/currencies` (sin token).
+ *
+ * Wise da, por moneda, sus `countryKeywords`: nombres de países, códigos de tres letras y los códigos
+ * ISO 3166-1 alpha-2 de los países a cuyos bancos se puede mandar esa moneda. Se usan SOLO los de dos
+ * letras mayúsculas que son un país de verdad (`esPais`): los nombres y las siglas de tres letras no
+ * aportan nada y los nombres cambian con el idioma.
+ *
+ * EL ORDEN: primero la moneda «del país» por la convención de ISO 4217 (sus dos primeras letras son el
+ * código del país: MXN en MX, AUD en AU), después las demás por orden alfabético. No es una tabla: es
+ * una propiedad del propio código de la moneda.
+ */
+export type MonedasPorPais = ReadonlyMap<string, readonly string[]>;
+
+export function leerMonedasPorPais(
+  json: unknown,
+  esMoneda: (codigo: string) => boolean,
+  esPais: (codigo: string) => boolean,
+): MonedasPorPais {
+  if (!Array.isArray(json)) throw new RespuestaWiseInvalida("la lista de monedas no es una lista");
+  const porPais = new Map<string, Set<string>>();
+  for (const m of json) {
+    if (!esObjeto(m) || typeof m["code"] !== "string" || !Array.isArray(m["countryKeywords"])) {
+      throw new RespuestaWiseInvalida("una moneda sin code o sin countryKeywords");
+    }
+    const moneda = m["code"];
+    if (!esMoneda(moneda)) continue;
+    for (const k of m["countryKeywords"]) {
+      if (typeof k !== "string" || !/^[A-Z]{2}$/.test(k) || !esPais(k)) continue;
+      const set = porPais.get(k) ?? new Set<string>();
+      set.add(moneda);
+      porPais.set(k, set);
+    }
+  }
+  return new Map(
+    [...porPais].map(([pais, monedas]) => [pais, ordenarMonedasDelPais(pais, [...monedas])]),
+  );
+}
+
+/** La «del país» primero (ISO 4217: empieza por el código del país) y luego por orden alfabético. */
+export function ordenarMonedasDelPais(pais: string, monedas: readonly string[]): string[] {
+  return [...monedas].sort((a, b) => {
+    const pa = a.startsWith(pais) ? 0 : 1;
+    const pb = b.startsWith(pais) ? 0 : 1;
+    return pa - pb || a.localeCompare(b);
+  });
+}

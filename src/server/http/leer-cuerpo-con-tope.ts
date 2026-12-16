@@ -12,11 +12,14 @@
  *
  * Lo usan TODOS los webhooks (Didit y los tres de Stripe), con `WEBHOOK_MAX_BYTES`. El censo
  * `webhooks-cuerpo-con-tope` pone rojo uno nuevo que lea el cuerpo de otra forma.
+ *
+ * Y la RESPUESTA de Wise (PCI): la misma amenaza al revés —un servidor que responde sin fin—, con
+ * `WISE_MAX_BYTES`. Por eso recibe lo que comparten una petición y una respuesta (cabeceras y cuerpo).
  */
 import "server-only";
 
 export async function leerCuerpoConTope(
-  req: Request,
+  req: { readonly headers: Headers; readonly body: ReadableStream<Uint8Array> | null },
   maxBytes: number,
 ): Promise<Uint8Array | "DEMASIADO_GRANDE"> {
   // El corte rápido: lo declarado ya pasa del tope.
