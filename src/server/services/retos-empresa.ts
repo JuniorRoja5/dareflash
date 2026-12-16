@@ -71,18 +71,11 @@ import type { MensajeApi } from "@/textos/mensaje-api";
  * (`camposDeReto`), y nada de lo que es de RevolFlash —comisión, nivel, VIP, marca—, que lo pone el
  * equipo en el borrador. La marca no se escribe: es la de la empresa.
  *
- * Y UNA REGLA MÁS que el admin no tiene: el premio tiene que ser mayor que cero. Un reto patrocinado
- * sin premio no es un patrocinio, y la contabilidad (premio + comisión) sería cero sobre cero.
+ * El premio mayor que cero ya no es una regla de aquí: desde la PDC es de todo reto y vive en
+ * `camposDeReto` (`lib/reto-premio`).
  */
 export function solicitudRetoSchema(now: Date) {
-  return conFechasDeReto(
-    z.object(camposDeReto(claveDelMensaje)).refine((d) => d.prizeAmountCents > 0, {
-      message: claveDelMensaje("retoPatrocinadoSinPremio"),
-      path: ["prizeAmountCents"],
-    }),
-    now,
-    claveDelMensaje,
-  );
+  return conFechasDeReto(z.object(camposDeReto(claveDelMensaje)), now, claveDelMensaje);
 }
 export type SolicitudRetoInput = z.output<ReturnType<typeof solicitudRetoSchema>>;
 

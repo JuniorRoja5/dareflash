@@ -2069,7 +2069,7 @@ export const en = conMarcasConocidas({
     retoReglasLargas: "The rules are too long.",
     retoPremioNumero: "The prize must be a number.",
     retoPremioEntero: "The prize must be a whole number of cents.",
-    retoPremioNegativo: "The prize can't be negative.",
+    retoPremioCero: "The prize has to be more than zero.",
     retoMoneda: "For now the prize can only be in US dollars (USD).",
     retoAperturaNoValida: "The opening date isn't valid.",
     retoCierreNoValido: "The closing date isn't valid.",
@@ -2078,7 +2078,6 @@ export const en = conMarcasConocidas({
     retoGanadoresMinimo: "There must be at least 1 winner.",
     retoCierreAntesDeApertura: "The closing date must be after the opening date.",
     retoCierreEnElPasado: "The closing date must be in the future.",
-    retoPatrocinadoSinPremio: "A sponsored challenge needs a prize.",
     revisaLosDatosReto: "Check the challenge details.",
     retoNoVerificada: "You'll be able to propose challenges as soon as we verify your business.",
     retoDemasiadasPendientes:

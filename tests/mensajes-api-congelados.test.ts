@@ -243,6 +243,9 @@ const FRASES_REESCRITAS: Record<string, readonly string[]> = {
   // TEXTO MUERTO, quitado: el mensaje de zod de `q` en /api/buscar nunca se devolvía (la ruta responde
   // con `api.busquedaInvalidaEscribe`). Sin formas que comprobar.
   "Escribe al menos 2 caracteres.": [],
+  // PDC (16 dic): el premio mayor que cero es la regla de TODO reto (`lib/reto-premio`), con su frase
+  // `retoPremioCero`; la que solo tenía la propuesta de empresa se fue con su `refine`.
+  "Un reto patrocinado necesita un premio.": [],
   // P7: el regalo de Socio Fundador en el correo de la decisión es UNA frase con su hueco; lo que
   // venía detrás («Un día de campaña cuesta…») es la frase de `negocio`, que ya estaba.
   " Como Socio Fundador, te llevas {…}. {…}": ["Como Socio Fundador, te llevas {regalo}."],

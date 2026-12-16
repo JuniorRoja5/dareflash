@@ -283,4 +283,17 @@ describe("POST /api/panel/retos/[id]/publicar", () => {
     expect(cuerpo.error?.code).toBe("CIERRE_PASADO");
     expect(cuerpo.error?.message, "el mensaje no dice qué arreglar").toMatch(/cierre/i);
   });
+
+  it("sin premio (PDC) -> 409 que dice que le falta el premio, no el de la fecha", async () => {
+    mocks.getCurrentUser.mockResolvedValue(ADMIN);
+    mocks.publicarReto.mockResolvedValue({ estado: "rechazado", motivo: "SIN_PREMIO" });
+    const res = await publicar(ADMIN, "r-42");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: {
+        code: "SIN_PREMIO",
+        message: "Este reto no tiene premio: ponle uno mayor que cero y vuelve a publicarlo.",
+      },
+    });
+  });
 });

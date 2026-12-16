@@ -2423,7 +2423,7 @@ export const es = conMarcasConocidas({
     retoReglasLargas: "Las reglas son demasiado largas.",
     retoPremioNumero: "El premio debe ser un número.",
     retoPremioEntero: "El premio debe ser un número entero de céntimos.",
-    retoPremioNegativo: "El premio no puede ser negativo.",
+    retoPremioCero: "El premio tiene que ser mayor que cero.",
     retoMoneda: "Por ahora el premio solo puede ser en dólares (USD).",
     retoAperturaNoValida: "La fecha de apertura no es válida.",
     retoCierreNoValido: "La fecha de cierre no es válida.",
@@ -2432,7 +2432,6 @@ export const es = conMarcasConocidas({
     retoGanadoresMinimo: "Debe haber al menos 1 ganador.",
     retoCierreAntesDeApertura: "El cierre debe ser posterior a la apertura.",
     retoCierreEnElPasado: "El cierre debe estar en el futuro.",
-    retoPatrocinadoSinPremio: "Un reto patrocinado necesita un premio.",
     revisaLosDatosReto: "Revisa los datos del reto.",
     retoNoVerificada: "Podrás proponer retos en cuanto verifiquemos tu empresa.",
     retoDemasiadasPendientes:

@@ -34,6 +34,13 @@ export const POST = mutatingRoute(
         409,
       );
     }
+    if (r.estado === "rechazado" && r.motivo === "SIN_PREMIO") {
+      return apiError(
+        "SIN_PREMIO",
+        "Este reto no tiene premio: ponle uno mayor que cero y vuelve a publicarlo.",
+        409,
+      );
+    }
     if (r.estado === "rechazado") {
       return apiError(
         "CIERRE_PASADO",

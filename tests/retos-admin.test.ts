@@ -1,7 +1,7 @@
 /**
  * Crear/publicar retos (M5). Con dientes:
  *  - SCHEMA (Zod puro): categoría inválida, cierre <= apertura, cierre en el pasado, ganadores < 1,
- *    premio negativo, título corto -> rechazados.
+ *    premio negativo o 0 (PDC), título corto -> rechazados; y no se publica un borrador sin premio.
  *  - CREACIÓN (BD): queda DRAFT, publicCode único (8), slug del título, createdById = admin.
  *  - VISIBILIDAD (BD): buscarRetos NO lo encuentra en DRAFT; tras publicar SÍ. Publicar es idempotente.
  */
@@ -72,6 +72,17 @@ describe("crearRetoSchema (dominio)", () => {
     expect(schema.safeParse(baseInput({ winnersCount: 0 })).success).toBe(false);
     expect(schema.safeParse(baseInput({ prizeAmountCents: -1 })).success).toBe(false);
     expect(schema.safeParse(baseInput({ title: "ab" })).success).toBe(false);
+  });
+
+  // PDC (16 dic): un reto NO puede tener premio 0, tampoco el del admin. La misma regla y la misma
+  // frase que la propuesta de una empresa (`lib/reto-premio`, dentro de `camposDeReto`).
+  it("rechaza el premio 0, con la frase de la regla y en su campo", () => {
+    expect(schema.safeParse(baseInput({ prizeAmountCents: 1 })).success).toBe(true);
+    const r = schema.safeParse(baseInput({ prizeAmountCents: 0 }));
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => [i.path.join("."), i.message])).toEqual([
+      ["prizeAmountCents", "El premio tiene que ser mayor que cero."],
+    ]);
   });
 });
 
@@ -158,6 +169,28 @@ describe("crearRetoAdmin + publicarReto (BD)", () => {
     // Y NO lo ha tocado: sigue siendo un borrador que se puede arreglar editando las fechas.
     const fila = await prisma.challenge.findUniqueOrThrow({ where: { id: reto.id } });
     expect(fila.status, "lo publicó igual").toBe("DRAFT");
+  });
+
+  /**
+   * PDC: NO se publica un borrador sin premio. Crear ya no deja, pero un borrador guardado ANTES de la
+   * regla puede tener premio 0 (se siembra por detrás, como el cierre de arriba).
+   * Para romperlo: quitar la comprobación de `premioValido` en `publicarReto` Y su `WHERE`.
+   */
+  it("NO publica un borrador antiguo con premio 0, y lo dice", async () => {
+    const admin = await crearUsuario(prisma, { username: "adminsinpremio" });
+    const reto = await crearRetoValido(admin);
+    await prisma.challenge.update({ where: { id: reto.id }, data: { prizeAmountCents: 0 } });
+
+    expect(await publicarReto(prisma, reto.id, NOW)).toEqual({
+      estado: "rechazado",
+      motivo: "SIN_PREMIO",
+    });
+    const fila = await prisma.challenge.findUniqueOrThrow({ where: { id: reto.id } });
+    expect(fila.status, "lo publicó igual").toBe("DRAFT");
+
+    // Corregido el premio, se publica.
+    await prisma.challenge.update({ where: { id: reto.id }, data: { prizeAmountCents: 500 } });
+    expect(await publicarReto(prisma, reto.id, NOW)).toEqual({ estado: "publicado" });
   });
 
   it("y el candado mira el CIERRE, no la apertura: una apertura pasada publica bien", async () => {

@@ -10,6 +10,7 @@ import { bpsAPorcentaje, comisionCents, porcentajeABps, totalSponsorCents } from
 import { centimosAImporte, importeACentimos } from "@/lib/dinero";
 import { NIVEL_MINIMO_ABIERTO } from "@/lib/nivel-reto";
 import { NIVELES } from "@/lib/niveles";
+import { premioValido } from "@/lib/reto-premio";
 import type { RetoAdminFila } from "@/server/services/retos-admin";
 import { AVATAR_TIPOS, avatarExcedeTope } from "@/app/(app)/(shell)/perfil/perfil-logic";
 
@@ -60,7 +61,7 @@ export function FormularioReto({
   const [descripcion, setDescripcion] = useState(reto?.description ?? "");
   const [categoria, setCategoria] = useState(reto?.category ?? CATEGORIES[0]!.key);
   const [reglas, setReglas] = useState(reto?.rules ?? "");
-  const [premio, setPremio] = useState(reto ? centimosAImporte(reto.prizeAmountCents) : "0");
+  const [premio, setPremio] = useState(reto ? centimosAImporte(reto.prizeAmountCents) : "");
   const [apertura, setApertura] = useState(reto ? aInputLocal(reto.startsAt) : "");
   const [cierre, setCierre] = useState(reto ? aInputLocal(reto.deadline) : "");
   const [ganadores, setGanadores] = useState(reto ? String(reto.winnersCount) : "1");
@@ -152,7 +153,7 @@ export function FormularioReto({
     setTitulo("");
     setDescripcion("");
     setReglas("");
-    setPremio("0");
+    setPremio("");
     setApertura("");
     setCierre("");
     setGanadores("1");
@@ -181,9 +182,12 @@ export function FormularioReto({
     }
     const centimos = importeACentimos(premio);
     if (centimos === null) {
-      setError(
-        "El premio no es válido. Usa un importe como 20 o 20.50 (o 0 si aún no hay premio).",
-      );
+      setError("El premio no es válido. Usa un importe como 20 o 20.50.");
+      return;
+    }
+    // PDC: un reto sin premio no se crea (la misma regla que aplica el servidor).
+    if (!premioValido(centimos)) {
+      setError("El premio tiene que ser mayor que cero.");
       return;
     }
     const startsAt = aIsoUtc(apertura);

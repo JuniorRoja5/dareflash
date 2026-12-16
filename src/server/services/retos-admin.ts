@@ -32,6 +32,7 @@ import {
 import type { Db } from "@/server/db/types";
 import { NIVEL_MINIMO_ABIERTO } from "@/lib/nivel-reto";
 import { NIVELES, type ClaveNivel } from "@/lib/niveles";
+import { PREMIO_MINIMO_CENTS, premioValido } from "@/lib/reto-premio";
 import { slugDesdeTitulo } from "@/lib/reto-slug";
 
 import { crearRetoConPublicCode } from "./reto-codigo";
@@ -98,7 +99,8 @@ export function camposDeReto(m: MensajeDeEsquema = enCastellano) {
     prizeAmountCents: z.coerce
       .number({ message: m("retoPremioNumero") })
       .int(m("retoPremioEntero"))
-      .min(0, m("retoPremioNegativo")),
+      // PDC: mayor que cero, para el admin y para la empresa (`lib/reto-premio`, el único validador).
+      .refine(premioValido, m("retoPremioCero")),
     /**
      * LA MONEDA DEL PREMIO (PMO): solo una de `MONEDAS_PREMIO` —hoy USD, la única que el cierre sabe
      * pagar—. Ausente = `DEFAULT_CURRENCY`: ningún formulario la manda, y así sigue sin mandarla. Va
@@ -145,8 +147,8 @@ export function conFechasDeReto<T extends { startsAt: Date; deadline: Date }, I>
 
 /**
  * Schema de creación de reto. FACTORÍA con `now` para poder testear "el cierre debe estar en el futuro"
- * de forma determinista. Reglas de dominio: título 3-120; categoría ∈ CATEGORIES; premio entero >= 0 en
- * céntimos; apertura < cierre y cierre en el futuro (UTC); ganadores >= 1. El
+ * de forma determinista. Reglas de dominio: título 3-120; categoría ∈ CATEGORIES; premio entero > 0 en
+ * céntimos (`premioValido`); apertura < cierre y cierre en el futuro (UTC); ganadores >= 1. El
  * `status` NO viene del cuerpo: la creación es SIEMPRE DRAFT (publicar es una acción aparte).
  */
 export function crearRetoSchema(now: Date) {
@@ -354,7 +356,9 @@ export type ResultadoPublicar =
   /** El cierre ya pasó: publicarlo sería crear un reto muerto. Ver abajo. */
   | { estado: "rechazado"; motivo: "CIERRE_PASADO" }
   /** Reto de empresa sin el pago marcado como recibido (Fase 9 · P3). Ver abajo. */
-  | { estado: "rechazado"; motivo: "PAGO_PENDIENTE" };
+  | { estado: "rechazado"; motivo: "PAGO_PENDIENTE" }
+  /** Sin premio (PDC): un borrador guardado con premio 0 antes de la regla. Ver abajo. */
+  | { estado: "rechazado"; motivo: "SIN_PREMIO" };
 
 /**
  * Publica un reto: DRAFT -> PUBLISHED. IDEMPOTENTE y seguro: `updateMany` con `status: "DRAFT"` en el
@@ -381,6 +385,9 @@ export type ResultadoPublicar =
  * la empresa —en el portal, en el formulario y en el correo de aprobación—, y es aquí, en el único
  * sitio que publica, donde se hace verdad: con `empresaId` y sin `pagoRecibidoEn`, no se publica. La
  * condición va también en el `WHERE` del `UPDATE`, no solo en la lectura de arriba.
+ *
+ * Y NO SE PUBLICA UN RETO SIN PREMIO (PDC). Crear ya lo exige, pero un borrador guardado antes de la
+ * regla puede tener premio 0: se rechaza hasta que el admin le ponga uno. También en el `WHERE`.
  */
 export async function publicarReto(
   db: Db,
@@ -393,9 +400,18 @@ export async function publicarReto(
   // distinguir "ya estaba publicado" de "lo rechacé por la fecha".
   const reto = await db.challenge.findUnique({
     where: { id },
-    select: { status: true, deadline: true, empresaId: true, pagoRecibidoEn: true },
+    select: {
+      status: true,
+      deadline: true,
+      empresaId: true,
+      pagoRecibidoEn: true,
+      prizeAmountCents: true,
+    },
   });
   if (!reto) return { estado: "sin_cambios" };
+  if (reto.status === "DRAFT" && !premioValido(Number(reto.prizeAmountCents))) {
+    return { estado: "rechazado", motivo: "SIN_PREMIO" };
+  }
   if (reto.status === "DRAFT" && reto.deadline <= ahora) {
     return { estado: "rechazado", motivo: "CIERRE_PASADO" };
   }
@@ -407,6 +423,7 @@ export async function publicarReto(
     where: {
       id,
       status: "DRAFT",
+      prizeAmountCents: { gte: PREMIO_MINIMO_CENTS },
       // Sin empresa, o con el pago recibido. Repetido aquí para que no dependa de la lectura.
       OR: [{ empresaId: null }, { pagoRecibidoEn: { not: null } }],
     },

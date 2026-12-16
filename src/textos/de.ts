@@ -2120,7 +2120,7 @@ export const de = conMarcasConocidas({
     retoReglasLargas: "Die Regeln sind zu lang.",
     retoPremioNumero: "Der Preis muss eine Zahl sein.",
     retoPremioEntero: "Der Preis muss eine ganze Zahl in Cent sein.",
-    retoPremioNegativo: "Der Preis darf nicht negativ sein.",
+    retoPremioCero: "Der Preis muss größer als null sein.",
     retoMoneda: "Der Preis kann vorerst nur in US-Dollar (USD) sein.",
     retoAperturaNoValida: "Das Startdatum ist ungültig.",
     retoCierreNoValido: "Das Enddatum ist ungültig.",
@@ -2129,7 +2129,6 @@ export const de = conMarcasConocidas({
     retoGanadoresMinimo: "Es muss mindestens 1 Gewinner geben.",
     retoCierreAntesDeApertura: "Das Ende muss nach dem Start liegen.",
     retoCierreEnElPasado: "Das Ende muss in der Zukunft liegen.",
-    retoPatrocinadoSinPremio: "Eine gesponserte Challenge braucht einen Preis.",
     revisaLosDatosReto: "Prüf die Angaben der Challenge.",
     retoNoVerificada:
       "Du kannst Challenges vorschlagen, sobald wir dein Unternehmen verifiziert haben.",
