@@ -13,10 +13,16 @@ import {
   camposDeRefresco,
   conDireccionObligatoria,
   leerRequisitos,
+  TIPO_SWIFT,
   type TipoCuenta,
   validarCuenta,
   validarTitular,
 } from "../src/lib/cuenta-wise";
+import { mensajeRechazoCuenta } from "../src/lib/metodo-pago-cuerpo";
+import { ibanConControlValido } from "../src/lib/retirada";
+import { de } from "../src/textos/de";
+import { en } from "../src/textos/en";
+import { es } from "../src/textos/es";
 import {
   identificadorDeCuenta,
   leerDatosCobro,
@@ -209,6 +215,102 @@ describe("EUR · IBAN, GBP · sort code, AUD · BSB: los fixtures reales validan
       "address.state": "NSW",
     });
     expect(r.ok, JSON.stringify(r)).toBe(true);
+  });
+});
+
+/**
+ * LOS DÍGITOS DE CONTROL DEL IBAN (mod-97), en todo campo que sea un IBAN: el `IBAN` de una cuenta
+ * IBAN y el número de cuenta de un SWIFT cuando trae forma de IBAN. Los IBAN válidos de los tests son
+ * los ejemplos publicados de cada país (ECBS / bancos centrales).
+ */
+describe("el IBAN con sus dígitos de control (mod-97)", () => {
+  const VALIDOS = [
+    "ES9121000418450200051332",
+    "DE89370400440532013000",
+    "FR1420041010050500013M02606",
+    "GB29NWBK60161331926819",
+    "IT60X0542811101000000123456",
+    "NL91ABNA0417164300",
+  ];
+
+  it("los IBAN válidos pasan, también con espacios y en minúsculas", () => {
+    for (const iban of VALIDOS) expect(ibanConControlValido(iban), iban).toBe(true);
+    expect(ibanConControlValido("es91 2100 0418 4502 0005 1332")).toBe(true);
+  });
+
+  it("cada uno con UNA cifra cambiada (en cualquier posición) deja de pasar", () => {
+    for (const iban of VALIDOS) {
+      for (let i = 2; i < iban.length; i++) {
+        const c = iban[i]!;
+        if (!/\d/.test(c)) continue;
+        const otro = iban.slice(0, i) + String((Number(c) + 1) % 10) + iban.slice(i + 1);
+        expect(ibanConControlValido(otro), otro).toBe(false);
+      }
+    }
+  });
+
+  it("sin forma de IBAN no hay control que cuadre", () => {
+    expect(ibanConControlValido("ESAB21000418450200051332")).toBe(false);
+    expect(ibanConControlValido("")).toBe(false);
+  });
+
+  const eur = conDireccionObligatoria(tipo("requisitos-EUR-es.json", "iban"), "ES");
+  const DIRECCION_ES = {
+    "address.country": "ES",
+    "address.city": "Madrid",
+    "address.firstLine": "Calle Mayor 1",
+    "address.postCode": "28013",
+  };
+
+  it("el campo IBAN de Wise: una cifra cambiada es el motivo IBAN (no FORMATO)", () => {
+    expect(validarCuenta(eur, { IBAN: "ES9121000418450200051333", ...DIRECCION_ES })).toEqual({
+      ok: false,
+      errores: [{ clave: "IBAN", motivo: "IBAN" }],
+    });
+    expect(validarCuenta(eur, { IBAN: "ES91 2100 0418 4502 0005 1332", ...DIRECCION_ES }).ok).toBe(
+      true,
+    );
+  });
+
+  const swift = conDireccionObligatoria(tipo("requisitos-USD-es.json", TIPO_SWIFT), "DE");
+  const SWIFT_DE = {
+    swiftCode: "COBADEFFXXX",
+    "address.country": "DE",
+    "address.city": "Berlin",
+    "address.firstLine": "Unter den Linden 1",
+    "address.postCode": "10117",
+  };
+
+  it("SWIFT: el número de cuenta con forma de IBAN se comprueba igual", () => {
+    expect(validarCuenta(swift, { ...SWIFT_DE, accountNumber: "DE89370400440532013000" }).ok).toBe(
+      true,
+    );
+    expect(validarCuenta(swift, { ...SWIFT_DE, accountNumber: "DE89370400440532013001" })).toEqual({
+      ok: false,
+      errores: [{ clave: "accountNumber", motivo: "IBAN" }],
+    });
+  });
+
+  it("SWIFT: un número de cuenta que no es un IBAN no tiene control que mirar", () => {
+    expect(validarCuenta(swift, { ...SWIFT_DE, accountNumber: "0532013000" }).ok).toBe(true);
+  });
+
+  it("la API dice lo mismo que el formulario cuando solo falla el control", () => {
+    expect(mensajeRechazoCuenta("CAMPOS", [{ clave: "IBAN", motivo: "IBAN" }], {})).toEqual({
+      clave: "cuentaIban",
+    });
+    // Con otro fallo además, la frase de siempre: nombra todos los campos.
+    expect(
+      mensajeRechazoCuenta(
+        "CAMPOS",
+        [
+          { clave: "IBAN", motivo: "IBAN" },
+          { clave: "address.city", motivo: "FALTA" },
+        ],
+        { IBAN: "IBAN", "address.city": "Ciudad" },
+      ),
+    ).toEqual({ clave: "cuentaCampos", params: { campos: "IBAN, Ciudad" } });
+    for (const d of [es, en, de]) expect(d.api.cuentaIban).toBe(d.cobros.campo_IBAN);
   });
 });
 

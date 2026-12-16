@@ -92,6 +92,27 @@ export function tieneFormaDeIban(iban: string): boolean {
 }
 
 /**
+ * ¿CUADRAN SUS DÍGITOS DE CONTROL? (ISO 13616, mod-97): los cuatro primeros caracteres pasan al final,
+ * cada letra se cambia por su número (A=10 … Z=35) y el resultado, leído como un número, deja resto 1
+ * al dividirlo entre 97. Atrapa casi todo número cambiado o dos cifras traspuestas. Sin esto, un IBAN
+ * con una cifra mal se guardaba y el error lo descubría Wise el día de pagar, no la persona al escribirlo.
+ *
+ * El número tiene hasta ~70 cifras: se va reduciendo por trozos para no salir de un `number` exacto.
+ * Exige además la forma de IBAN: sin ella no hay dígitos de control que mirar.
+ */
+export function ibanConControlValido(iban: string): boolean {
+  const n = normalizarIban(iban);
+  if (!IBAN.test(n)) return false;
+  const reordenado = n.slice(4) + n.slice(0, 4);
+  let resto = 0;
+  for (const c of reordenado) {
+    const valor = Number.parseInt(c, 36);
+    resto = (resto * (valor >= 10 ? 100 : 10) + valor) % 97;
+  }
+  return resto === 1;
+}
+
+/**
  * Valida el destino del cobro. Es la puerta que impide guardar un IBAN que no puede recibir nada:
  * mal escrito aquí, el error se congela en todas las solicitudes futuras.
  *

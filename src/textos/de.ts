@@ -1042,6 +1042,7 @@ export const de = conMarcasConocidas({
     campo_FORMATO: "Prüf das: Es hat nicht das Format, das deine Bank verlangt.",
     campo_LARGO: "Prüf das: Es hat nicht die Länge, die deine Bank verlangt.",
     campo_VALOR: "Wähle eine der Optionen.",
+    campo_IBAN: "Prüf deine IBAN: Da fehlt eine Ziffer oder es ist eine zu viel.",
   },
 
   vip: {
@@ -2153,6 +2154,7 @@ export const de = conMarcasConocidas({
     wiseNoDisponible:
       "Wir können das Formular deiner Bank gerade nicht laden. Versuch es in ein paar Minuten noch einmal.",
     cuentaCampos: "Prüf diese Kontodaten: {campos}.",
+    cuentaIban: "Prüf deine IBAN: Da fehlt eine Ziffer oder es ist eine zu viel.",
     cuentaMonedaNoDisponible:
       "Diese Währung kann eine Bank in diesem Land nicht empfangen. Wähle eine andere.",
     cuentaTipoNoDisponible:

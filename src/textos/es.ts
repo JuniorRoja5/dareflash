@@ -1236,6 +1236,7 @@ export const es = conMarcasConocidas({
     campo_FORMATO: "Revisa este dato: no tiene el formato que pide tu banco.",
     campo_LARGO: "Revisa este dato: no tiene la longitud que pide tu banco.",
     campo_VALOR: "Elige una de las opciones.",
+    campo_IBAN: "Revisa tu IBAN: falta o sobra algún número.",
   },
 
   // ── VIP y Boost (P5b2a) ──────────────────────────────────────────────────────────────────────────
@@ -2455,6 +2456,7 @@ export const es = conMarcasConocidas({
     wiseNoDisponible:
       "Ahora mismo no podemos cargar el formulario de tu banco. Inténtalo en unos minutos.",
     cuentaCampos: "Revisa estos datos de tu cuenta: {campos}.",
+    cuentaIban: "Revisa tu IBAN: falta o sobra algún número.",
     cuentaMonedaNoDisponible: "Esa moneda no se puede recibir en un banco de ese país. Elige otra.",
     cuentaTipoNoDisponible:
       "Ese tipo de cuenta ya no está disponible para esa moneda. Vuelve a elegirlo.",

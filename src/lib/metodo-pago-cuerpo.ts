@@ -101,6 +101,11 @@ export function mensajeRechazoCuenta(
     case "TITULAR_VACIO":
       return { clave: "metodoPagoTitularVacio" };
     case "CAMPOS":
+      // Si lo único que falla son los dígitos de control de un IBAN, la frase dice exactamente eso
+      // (la misma que el formulario pone debajo del campo): «revisa estos datos: IBAN» no ayuda.
+      if (errores.length > 0 && errores.every((e) => e.motivo === "IBAN")) {
+        return { clave: "cuentaIban" };
+      }
       return {
         clave: "cuentaCampos",
         params: {

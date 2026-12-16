@@ -1022,6 +1022,7 @@ export const en = conMarcasConocidas({
     campo_FORMATO: "Check this: it isn't in the format your bank asks for.",
     campo_LARGO: "Check this: it isn't the length your bank asks for.",
     campo_VALOR: "Choose one of the options.",
+    campo_IBAN: "Check your IBAN: a digit is missing or there's one too many.",
   },
 
   vip: {
@@ -2098,6 +2099,7 @@ export const en = conMarcasConocidas({
     iniciaSesionParaCobrar: "Sign in to set up where you get paid.",
     wiseNoDisponible: "We can't load your bank's form right now. Try again in a few minutes.",
     cuentaCampos: "Check these account details: {campos}.",
+    cuentaIban: "Check your IBAN: a digit is missing or there's one too many.",
     cuentaMonedaNoDisponible:
       "That currency can't be received by a bank in that country. Choose another one.",
     cuentaTipoNoDisponible:

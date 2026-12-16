@@ -232,6 +232,20 @@ describe("el alta valida contra Wise, en el servidor", () => {
     await sinNadaGuardado();
   });
 
+  // MOD-97: el navegador ya lo marca, pero quien llama a la API directamente se salta el navegador.
+  it.each([
+    ["una cifra cambiada", "ES9121000418450200051333"],
+    ["dos cifras traspuestas", "ES9121000418450200053132"],
+    ["una cifra de menos", "ES912100041845020005133"],
+  ])("un IBAN con %s: rechazo en el servidor con su frase, nada guardado", async (_, iban) => {
+    const r = await respuesta(await darDeAlta(conValores({ IBAN: iban })));
+    expect(r).toEqual({
+      status: 400,
+      error: { code: "CUENTA_CAMPOS", message: "Revisa tu IBAN: falta o sobra algún número." },
+    });
+    await sinNadaGuardado();
+  });
+
   it("SIN DIRECCIÓN: la ciudad y la calle faltan → rechazo que las nombra", async () => {
     const r = await respuesta(
       await darDeAlta(conValores({ "address.city": undefined, "address.firstLine": undefined })),

@@ -20,7 +20,7 @@
  */
 
 import { type TipoCampoWise, VALORES_TIPO_CAMPO_WISE } from "@/config/constants";
-import { tieneFormaDeIban } from "@/lib/retirada";
+import { ibanConControlValido, tieneFormaDeIban } from "@/lib/retirada";
 
 export interface ValorPermitido {
   clave: string;
@@ -287,7 +287,23 @@ export function camposDeRefresco(tipo: TipoCuenta): string[] {
   return tipo.campos.filter((c) => c.refrescar && c.clave !== LEGAL_TYPE).map((c) => c.clave);
 }
 
-export type MotivoCampo = "FALTA" | "FORMATO" | "LARGO" | "VALOR";
+/**
+ * `IBAN`: tiene forma de IBAN pero sus dígitos de control no cuadran (falta, sobra o se cambió una
+ * cifra). Va aparte de `FORMATO` porque se le dice a la persona exactamente qué revisar.
+ */
+export type MotivoCampo = "FALTA" | "FORMATO" | "LARGO" | "VALOR" | "IBAN";
+
+const esCampoIban = (clave: string): boolean => clave.toLowerCase() === "iban";
+
+/** El tipo de Wise de una cuenta SWIFT, y el campo donde va su número de cuenta. */
+export const TIPO_SWIFT = "swift_code";
+const NUMERO_DE_CUENTA = "accountNumber";
+
+/** ¿Es este valor un IBAN que hay que comprobar? El campo `iban`, o el número de un SWIFT con su forma. */
+function llevaIban(tipo: string, clave: string, valor: string): boolean {
+  if (esCampoIban(clave)) return true;
+  return tipo === TIPO_SWIFT && clave === NUMERO_DE_CUENTA && tieneFormaDeIban(valor);
+}
 
 export interface ErrorCampo {
   clave: string;
@@ -330,8 +346,15 @@ export function validarCuenta(
       }
       // EL IBAN, ADEMÁS, CON LA FORMA DE SIEMPRE: la regex de Wise acepta «ESAB…» (no exige los
       // dígitos de control), y antes de la PCI eso no entraba. Un suelo, no un sustituto de Wise.
-      if (c.clave.toLowerCase() === "iban" && !tieneFormaDeIban(v)) {
+      if (esCampoIban(c.clave) && !tieneFormaDeIban(v)) {
         errores.push({ clave: c.clave, motivo: "FORMATO" });
+        continue;
+      }
+      // Y SUS DÍGITOS DE CONTROL (mod-97), en todo campo que sea un IBAN: el campo `iban`, y el número
+      // de cuenta de un SWIFT cuando lo que llega tiene forma de IBAN (en Europa, ahí se escribe el
+      // IBAN). Un número de cuenta sin esa forma no es un IBAN y no tiene control que mirar.
+      if (llevaIban(tipo.tipo, c.clave, v) && !ibanConControlValido(v)) {
+        errores.push({ clave: c.clave, motivo: "IBAN" });
         continue;
       }
     } else if (!c.valores?.some((x) => x.clave === v)) {
