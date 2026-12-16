@@ -16,8 +16,7 @@
  *
  * Para romperlo: quitar el `prepararCuenta` de la ruta (rojo: entra todo), cachear el fallo de Wise
  * o tragarse `WiseNoDisponible` (rojo: 503), quitar `tieneFormaDeIban` de `validarCuenta` (rojo: el
- * IBAN sin dígitos de control), o no reaplicar `conDireccionObligatoria` tras refrescar (rojo: EE. UU.
- * sin estado).
+ * IBAN sin dígitos de control), o validar sin refrescar en `requisitosDelTipo` (rojo: el ZIP de EE. UU.).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -252,6 +251,18 @@ describe("el alta valida contra Wise, en el servidor", () => {
 
     const conEstado = await respuesta(await darDeAlta(cuerpoAba({ "address.state": "TX" })));
     expect(conEstado.status, JSON.stringify(conEstado)).toBe(200);
+  });
+
+  it("EE. UU.: el código postal sigue la regla del refresco (ZIP), no la de la primera respuesta", async () => {
+    // Sin refrescar, Wise pide `^.{1,32}$`; con la dirección en EE. UU., `^\d{5}(-\d{4})?$`. Es lo único
+    // que trae SOLO el refresco (el estado lo exige también nuestra regla de dirección), así que es el
+    // caso que prueba que el servidor valida contra los requisitos refrescados.
+    const r = await respuesta(
+      await darDeAlta(cuerpoAba({ "address.state": "TX", "address.postCode": "Austin TX" })),
+    );
+    expect([r.status, r.error?.code]).toEqual([400, "CUENTA_CAMPOS"]);
+    expect(r.error?.message).toContain("Código postal (ZIP)");
+    await sinNadaGuardado();
   });
 
   it("una moneda que un banco de ese país no recibe: rechazo", async () => {
