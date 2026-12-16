@@ -20,6 +20,8 @@
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cuerpoDeIban } from "./helpers/cuentas";
+import { levantarWiseFalso, type WiseFalso } from "./helpers/wise-falso";
 
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { generarPublicCode } from "../src/server/services/reto-codigo";
@@ -81,6 +83,16 @@ vi.mock("@/server/services/bunny", async (original) => ({
   }),
 }));
 
+// PCI: la ruta valida la cuenta contra Wise antes de guardarla. Aquí, contra el Wise falso (respuestas
+// REALES guardadas en `tests/fixtures/wise`): la CI no llama a Wise.
+const WISE = vi.hoisted(() => ({
+  cliente: null as import("../src/server/services/wise").ClienteWise | null,
+}));
+vi.mock("@/server/services/wise", async (original) => ({
+  ...(await original<typeof import("../src/server/services/wise")>()),
+  clienteWise: () => WISE.cliente!,
+}));
+
 const { POST: subir } = await import("../src/app/api/videos/upload-credential/route");
 const { POST: crearMetodo } = await import("../src/app/api/metodos-pago/route");
 const { PUT: reemplazarMetodo } = await import("../src/app/api/metodos-pago/[id]/route");
@@ -106,6 +118,16 @@ const DIDIT = (entorno: "live" | "sandbox") => ({
 });
 
 let prisma: PrismaClient;
+let wiseFalso: WiseFalso;
+beforeAll(async () => {
+  wiseFalso = await levantarWiseFalso();
+  const { crearClienteWise } = await vi.importActual<typeof import("../src/server/services/wise")>(
+    "../src/server/services/wise",
+  );
+  WISE.cliente = crearClienteWise({ base: wiseFalso.base });
+});
+afterAll(() => wiseFalso.cerrar());
+
 beforeAll(() => {
   prisma = createTestPrisma();
   H.prisma = prisma;
@@ -202,7 +224,7 @@ async function metodoGuardado(): Promise<string> {
   return m.id;
 }
 
-const banco = { metodo: "BANK", iban: IBAN_OK, titular: "Marta Ruiz" };
+const banco = cuerpoDeIban({ iban: IBAN_OK, titular: "Marta Ruiz" });
 const subidaReto = async (challengeId: string) =>
   codigo(
     await subir(

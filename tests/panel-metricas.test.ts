@@ -43,6 +43,7 @@ vi.mock("@/config/env", () => ({
 import { metricasDinero, metricasPanel } from "../src/server/services/panel-metricas";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
+import { cuentaDeIban } from "./helpers/cuentas";
 
 let prisma: PrismaClient;
 let admin: string;
@@ -228,7 +229,11 @@ describe("metricasDinero", () => {
     });
     const m = await guardarMetodoPago(prisma, {
       userId: admin,
-      destino: { metodo: "BANK", iban: "ES9121000418450200051332", titular: "Marta Ruiz" },
+      cuenta: cuentaDeIban({
+        metodo: "BANK",
+        iban: "ES9121000418450200051332",
+        titular: "Marta Ruiz",
+      }),
     });
     const r = await solicitarRetirada(prisma, {
       userId: admin,

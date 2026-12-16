@@ -3,7 +3,7 @@ import { z } from "zod";
 import { MetodoRetiradaSchema } from "@/config/esquemas";
 import type { ClaveApi, MensajeApi } from "@/textos/mensaje-api";
 
-import type { DestinoRetirada } from "./retirada";
+import type { ErrorCampo } from "./cuenta-wise";
 
 /**
  * EL CUERPO DE UN MÉTODO DE COBRO Y SU COPY, en un sitio y no en dos.
@@ -14,14 +14,26 @@ import type { DestinoRetirada } from "./retirada";
  * dejar dos validaciones del mismo dato libres de separarse — justo con el dato que, mal escrito, se
  * congela en todas las solicitudes futuras.
  *
- * El método sale del CATÁLOGO (`MetodoRetiradaSchema`), y hoy el catálogo es solo `BANK`. La forma
- * fina del IBAN la comprueba `validarDestino`, que es la misma función que corre en el navegador.
+ * El método sale del CATÁLOGO (`MetodoRetiradaSchema`), y hoy el catálogo es solo `BANK`.
+ *
+ * DESDE LA PCI, LA CUENTA ES LA DE WISE: el país del banco, la moneda en que se recibe, el tipo de
+ * cuenta de Wise, sus campos (claves de Wise → valor) y el titular. Aquí solo se comprueba la FORMA
+ * (tipos y topes); qué campos hacen falta y con qué reglas lo decide `prepararCuenta` contra los
+ * requisitos de verdad de Wise. Un cuerpo de antes (`{ metodo, iban, titular }`) ya no vale: sin
+ * moneda ni dirección no se puede pagar desde Wise.
  */
 export const CuerpoMetodoPagoSchema = z.object({
   metodo: MetodoRetiradaSchema,
-  iban: z.string().min(10).max(40),
+  pais: z.string().length(2),
+  moneda: z.string().regex(/^[A-Z]{3}$/),
+  tipo: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+  valores: z
+    .record(z.string().min(1).max(60), z.string().max(255))
+    .refine((v) => Object.keys(v).length <= 40),
   titular: z.string().min(2).max(120),
 });
+
+export type CuerpoMetodoPago = z.infer<typeof CuerpoMetodoPagoSchema>;
 
 /**
  * El copy por motivo de rechazo. Lo que la persona puede hacer algo con, nunca el código: "IBAN
@@ -53,10 +65,10 @@ export const MENSAJE_METODO_PAGO: Record<string, ClaveApi> = {
 export function leerCuerpoMetodoPago(
   json: unknown,
 ):
-  | { ok: true; destino: DestinoRetirada }
+  | { ok: true; entrada: CuerpoMetodoPago }
   | { ok: false; codigo: "METODO_DESCONOCIDO" | "VALIDATION"; mensaje: MensajeApi } {
   const cuerpo = CuerpoMetodoPagoSchema.safeParse(json);
-  if (cuerpo.success) return { ok: true, destino: cuerpo.data };
+  if (cuerpo.success) return { ok: true, entrada: cuerpo.data };
   const metodo = (json as { metodo?: unknown } | null)?.metodo;
   if (!MetodoRetiradaSchema.safeParse(metodo).success) {
     return {
@@ -66,4 +78,34 @@ export function leerCuerpoMetodoPago(
     };
   }
   return { ok: false, codigo: "VALIDATION", mensaje: { clave: "noHemosPodido" } };
+}
+
+/**
+ * EL RECHAZO DE `prepararCuenta` (la cuenta contra Wise), como código y frase de la API. Con campos
+ * que no pasan, la frase los NOMBRA por su etiqueta de Wise (`etiquetas`), en el idioma de quien llama:
+ * el formulario ya los marcaba uno a uno, y esto es la red por si el navegador no los vio.
+ */
+export function mensajeRechazoCuenta(
+  rechazo:
+    "PAIS_NO_VALIDO" | "MONEDA_NO_DISPONIBLE" | "TIPO_NO_DISPONIBLE" | "CAMPOS" | "TITULAR_VACIO",
+  errores: readonly ErrorCampo[],
+  etiquetas: Readonly<Record<string, string>>,
+): MensajeApi {
+  switch (rechazo) {
+    case "PAIS_NO_VALIDO":
+      return { clave: "cuentaPaisNoValido" };
+    case "MONEDA_NO_DISPONIBLE":
+      return { clave: "cuentaMonedaNoDisponible" };
+    case "TIPO_NO_DISPONIBLE":
+      return { clave: "cuentaTipoNoDisponible" };
+    case "TITULAR_VACIO":
+      return { clave: "metodoPagoTitularVacio" };
+    case "CAMPOS":
+      return {
+        clave: "cuentaCampos",
+        params: {
+          campos: [...new Set(errores.map((e) => etiquetas[e.clave] ?? e.clave))].join(", "),
+        },
+      };
+  }
 }

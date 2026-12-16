@@ -3,6 +3,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 import { env } from "@/config/env";
+import { canonicaDeCuenta, type DatosCobro } from "@/lib/datos-cobro";
 import { normalizarIban } from "@/lib/retirada";
 
 /**
@@ -224,9 +225,22 @@ export function descifrarNombreVerificado(guardado: string): string {
 export function huellasIban(iban: string): [actual: string, ...anteriores: string[]] {
   // Normaliza AQUÍ, no quien llama: una huella calculada sobre un IBAN sin normalizar es una cuenta
   // «nueva» con el mismo dinero detrás.
-  const normalizado = normalizarIban(iban);
+  return huellasDeCanonica(normalizarIban(iban));
+}
+
+/**
+ * LA HUELLA DE CUALQUIER CUENTA (PCI): la de su forma CANÓNICA (`canonicaDeCuenta`), con la misma clave
+ * y el mismo dominio que la del IBAN. Para una cuenta con IBAN, la canónica ES el IBAN normalizado, así
+ * que su huella es exactamente la de `huellasIban`: las huellas guardadas antes de Wise siguen
+ * bloqueando igual. Las demás (ABA, CLABE, sort code…) llevan delante su clase y no chocan con un IBAN.
+ */
+export function huellasCuenta(datos: DatosCobro): [actual: string, ...anteriores: string[]] {
+  return huellasDeCanonica(canonicaDeCuenta(datos));
+}
+
+function huellasDeCanonica(canonica: string): [actual: string, ...anteriores: string[]] {
   const [actual, ...anteriores] = secretosDeHuella().map((s) =>
-    createHmac("sha256", derivar(s, DOMINIO_HUELLA_IBAN)).update(normalizado).digest("hex"),
+    createHmac("sha256", derivar(s, DOMINIO_HUELLA_IBAN)).update(canonica).digest("hex"),
   );
   return [actual!, ...anteriores];
 }

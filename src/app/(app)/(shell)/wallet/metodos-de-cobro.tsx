@@ -2,26 +2,23 @@
 
 import { TextoConSoporte } from "@/components/soporte";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type SVGProps, useMemo, useState } from "react";
+import { type SVGProps, useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
-import { Campo } from "@/components/ui/campo";
-import { codigoDe, delCsrf, mensajeDe, postJsonCsrf, putJsonCsrf } from "@/lib/cliente-http";
-import { validarDestino, type DestinoRetirada } from "@/lib/retirada";
+import { delCsrf, mensajeDe } from "@/lib/cliente-http";
 import { useTextos } from "@/components/textos-provider";
-import { AvisoVerificacion } from "@/components/verificacion/aviso-verificacion";
-import { CODIGOS_PIDEN_VERIFICACION } from "@/lib/verificacion-vista";
 import { nombreMetodo } from "@/textos/cobros";
+import { FormularioCuenta } from "./formulario-cuenta";
 import type { MetodoPagoPropio } from "@/server/services/metodos-pago";
 
 /**
  * DÓNDE COBRAR — los métodos guardados, en tarjetas, y el formulario para añadir o sustituir uno.
  *
- * ┌─ ESTA ES LA ÚNICA PANTALLA DONDE ALGUIEN ESCRIBE SU IBAN ─────────────────────────────────────┐
- * │ Y por eso es donde más vale la validación: si un IBAN pasa mal escrito de aquí, el error se   │
- * │ congela en todas las solicitudes futuras. La comprobación usa la MISMA función que el         │
- * │ servidor (`validarDestino`), así que no pueden discrepar: lo de aquí solo adelanta el "no",   │
- * │ no decide.                                                                                    │
+ * ┌─ ESTA ES LA ÚNICA PANTALLA DONDE ALGUIEN ESCRIBE SU CUENTA ───────────────────────────────────┐
+ * │ Y por eso es donde más vale la validación: si una cuenta pasa mal escrita de aquí, el error   │
+ * │ se congela en todas las solicitudes futuras. Desde la PCI los campos son los que pide Wise    │
+ * │ para el banco de cada país (`FormularioCuenta`), validados con la MISMA función que el        │
+ * │ servidor: lo de aquí solo adelanta el "no", no decide.                                        │
  * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  * SIN SELECTOR DE TIPO: el único método es la cuenta bancaria (la cripto se retiró en la Fase 11 ·
@@ -93,61 +90,18 @@ export function MetodosDeCobro({
   const [editando, setEditando] = useState<string | null>(
     metodos.length === 0 && !soloLectura ? "" : null,
   );
-  const [iban, setIban] = useState("");
-  const [titular, setTitular] = useState("");
+  // El error de BORRAR. Los de guardar (y el aviso de verificación, PV3) viven en el formulario.
   const [error, setError] = useState<string | null>(null);
-  // COBRAR PIDE LA IDENTIDAD (PV3, `COBRO_REQUIERE_VERIFICACION`): la frase del servidor y el botón a
-  // /verificacion, que vuelve al monedero. Secundario: la acción de la pantalla es pedir el cobro.
-  const [pideVerificacion, setPideVerificacion] = useState(false);
-  const [ocupado, setOcupado] = useState(false);
   const [borrando, setBorrando] = useState<string | null>(null);
-
-  const destino: DestinoRetirada = useMemo(
-    () => ({ metodo: "BANK", iban, titular }),
-    [iban, titular],
-  );
-  const puede = validarDestino(destino).ok && !ocupado;
   const reemplazando = editando !== null && editando !== "";
 
-  function limpiar() {
-    setIban("");
-    setTitular("");
-    setError(null);
-  }
-
-  function abrirNuevo() {
-    limpiar();
-    setEditando("");
-  }
-
-  function abrirReemplazo(m: MetodoPagoPropio) {
-    limpiar();
-    setEditando(m.id);
-  }
-
-  async function guardar(e: FormEvent) {
-    e.preventDefault();
-    if (!puede || editando === null) return;
-    setError(null);
-    setPideVerificacion(false);
-    setOcupado(true);
-    const r = reemplazando
-      ? await putJsonCsrf(`/api/metodos-pago/${editando}`, destino)
-      : await postJsonCsrf("/api/metodos-pago", destino);
-    setOcupado(false);
-    if (!r.ok) {
-      setPideVerificacion(CODIGOS_PIDEN_VERIFICACION.has(codigoDe(r.data)));
-      setError(mensajeDe(r.data) || t("errorGuardar"));
-      return;
-    }
-    limpiar();
+  function guardado() {
     setEditando(null);
     router.refresh();
   }
 
   async function borrar(metodoId: string) {
     setError(null);
-    setPideVerificacion(false);
     setBorrando(metodoId);
     const r = await delCsrf(`/api/metodos-pago/${metodoId}`);
     setBorrando(null);
@@ -187,7 +141,11 @@ export function MetodosDeCobro({
             </span>
             <span className="min-w-[9rem] flex-1">
               <span className="block text-sm font-medium text-text">{nombreMetodo(t, m)}</span>
-              <span className="block font-mono text-xs text-text-dim">····{m.pista}</span>
+              <span className="block text-xs text-text-dim">
+                {/* País y moneda de cobro (PCI); un método de antes de la PCI no los tiene. */}
+                {m.pais && m.moneda ? `${m.pais} · ${m.moneda} · ` : null}
+                <span className="font-mono">····{m.pista}</span>
+              </span>
             </span>
             <span className="ml-auto flex shrink-0 gap-1">
               {/* "REEMPLAZAR", NO "EDITAR", y la palabra importa: editar PROMETE que el formulario
@@ -195,7 +153,7 @@ export function MetodosDeCobro({
                   servidor ni para su dueño. Lo que ocurre de verdad es que se escribe otro y
                   sustituye al anterior, así que eso es lo que dice el botón. */}
               {soloLectura ? null : (
-                <Boton variante="fantasma" onClick={() => abrirReemplazo(m)}>
+                <Boton variante="fantasma" onClick={() => setEditando(m.id)}>
                   {t("reemplazar")}
                 </Boton>
               )}
@@ -229,7 +187,7 @@ export function MetodosDeCobro({
       {editando === null && !soloLectura ? (
         <button
           type="button"
-          onClick={abrirNuevo}
+          onClick={() => setEditando("")}
           className="mt-2 w-full rounded-sm border border-dashed border-line p-4 text-sm font-medium text-text-dim transition-colors duration-[var(--df-dur-fast)] ease-mechanical hover:bg-raised hover:text-text"
         >
           {t("anadir")}
@@ -243,9 +201,15 @@ export function MetodosDeCobro({
         </p>
       )}
 
+      {error ? (
+        <p role="alert" className="mt-3 text-sm text-alarm">
+          <TextoConSoporte texto={error} caso="COBRO" />
+        </p>
+      ) : null}
+
       {editando !== null && !soloLectura ? (
-        <form
-          onSubmit={guardar}
+        <div
+          role="group"
           className="mt-4 space-y-5 rounded-sm border border-line bg-surface/60 p-6 shadow-[var(--df-shadow-sm)] backdrop-blur-md"
           aria-label={reemplazando ? t("formAria_reemplazar") : t("formAria_anadir")}
         >
@@ -268,35 +232,13 @@ export function MetodosDeCobro({
             </p>
           ) : null}
 
-          <Campo
-            id="iban"
-            label={t("iban")}
-            value={iban}
-            onChange={(e) => setIban(e.target.value)}
-            autoComplete="off"
-            placeholder={t("ibanPlaceholder")}
+          {/* `key`: cambiar de método empieza el formulario de cero, sin lo escrito para otro. */}
+          <FormularioCuenta
+            key={editando}
+            metodoId={reemplazando ? editando : null}
+            alGuardar={guardado}
           />
-          <Campo
-            id="titular"
-            label={t("titular")}
-            value={titular}
-            onChange={(e) => setTitular(e.target.value)}
-            autoComplete="off"
-          />
-
-          {error && pideVerificacion ? (
-            <AvisoVerificacion mensaje={error} siguiente="/wallet" />
-          ) : error ? (
-            <p role="alert" className="text-sm text-alarm">
-              {/* Un IBAN de otra cuenta pide escribir: la dirección como enlace (PBC). */}
-              <TextoConSoporte texto={error} caso="COBRO" />
-            </p>
-          ) : null}
-
-          <Boton type="submit" variante="secundario" disabled={!puede}>
-            {ocupado ? t("guardando") : reemplazando ? t("reemplazarMetodo") : t("guardarMetodo")}
-          </Boton>
-        </form>
+        </div>
       ) : null}
     </section>
   );

@@ -128,6 +128,16 @@ beforeEach(() => {
   H.movimientos = { items: [], nextCursor: null };
   H.porEstado = [];
   for (const m of [H.getJson, H.post, H.put, H.del]) m.mockReset();
+  // PCI: el formulario de la cuenta pide los países a la API al abrirse. Uno basta para el marcado; el
+  // recorrido del formulario lo fija `render/formulario-cuenta`.
+  H.getJson.mockResolvedValue({
+    ok: true,
+    status: 200,
+    code: "",
+    data: {
+      paises: [{ codigo: "ES", nombre: "España", monedas: [{ codigo: "EUR", nombre: "euro" }] }],
+    },
+  });
 });
 
 describe("/wallet", () => {
@@ -195,25 +205,15 @@ describe("/wallet", () => {
     expect(seccion("movimientos")).toMatchSnapshot("movimientos");
   });
 
-  it("los métodos: reemplazar, guardar con error, borrar con error", async () => {
+  it("los métodos: reemplazar, borrar con error y cancelar", async () => {
     H.saldo = 9000;
     H.metodos = [metodo("m1", "1332")];
     const c = await pagina();
     const seccion = () => c.querySelector('section[aria-labelledby="donde-cobrar"]')!.outerHTML;
     await pulsar(screen.getByRole("button", { name: "Reemplazar" }));
     expect(seccion()).toMatchSnapshot("reemplazando");
-    fireEvent.change(c.querySelector("#iban")!, { target: { value: "ES9121000418450200051332" } });
-    fireEvent.change(c.querySelector("#titular")!, { target: { value: "Ana Ríos" } });
-    H.put.mockResolvedValueOnce(conMensaje(400));
-    await act(async () => {
-      fireEvent.submit(c.querySelector('section[aria-labelledby="donde-cobrar"] form')!);
-    });
-    expect(seccion()).toMatchSnapshot("guardar con mensaje");
-    H.put.mockResolvedValueOnce(r(500));
-    await act(async () => {
-      fireEvent.submit(c.querySelector('section[aria-labelledby="donde-cobrar"] form')!);
-    });
-    expect(seccion()).toMatchSnapshot("guardar sin mensaje");
+    // Guardar (con y sin mensaje del servidor) es del formulario de la cuenta desde la PCI: lo fija
+    // `render/formulario-cuenta`, con los requisitos de Wise de verdad.
     H.del.mockResolvedValueOnce(r(500));
     await pulsar(screen.getByRole("button", { name: "Borrar" }));
     expect(seccion()).toMatchSnapshot("borrar falla");

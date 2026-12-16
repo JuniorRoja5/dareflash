@@ -243,6 +243,10 @@ describe("3 · el censo de las variantes con nombre propio", () => {
       // él (los correos al equipo, siempre en castellano; los censa `correos-idioma`).
       "src/server/email/correo.ts",
       "src/server/services/denuncias.ts",
+      // PCI: la cuenta de cobro se valida con los requisitos de Wise en castellano para GUARDAR sus
+      // etiquetas, que son las que lee el equipo en el panel al pagar (las reglas no cambian con el
+      // idioma; la persona ve las suyas en el formulario).
+      "src/server/services/cuenta-cobro.ts",
     ];
     expect(usan(/\bIDIOMA_DEL_EQUIPO\b/).filter((r) => !PERMITIDOS.includes(r))).toEqual([]);
   });

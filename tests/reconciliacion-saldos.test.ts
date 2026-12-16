@@ -61,6 +61,7 @@ import { solicitarRetirada } from "../src/server/services/retirada";
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 import { diditSinUso } from "./helpers/didit-falso";
 import { falso } from "./helpers/valores-falsos";
+import { cuentaDeIban } from "./helpers/cuentas";
 
 const RAIZ = path.join(__dirname, "..");
 const ADMIN = "equipo@x.test";
@@ -362,7 +363,11 @@ describe("4 · el bloqueo de la retirada", () => {
   async function pedir(userId: string, db: PrismaClient = prisma) {
     const m = await guardarMetodoPago(prisma, {
       userId,
-      destino: { metodo: "BANK", iban: "ES9121000418450200051332", titular: "Marta Ruiz" },
+      cuenta: cuentaDeIban({
+        metodo: "BANK",
+        iban: "ES9121000418450200051332",
+        titular: "Marta Ruiz",
+      }),
     });
     if (!m.ok) throw new Error(`fixture: ${m.rechazo}`);
     return solicitarRetirada(db, {

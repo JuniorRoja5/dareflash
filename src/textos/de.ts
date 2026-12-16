@@ -1012,6 +1012,27 @@ export const de = conMarcasConocidas({
       "Wir haben diese Auszahlung angehalten, während wir die Aktivität des Kontos prüfen. Schreib uns an {soporte}, dann klären wir das gemeinsam.",
     rechazo_OTRO: "Wir konnten diese Auszahlung nicht abschließen.",
     rechazoDesconocido: "Wir konnten diese Auszahlung nicht abschließen.",
+    wiseExplica:
+      "Wir zahlen Preise in US-Dollar über Wise aus. Du kannst sie in der Währung deiner Bank erhalten: Wise rechnet zum Tageskurs um. Die Gebühr zahlen wir.",
+    cargandoFormulario: "Das Formular deiner Bank wird geladen …",
+    errorCargarFormulario:
+      "Wir können das Formular deiner Bank gerade nicht laden. Versuch es in ein paar Minuten noch einmal.",
+    paisBanco: "Land deiner Bank",
+    elegir: "Wähle eine Option",
+    monedaCobro: "Währung, in der du es erhalten möchtest",
+    monedaUnica: "Du erhältst es in {moneda}.",
+    tipoCuenta: "Kontoart",
+    monedaSinTipos: "Wise kann diese Währung nicht an ein Privatkonto senden. Wähle eine andere.",
+    tuDireccion: "Deine Adresse",
+    direccion_pais: "Land",
+    direccion_ciudad: "Stadt",
+    direccion_calle: "Adresse",
+    direccion_cp: "Postleitzahl",
+    direccion_estado: "Bundesstaat oder Provinz",
+    campo_FALTA: "Das fehlt noch.",
+    campo_FORMATO: "Prüf das: Es hat nicht das Format, das deine Bank verlangt.",
+    campo_LARGO: "Prüf das: Es hat nicht die Länge, die deine Bank verlangt.",
+    campo_VALOR: "Wähle eine der Optionen.",
   },
 
   vip: {
@@ -2119,6 +2140,15 @@ export const de = conMarcasConocidas({
     metodoPagoDesconocido:
       "Du kannst dir nur auf ein Bankkonto auszahlen lassen: Gib dessen IBAN und den Kontoinhaber an.",
     noHemosPodidoGuardarMetodo: "Diese Methode konnte nicht gespeichert werden.",
+    iniciaSesionParaCobrar: "Melde dich an, um einzurichten, wohin wir auszahlen.",
+    wiseNoDisponible:
+      "Wir können das Formular deiner Bank gerade nicht laden. Versuch es in ein paar Minuten noch einmal.",
+    cuentaCampos: "Prüf diese Kontodaten: {campos}.",
+    cuentaMonedaNoDisponible:
+      "Diese Währung kann eine Bank in diesem Land nicht empfangen. Wähle eine andere.",
+    cuentaTipoNoDisponible:
+      "Diese Kontoart ist für diese Währung nicht mehr verfügbar. Wähle sie noch einmal.",
+    cuentaPaisNoValido: "Wähle das Land deiner Bank.",
     perfilNombreCorto: "Der Name ist zu kurz.",
     perfilNombreLargo: "Der Name ist zu lang.",
     perfilNombreCaracteres: "Der Name enthält unzulässige Zeichen.",

@@ -70,6 +70,7 @@ import { recalcularSaldoDesdeLedger } from "../src/server/services/regularizacio
 import { solicitarRetirada } from "../src/server/services/retirada";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
+import { cuentaDeIban } from "./helpers/cuentas";
 
 const AHORA = new Date("2026-12-11T09:00:00.000Z");
 const MOTIVO = "La fila del premio entró sin mover el saldo (cierre interrumpido).";
@@ -126,7 +127,11 @@ const puntos = async (id: string) =>
 async function pedirCobro(userId: string) {
   const m = await guardarMetodoPago(prisma, {
     userId,
-    destino: { metodo: "BANK", iban: "ES9121000418450200051332", titular: "Marta Ruiz" },
+    cuenta: cuentaDeIban({
+      metodo: "BANK",
+      iban: "ES9121000418450200051332",
+      titular: "Marta Ruiz",
+    }),
   });
   if (!m.ok) throw new Error(`fixture: ${m.rechazo}`);
   return solicitarRetirada(prisma, {

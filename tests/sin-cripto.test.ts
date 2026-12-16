@@ -24,6 +24,8 @@ import path from "node:path";
 
 import { falso } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cuerpoDeIban } from "./helpers/cuentas";
+import { levantarWiseFalso, type WiseFalso } from "./helpers/wise-falso";
 
 // ESTE TEST NO ES DE LA PUERTA DE IDENTIDAD (PV3b): prueba que el cobro es solo al banco con la puerta APAGADA a propósito,
 // como era cuando se escribió. La puerta encendida la fijan `identidad-encendida` y los `identidad-*`.
@@ -65,6 +67,16 @@ vi.mock("@/server/auth/current-user", () => ({
   getCurrentUser: async () => (H.user.userId ? H.user : null),
 }));
 
+// PCI: la ruta valida la cuenta contra Wise antes de guardarla. Aquí, contra el Wise falso (respuestas
+// REALES guardadas en `tests/fixtures/wise`): la CI no llama a Wise.
+const WISE = vi.hoisted(() => ({
+  cliente: null as import("../src/server/services/wise").ClienteWise | null,
+}));
+vi.mock("@/server/services/wise", async (original) => ({
+  ...(await original<typeof import("../src/server/services/wise")>()),
+  clienteWise: () => WISE.cliente!,
+}));
+
 import { POST as alta } from "../src/app/api/metodos-pago/route";
 import { PUT as sustituir } from "../src/app/api/metodos-pago/[id]/route";
 
@@ -83,6 +95,16 @@ const DELATORES: [string, RegExp][] = [
   ["TRC/ERC", /\b(?:TRC|ERC)(?:-?20)?\b/i],
   ['"CRYPTO"', /["'`]CRYPTO["'`]/],
 ];
+
+let wiseFalso: WiseFalso;
+beforeAll(async () => {
+  wiseFalso = await levantarWiseFalso();
+  const { crearClienteWise } = await vi.importActual<typeof import("../src/server/services/wise")>(
+    "../src/server/services/wise",
+  );
+  WISE.cliente = crearClienteWise({ base: wiseFalso.base });
+});
+afterAll(() => wiseFalso.cerrar());
 
 describe("ningún texto de src/ nombra la cripto", () => {
   const ficheros = ficherosDeSrc();
@@ -197,11 +219,11 @@ describe("la API rechaza CRYPTO con una frase que se puede enseñar", () => {
     expect(((await roto.json()) as { error: { code: string } }).error.code).toBe("VALIDATION");
 
     const bueno = await alta(
-      peticion("POST", "http://test/api/metodos-pago", {
-        metodo: "BANK",
-        iban: "ES9121000418450200051332",
-        titular: "Marta Ruiz",
-      }),
+      peticion(
+        "POST",
+        "http://test/api/metodos-pago",
+        cuerpoDeIban({ iban: "ES9121000418450200051332", titular: "Marta Ruiz" }),
+      ),
       undefined,
     );
     expect(bueno.status).toBe(200);

@@ -18,6 +18,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cuerpoDeIban } from "./helpers/cuentas";
+import { levantarWiseFalso, type WiseFalso } from "./helpers/wise-falso";
 
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { generarPublicCode } from "../src/server/services/reto-codigo";
@@ -81,6 +83,16 @@ vi.mock("@/server/services/bunny", async (original) => ({
   }),
 }));
 
+// PCI: la ruta valida la cuenta contra Wise antes de guardarla. Aquí, contra el Wise falso (respuestas
+// REALES guardadas en `tests/fixtures/wise`): la CI no llama a Wise.
+const WISE = vi.hoisted(() => ({
+  cliente: null as import("../src/server/services/wise").ClienteWise | null,
+}));
+vi.mock("@/server/services/wise", async (original) => ({
+  ...(await original<typeof import("../src/server/services/wise")>()),
+  clienteWise: () => WISE.cliente!,
+}));
+
 const { POST: subir } = await import("../src/app/api/videos/upload-credential/route");
 const { POST: crearMetodo } = await import("../src/app/api/metodos-pago/route");
 const { PUT: reemplazarMetodo } = await import("../src/app/api/metodos-pago/[id]/route");
@@ -92,6 +104,16 @@ const IBAN_OK = "ES9121000418450200051332";
 const IBAN_OTRO = "DE89370400440532013000";
 
 let prisma: PrismaClient;
+let wiseFalso: WiseFalso;
+beforeAll(async () => {
+  wiseFalso = await levantarWiseFalso();
+  const { crearClienteWise } = await vi.importActual<typeof import("../src/server/services/wise")>(
+    "../src/server/services/wise",
+  );
+  WISE.cliente = crearClienteWise({ base: wiseFalso.base });
+});
+afterAll(() => wiseFalso.cerrar());
+
 beforeAll(() => {
   prisma = createTestPrisma();
   H.prisma = prisma;
@@ -167,7 +189,7 @@ async function reto(opciones: { nivelMinimo?: string; cerrado?: boolean } = {}) 
 
 const subida = (cuerpo: unknown) =>
   subir(json("/api/videos/upload-credential", "POST", cuerpo), undefined);
-const banco = (iban = IBAN_OK) => ({ metodo: "BANK", iban, titular: "Marta Ruiz" });
+const banco = (iban = IBAN_OK) => cuerpoDeIban({ iban, titular: "Marta Ruiz" });
 const metodo = (cuerpo: unknown) =>
   crearMetodo(json("/api/metodos-pago", "POST", cuerpo), undefined);
 const reemplazo = (id: string, cuerpo: unknown) =>
@@ -225,6 +247,20 @@ const CASOS: Record<string, () => Promise<unknown>> = {
   },
 };
 
+/**
+ * LO QUE CAMBIÓ A PROPÓSITO después de congelar, caso a caso y con su porqué (el ANTES no se toca: se
+ * generó una vez). Solo cambia la RESPUESTA; el efecto en la base de datos (ninguno) es el de antes.
+ */
+const CAMBIADOS: Record<string, (antes: Record<string, unknown>) => unknown> = {
+  // PCI (16 dic): la cuenta se valida contra los requisitos de Wise, y un rechazo dice QUÉ campo
+  // revisar (400, con la etiqueta de Wise), en vez del 409 genérico del IBAN.
+  "método: IBAN que no vale": (antes) => ({
+    ...antes,
+    status: 400,
+    cuerpo: { error: { code: "CUENTA_CAMPOS", message: "Revisa estos datos de tu cuenta: IBAN." } },
+  }),
+};
+
 const ACTUALIZAR = process.env.ACTUALIZAR_ANTES === "1";
 const antes: Record<string, unknown> =
   !ACTUALIZAR && existsSync(ANTES) ? JSON.parse(readFileSync(ANTES, "utf8")) : {};
@@ -242,6 +278,10 @@ describe("las cuatro rutas responden y escriben lo mismo que antes de la PV1", (
 
   it.each(Object.keys(CASOS))("%s", async (caso) => {
     hoy[caso] = await CASOS[caso]!();
-    if (!ACTUALIZAR) expect(hoy[caso]).toEqual(antes[caso]);
+    if (ACTUALIZAR) return;
+    const cambio = CAMBIADOS[caso];
+    expect(hoy[caso]).toEqual(
+      cambio ? cambio(antes[caso] as Record<string, unknown>) : antes[caso],
+    );
   });
 });

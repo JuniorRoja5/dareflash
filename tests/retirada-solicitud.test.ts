@@ -45,6 +45,7 @@ import { guardarMetodoPago } from "../src/server/services/metodos-pago";
 import { misRetiradas, solicitarRetirada } from "../src/server/services/retirada";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
+import { cuentaDeIban } from "./helpers/cuentas";
 
 let prisma: PrismaClient;
 let userId: string;
@@ -80,7 +81,10 @@ async function conSaldo(cents: number, deQuien = ""): Promise<void> {
 
 /** Guarda un método de cobro y devuelve su id. Es el paso previo a cualquier solicitud. */
 async function conMetodo(destino: DestinoRetirada = BANCO, deQuien = ""): Promise<string> {
-  const r = await guardarMetodoPago(prisma, { userId: deQuien || userId, destino });
+  const r = await guardarMetodoPago(prisma, {
+    userId: deQuien || userId,
+    cuenta: cuentaDeIban(destino),
+  });
   if (!r.ok) throw new Error(`la fixture no pudo guardar el método: ${r.rechazo}`);
   return r.id;
 }

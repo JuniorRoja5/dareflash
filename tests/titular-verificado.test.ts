@@ -30,6 +30,7 @@ import type { PrismaClient } from "../src/generated/prisma/client";
 import type { DestinoRetirada } from "../src/lib/retirada";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
+import { cuentaDeIban } from "./helpers/cuentas";
 
 const H = vi.hoisted(() => ({ env: {} as Record<string, unknown> }));
 
@@ -142,7 +143,7 @@ const saldo = async (userId: string) =>
   (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).walletBalanceCents;
 
 async function guardado(userId: string, destino: DestinoRetirada): Promise<string> {
-  const r = await guardarMetodoPago(prisma, { userId, destino });
+  const r = await guardarMetodoPago(prisma, { userId, cuenta: cuentaDeIban(destino) });
   if (!r.ok) throw new Error(`no se guardó: ${r.rechazo}`);
   return r.id;
 }
@@ -176,7 +177,10 @@ describe("2 · un IBAN, una cuenta, para siempre", () => {
     await guardado(ana, banco(IBAN_A));
     const bea = await crearUsuario(prisma, { username: "bea" });
     await aprobar(bea);
-    const r = await guardarMetodoPago(prisma, { userId: bea, destino: banco(desordenado(IBAN_A)) });
+    const r = await guardarMetodoPago(prisma, {
+      userId: bea,
+      cuenta: cuentaDeIban(banco(desordenado(IBAN_A))),
+    });
     expect(r).toEqual({ ok: false, rechazo: "IBAN_EN_OTRA_CUENTA" });
     expect(await prisma.paymentMethod.count({ where: { userId: bea } })).toBe(0);
   });
@@ -187,7 +191,9 @@ describe("2 · un IBAN, una cuenta, para siempre", () => {
     expect((await borrarMetodoPago(prisma, { userId: ana, metodoId: id })).borrado).toBe(true);
     const bea = await crearUsuario(prisma, { username: "bea" });
     await aprobar(bea);
-    expect(await guardarMetodoPago(prisma, { userId: bea, destino: banco(IBAN_A) })).toEqual({
+    expect(
+      await guardarMetodoPago(prisma, { userId: bea, cuenta: cuentaDeIban(banco(IBAN_A)) }),
+    ).toEqual({
       ok: false,
       rechazo: "IBAN_EN_OTRA_CUENTA",
     });
@@ -196,9 +202,9 @@ describe("2 · un IBAN, una cuenta, para siempre", () => {
     });
     expect(ligado.userId).toBe(ana);
     expect(ligado.pista).toBe(IBAN_A.slice(-4));
-    expect((await guardarMetodoPago(prisma, { userId: ana, destino: banco(IBAN_A) })).ok).toBe(
-      true,
-    );
+    expect(
+      (await guardarMetodoPago(prisma, { userId: ana, cuenta: cuentaDeIban(banco(IBAN_A)) })).ok,
+    ).toBe(true);
   });
 
   it("REEMPLAZAR por un IBAN de otra cuenta → IBAN_EN_OTRA_CUENTA, y el método de antes sigue", async () => {
@@ -210,7 +216,7 @@ describe("2 · un IBAN, una cuenta, para siempre", () => {
     const r = await reemplazarMetodoPago(prisma, {
       userId: bea,
       metodoId: suyo,
-      destino: banco(IBAN_A),
+      cuenta: cuentaDeIban(banco(IBAN_A)),
     });
     expect(r).toEqual({ ok: false, rechazo: "IBAN_EN_OTRA_CUENTA" });
     const quedan = await prisma.paymentMethod.findMany({ where: { userId: bea } });
@@ -221,7 +227,7 @@ describe("2 · un IBAN, una cuenta, para siempre", () => {
   it("un rechazo por el TOPE no deja ligado el IBAN nuevo (la transacción se deshace entera)", async () => {
     await aprobar(ana);
     for (let i = 0; i < MAX_METODOS_PAGO; i++) await guardado(ana, banco(IBAN_A));
-    const r = await guardarMetodoPago(prisma, { userId: ana, destino: banco(IBAN_C) });
+    const r = await guardarMetodoPago(prisma, { userId: ana, cuenta: cuentaDeIban(banco(IBAN_C)) });
     expect(r).toEqual({ ok: false, rechazo: "DEMASIADOS" });
     expect(await prisma.ibanHuella.count({ where: { huella: huellaIban(IBAN_C) } })).toBe(0);
   });
@@ -230,7 +236,7 @@ describe("2 · un IBAN, una cuenta, para siempre", () => {
 describe("3 · el titular al guardar", () => {
   it("coincide → comprobado con la aprobación de ahora, sin revisión", async () => {
     const aprobacion = await aprobar(ana);
-    const r = await guardarMetodoPago(prisma, { userId: ana, destino: banco(IBAN_A) });
+    const r = await guardarMetodoPago(prisma, { userId: ana, cuenta: cuentaDeIban(banco(IBAN_A)) });
     expect(r.ok && r.titular).toBe("COINCIDE");
     const m = await prisma.paymentMethod.findFirstOrThrow({ where: { userId: ana } });
     expect(m.verificacionId).toBe(aprobacion);
@@ -243,7 +249,7 @@ describe("3 · el titular al guardar", () => {
     const ahora = new Date("2026-12-08T10:00:00Z");
     const r = await guardarMetodoPago(prisma, {
       userId: ana,
-      destino: banco(IBAN_A, "Pedro López"),
+      cuenta: cuentaDeIban(banco(IBAN_A, "Pedro López")),
       ahora,
     });
     expect(r.ok && r.titular).toBe("REVISION");
@@ -450,8 +456,10 @@ describe("7 · un método ilegible no para a los demás (PCK)", () => {
         fallidos: 2,
       });
       const lineas = log.mock.calls.map((c) => c.map(String).join(" "));
-      expect(lineas.some((l) => l.includes("SyntaxError"))).toBe(true);
-      expect(lineas.some((l) => l.includes("MetodoSinIban"))).toBe(true);
+      // Los dos con la misma clase desde la PCI: `leerDatosCobro` no lanza con lo que no es JSON,
+      // devuelve «ilegible», y sin IBAN que leer es `MetodoSinIban`. Lo que importa sigue igual: se
+      // anota cada uno, con su clase y sin su contenido, y el bueno se rellena.
+      expect(lineas.filter((l) => l.includes("MetodoSinIban"))).toHaveLength(2);
     } finally {
       log.mockRestore();
     }

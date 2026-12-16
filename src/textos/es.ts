@@ -1205,6 +1205,28 @@ export const es = conMarcasConocidas({
       "Hemos parado este cobro mientras revisamos la actividad de la cuenta. Escríbenos a {soporte} y lo vemos contigo.",
     rechazo_OTRO: "No hemos podido completar este cobro.",
     rechazoDesconocido: "No hemos podido completar este cobro.",
+    // PCI: la cuenta de cobro con los campos que pide Wise para cada banco.
+    wiseExplica:
+      "Pagamos los premios en dólares por Wise. Puedes recibirlos en la moneda de tu banco: Wise hace la conversión al cambio del día. La comisión la pagamos nosotros.",
+    cargandoFormulario: "Cargando el formulario de tu banco…",
+    errorCargarFormulario:
+      "Ahora mismo no podemos cargar el formulario de tu banco. Inténtalo en unos minutos.",
+    paisBanco: "País de tu banco",
+    elegir: "Elige una opción",
+    monedaCobro: "Moneda en la que quieres recibirlo",
+    monedaUnica: "Lo recibirás en {moneda}.",
+    tipoCuenta: "Tipo de cuenta",
+    monedaSinTipos: "Wise no permite enviar esta moneda a una cuenta personal. Elige otra.",
+    tuDireccion: "Tu dirección",
+    direccion_pais: "País",
+    direccion_ciudad: "Ciudad",
+    direccion_calle: "Dirección",
+    direccion_cp: "Código postal",
+    direccion_estado: "Estado o provincia",
+    campo_FALTA: "Falta este dato.",
+    campo_FORMATO: "Revisa este dato: no tiene el formato que pide tu banco.",
+    campo_LARGO: "Revisa este dato: no tiene la longitud que pide tu banco.",
+    campo_VALOR: "Elige una de las opciones.",
   },
 
   // ── VIP y Boost (P5b2a) ──────────────────────────────────────────────────────────────────────────
@@ -2419,6 +2441,15 @@ export const es = conMarcasConocidas({
     metodoPagoTitularVacio: "Falta el nombre del titular de la cuenta.",
     metodoPagoDesconocido: "Solo puedes cobrar en una cuenta bancaria: añade su IBAN y el titular.",
     noHemosPodidoGuardarMetodo: "No hemos podido guardar ese método.",
+    // PCI: la cuenta de cobro contra los requisitos de Wise.
+    iniciaSesionParaCobrar: "Inicia sesión para configurar dónde cobrar.",
+    wiseNoDisponible:
+      "Ahora mismo no podemos cargar el formulario de tu banco. Inténtalo en unos minutos.",
+    cuentaCampos: "Revisa estos datos de tu cuenta: {campos}.",
+    cuentaMonedaNoDisponible: "Esa moneda no se puede recibir en un banco de ese país. Elige otra.",
+    cuentaTipoNoDisponible:
+      "Ese tipo de cuenta ya no está disponible para esa moneda. Vuelve a elegirlo.",
+    cuentaPaisNoValido: "Elige el país de tu banco.",
     perfilNombreCorto: "El nombre es demasiado corto.",
     perfilNombreLargo: "El nombre es demasiado largo.",
     perfilNombreCaracteres: "El nombre tiene caracteres no permitidos.",

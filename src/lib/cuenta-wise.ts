@@ -20,6 +20,7 @@
  */
 
 import { type TipoCampoWise, VALORES_TIPO_CAMPO_WISE } from "@/config/constants";
+import { tieneFormaDeIban } from "@/lib/retirada";
 
 export interface ValorPermitido {
   clave: string;
@@ -207,4 +208,146 @@ export function ordenarMonedasDelPais(pais: string, monedas: readonly string[]):
     const pb = b.startsWith(pais) ? 0 : 1;
     return pa - pb || a.localeCompare(b);
   });
+}
+
+// ---------------------------------------------------------------------------------------------------
+// LA VALIDACIÓN: LA MISMA EN EL NAVEGADOR Y EN EL SERVIDOR
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * LA DIRECCIÓN, SIEMPRE (decisión del 13 dic): con origen USD, Wise pide la dirección de quien recibe,
+ * y el estado o la provincia en EE. UU., Canadá y Brasil. Se exige aunque una respuesta de Wise no la
+ * marcara obligatoria: pagar sin ella fallaría en Wise el día de pagar, no hoy.
+ */
+export const CLAVES_DIRECCION = [
+  "address.country",
+  "address.city",
+  "address.firstLine",
+  "address.postCode",
+] as const;
+export const CLAVE_ESTADO = "address.state";
+export const PAISES_CON_ESTADO: readonly string[] = ["US", "CA", "BR"];
+
+export const esDireccion = (clave: string): boolean => clave.startsWith("address.");
+
+/**
+ * La clave del diccionario (`cobros`) para cada campo de dirección que añadimos NOSOTROS cuando Wise no
+ * lo trae: el formulario la pinta como etiqueta, y la API la usa al decir qué campo revisar.
+ */
+export const ETIQUETA_DIRECCION = {
+  "address.country": "direccion_pais",
+  "address.city": "direccion_ciudad",
+  "address.firstLine": "direccion_calle",
+  "address.postCode": "direccion_cp",
+  "address.state": "direccion_estado",
+} as const;
+export type ClaveEtiquetaDireccion = (typeof ETIQUETA_DIRECCION)[keyof typeof ETIQUETA_DIRECCION];
+
+/** Las etiquetas de respaldo de la dirección, con la `t` de `cobros` que pase quien llama. */
+export function etiquetasDeDireccion(
+  t: (clave: ClaveEtiquetaDireccion) => string,
+): Record<string, string> {
+  return Object.fromEntries(Object.entries(ETIQUETA_DIRECCION).map(([k, v]) => [k, t(v)]));
+}
+
+/**
+ * El tipo de cuenta con la dirección OBLIGATORIA: los campos de dirección que trae Wise pasan a
+ * requeridos, y si alguno no viene (o el estado, en un país que lo lleva), se añade como texto. Su
+ * etiqueta es la propia clave: el formulario pone la suya del diccionario (`cobros.direccion_*`).
+ */
+export function conDireccionObligatoria(
+  tipo: TipoCuenta,
+  paisDireccion: string | null,
+): TipoCuenta {
+  const exigidas: string[] = [...CLAVES_DIRECCION];
+  if (paisDireccion && PAISES_CON_ESTADO.includes(paisDireccion)) exigidas.push(CLAVE_ESTADO);
+  const campos = tipo.campos.map((c) =>
+    exigidas.includes(c.clave) ? { ...c, requerido: true } : c,
+  );
+  for (const clave of exigidas) {
+    if (campos.some((c) => c.clave === clave)) continue;
+    campos.push({
+      clave,
+      etiqueta: clave,
+      tipo: "text",
+      requerido: true,
+      refrescar: false,
+      regex: null,
+      min: 1,
+      max: 255,
+      ejemplo: null,
+      valores: null,
+    });
+  }
+  return { ...tipo, campos };
+}
+
+/** Los campos que obligan a volver a preguntar a Wise (sin el tipo de destinatario, que es fijo). */
+export function camposDeRefresco(tipo: TipoCuenta): string[] {
+  return tipo.campos.filter((c) => c.refrescar && c.clave !== LEGAL_TYPE).map((c) => c.clave);
+}
+
+export type MotivoCampo = "FALTA" | "FORMATO" | "LARGO" | "VALOR";
+
+export interface ErrorCampo {
+  clave: string;
+  motivo: MotivoCampo;
+}
+
+/**
+ * ¿Pasa esta cuenta los requisitos de Wise? Devuelve los valores LIMPIOS (recortados) y SOLO de los
+ * campos que pide Wise —lo demás se descarta: «guardar solo lo que pide Wise»—, con el tipo de
+ * destinatario puesto a particular; o la lista de errores por campo, para pintarlos al lado de cada uno.
+ *
+ * LA EXPRESIÓN DE WISE SE EXIGE ENTERA (`^(?:…)$`): Wise las escribe para un «matches» que casa la
+ * cadena completa; con un `test` suelto, una que no esté anclada aceptaría basura alrededor.
+ */
+export function validarCuenta(
+  tipo: TipoCuenta,
+  valores: Readonly<Record<string, unknown>>,
+): { ok: true; valores: Record<string, string> } | { ok: false; errores: ErrorCampo[] } {
+  const limpios: Record<string, string> = {};
+  const errores: ErrorCampo[] = [];
+  for (const c of tipo.campos) {
+    if (c.clave === LEGAL_TYPE) {
+      limpios[c.clave] = LEGAL_TYPE_PARTICULAR;
+      continue;
+    }
+    const crudo = Object.hasOwn(valores, c.clave) ? valores[c.clave] : undefined;
+    const v = typeof crudo === "string" ? crudo.trim() : "";
+    if (v === "") {
+      if (c.requerido) errores.push({ clave: c.clave, motivo: "FALTA" });
+      continue;
+    }
+    if (c.tipo === "text") {
+      if ((c.min !== null && v.length < c.min) || (c.max !== null && v.length > c.max)) {
+        errores.push({ clave: c.clave, motivo: "LARGO" });
+        continue;
+      }
+      if (c.regex !== null && !new RegExp(`^(?:${c.regex})$`).test(v)) {
+        errores.push({ clave: c.clave, motivo: "FORMATO" });
+        continue;
+      }
+      // EL IBAN, ADEMÁS, CON LA FORMA DE SIEMPRE: la regex de Wise acepta «ESAB…» (no exige los
+      // dígitos de control), y antes de la PCI eso no entraba. Un suelo, no un sustituto de Wise.
+      if (c.clave.toLowerCase() === "iban" && !tieneFormaDeIban(v)) {
+        errores.push({ clave: c.clave, motivo: "FORMATO" });
+        continue;
+      }
+    } else if (!c.valores?.some((x) => x.clave === v)) {
+      errores.push({ clave: c.clave, motivo: "VALOR" });
+      continue;
+    }
+    limpios[c.clave] = v;
+  }
+  return errores.length > 0 ? { ok: false, errores } : { ok: true, valores: limpios };
+}
+
+/** El titular: recortado, de 2 a 120 caracteres. `null` si no vale. */
+export const TITULAR_MIN = 2;
+export const TITULAR_MAX = 120;
+export function validarTitular(titular: unknown): string | null {
+  if (typeof titular !== "string") return null;
+  const t = titular.trim().replace(/\s+/g, " ");
+  return t.length >= TITULAR_MIN && t.length <= TITULAR_MAX ? t : null;
 }

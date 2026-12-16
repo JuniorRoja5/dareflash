@@ -83,12 +83,18 @@ describe("1 · la huella del IBAN se calcula en un sitio", () => {
     expect(ficherosDe(s), donde(s)).toEqual(["src/server/security/cifrado-pagos.ts"]);
   });
 
-  it("piden huellas SOLO los tres que comprueban «un IBAN, una cuenta»", () => {
+  it("piden huellas SOLO los que comprueban «una cuenta bancaria, una cuenta de la app»", () => {
+    // Del IBAN tecleado: el buscador del panel y el relleno de los métodos de antes de la PV4.
     const s = llamadasA("huellasIban");
     expect(ficherosDe(s), donde(s)).toEqual([
       "src/server/services/iban-panel.ts",
-      "src/server/services/metodos-pago.ts",
       "src/server/titular-verificado.ts",
+    ]);
+    // De una cuenta de cualquier tipo (PCI): el alta de un método y el desligado del panel.
+    const c = llamadasA("huellasCuenta");
+    expect(ficherosDe(c), donde(c)).toEqual([
+      "src/server/services/iban-panel.ts",
+      "src/server/services/metodos-pago.ts",
     ]);
   });
 });

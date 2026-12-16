@@ -38,6 +38,7 @@ import { solicitarRetirada } from "../src/server/services/retirada";
 
 import { sinCheck } from "./helpers/checks";
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
+import { cuentaDeIban } from "./helpers/cuentas";
 
 let prisma: PrismaClient;
 let userId: string;
@@ -76,7 +77,7 @@ async function pedir(cents = 7500): Promise<string> {
   // Un método guardado por solicitud: el destino ya no se teclea al pedir, se elige de los que la
   // persona configuró. Ver `metodos-pago`.
   const { guardarMetodoPago } = await import("../src/server/services/metodos-pago");
-  const m = await guardarMetodoPago(prisma, { userId, destino: BANCO });
+  const m = await guardarMetodoPago(prisma, { userId, cuenta: cuentaDeIban(BANCO) });
   expect(m.ok, "la fixture no pudo guardar el método de cobro").toBe(true);
   const r = await solicitarRetirada(prisma, {
     userId,

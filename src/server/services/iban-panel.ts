@@ -19,12 +19,13 @@ import "server-only";
 
 import { AJUSTE_NOTA_MAX } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { leerDatosCobro } from "@/lib/datos-cobro";
 import { avisoIbanDesligado } from "@/lib/notificaciones";
 import { normalizarIban } from "@/lib/retirada";
 import { estadoTitularVisible, type EstadoTitularVisible } from "@/lib/titular-coincide";
 import type { Db } from "@/server/db/types";
 import { configIdentidad } from "@/server/identidad-verificada";
-import { descifrarDatoDePago, huellasIban } from "@/server/security/cifrado-pagos";
+import { descifrarDatoDePago, huellasCuenta, huellasIban } from "@/server/security/cifrado-pagos";
 
 import { emitirAviso } from "./notificaciones";
 
@@ -55,9 +56,10 @@ async function retiradasEnCursoA(db: Db, userId: string, huella: string): Promis
   });
   return filas.filter((w) => {
     try {
-      const v = JSON.parse(descifrarDatoDePago(w.datosPago)) as { iban?: unknown };
-      // Con TODAS sus huellas (PRS): la ligada puede ser de una clave de huella retirada.
-      return typeof v.iban === "string" && huellasIban(v.iban).includes(huella);
+      const d = leerDatosCobro(descifrarDatoDePago(w.datosPago));
+      // Ilegible: «en curso», como el que no descifra. Con TODAS sus huellas (PRS): la ligada puede
+      // ser de una clave de huella retirada. Y de cualquier tipo de cuenta (PCI), no solo IBAN.
+      return d === null || huellasCuenta(d).includes(huella);
     } catch {
       // Uno que no descifra cuenta como «en curso»: ante la duda, no se desliga.
       return true;

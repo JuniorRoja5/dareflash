@@ -60,6 +60,10 @@ const METODO = {
   pista: "1234",
   createdAt: new Date(0),
   comprobacion: "COMPROBADO" as const,
+  pais: "ES",
+  moneda: "EUR",
+  tipoCuenta: "iban",
+  completo: true,
 };
 
 function formulario(saldoCents: number) {

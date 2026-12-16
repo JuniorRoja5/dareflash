@@ -83,7 +83,6 @@ const PERMITIDOS: Record<string, Record<string, { n: number; porque: string }>> 
   "tests/registration.test.ts": { PrismaClient: { n: 3, porque: DOBLE_PARCIAL } },
   "tests/notificaciones.test.ts": { Aviso: { n: 1, porque: MAL_FORMADO } },
   // Un método «CRYPTO» con su dirección y un «PAYPAL»: fuera del catálogo, que es lo que se prueba.
-  "tests/metodos-pago.test.ts": { never: { n: 2, porque: MAL_FORMADO } },
   "tests/resumen-admin.test.ts": {
     EmailMessage: {
       n: 1,

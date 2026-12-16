@@ -27,6 +27,7 @@ import type { PrismaClient } from "../src/generated/prisma/client";
 import type { DestinoRetirada } from "../src/lib/retirada";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
+import { cuentaDeIban } from "./helpers/cuentas";
 
 const H = vi.hoisted(() => ({
   prisma: null as unknown as PrismaClient,
@@ -150,7 +151,10 @@ const post = (ruta: (r: Request, c: unknown) => Promise<Response>, cuerpo: unkno
   );
 
 async function pendiente(userId = marta, iban = IBAN_MARCADO): Promise<string> {
-  const r = await guardarMetodoPago(prisma, { userId, destino: banco(iban, "Pedro López") });
+  const r = await guardarMetodoPago(prisma, {
+    userId,
+    cuenta: cuentaDeIban(banco(iban, "Pedro López")),
+  });
   if (!r.ok || r.titular !== "REVISION") throw new Error("la fixture no quedó en revisión");
   return r.id;
 }
@@ -273,7 +277,7 @@ describe("F2 · buscar y desligar un IBAN", () => {
   });
 
   it("ligado → la cuenta, la pista, sus métodos con ese IBAN y los cobros en curso", async () => {
-    await guardarMetodoPago(prisma, { userId: marta, destino: banco(IBAN_MARCADO) });
+    await guardarMetodoPago(prisma, { userId: marta, cuenta: cuentaDeIban(banco(IBAN_MARCADO)) });
     const r = await post(buscar, { iban: IBAN_MARCADO.toLowerCase() });
     const { ligado } = (await r.json()) as {
       ligado: {
@@ -292,7 +296,7 @@ describe("F2 · buscar y desligar un IBAN", () => {
   });
 
   it("desligar SIN motivo → 400 y sigue ligado", async () => {
-    await guardarMetodoPago(prisma, { userId: marta, destino: banco(IBAN_MARCADO) });
+    await guardarMetodoPago(prisma, { userId: marta, cuenta: cuentaDeIban(banco(IBAN_MARCADO)) });
     const r = await post(desligar, {
       huella: huellaIban(IBAN_MARCADO),
       userId: marta,
@@ -303,7 +307,10 @@ describe("F2 · buscar y desligar un IBAN", () => {
   });
 
   it("con un cobro EN CURSO a ese IBAN no se desliga", async () => {
-    const r1 = await guardarMetodoPago(prisma, { userId: marta, destino: banco(IBAN_MARCADO) });
+    const r1 = await guardarMetodoPago(prisma, {
+      userId: marta,
+      cuenta: cuentaDeIban(banco(IBAN_MARCADO)),
+    });
     await conSaldo(marta, 20_000);
     await solicitarRetirada(prisma, {
       userId: marta,
@@ -323,8 +330,8 @@ describe("F2 · buscar y desligar un IBAN", () => {
   });
 
   it("desligado: sin fila ni métodos con ese IBAN, auditoría y aviso, y otra cuenta ya puede añadirlo", async () => {
-    await guardarMetodoPago(prisma, { userId: marta, destino: banco(IBAN_MARCADO) });
-    await guardarMetodoPago(prisma, { userId: marta, destino: banco(IBAN_OTRO) });
+    await guardarMetodoPago(prisma, { userId: marta, cuenta: cuentaDeIban(banco(IBAN_MARCADO)) });
+    await guardarMetodoPago(prisma, { userId: marta, cuenta: cuentaDeIban(banco(IBAN_OTRO)) });
     const r = await post(desligar, {
       huella: huellaIban(IBAN_MARCADO),
       userId: marta,
@@ -352,7 +359,7 @@ describe("F2 · buscar y desligar un IBAN", () => {
     await aprobar(bea, { nombre: "Bea", apellidos: "Ruiz" });
     const suyo = await guardarMetodoPago(prisma, {
       userId: bea,
-      destino: banco(IBAN_MARCADO, "Bea Ruiz"),
+      cuenta: cuentaDeIban(banco(IBAN_MARCADO, "Bea Ruiz")),
     });
     expect(suyo.ok).toBe(true);
   });
@@ -366,7 +373,7 @@ describe("F2 · buscar y desligar un IBAN", () => {
       }),
     );
     try {
-      await guardarMetodoPago(prisma, { userId: marta, destino: banco(IBAN_MARCADO) });
+      await guardarMetodoPago(prisma, { userId: marta, cuenta: cuentaDeIban(banco(IBAN_MARCADO)) });
       const rb = await post(buscar, { iban: escrito });
       const textoBusqueda = await rb.text();
       const rd = await post(desligar, {

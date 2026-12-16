@@ -56,6 +56,7 @@ import { POST as transicion } from "../src/app/api/panel/monedero/transicion/rou
 import { solicitarRetirada } from "../src/server/services/retirada";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
+import { cuentaDeIban } from "./helpers/cuentas";
 
 let prisma: PrismaClient;
 let duenyo: string;
@@ -99,7 +100,7 @@ async function retiradaPendiente(cents = 7500): Promise<string> {
   const { guardarMetodoPago } = await import("../src/server/services/metodos-pago");
   const m = await guardarMetodoPago(prisma, {
     userId: duenyo,
-    destino: { metodo: "BANK", iban: IBAN_OK, titular: "Marta Ruiz" },
+    cuenta: cuentaDeIban({ metodo: "BANK", iban: IBAN_OK, titular: "Marta Ruiz" }),
   });
   const r = await solicitarRetirada(prisma, {
     userId: duenyo,

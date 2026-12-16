@@ -171,6 +171,11 @@ const BORRADOS: Record<string, readonly string[]> = {
   ],
 };
 
+const PARES_PCI = [
+  "CUENTA_{…} → ‹mensajeRechazoCuenta(cuenta.rechazo, errores, etiquetas)›",
+  "WISE_NO_DISPONIBLE → Ahora mismo no podemos cargar el formulario de tu banco. Inténtalo en unos minutos.",
+] as const;
+
 /**
  * Lo que se AÑADIÓ a propósito después de congelar, par a par y con su porqué. Un añadido que ya no
  * aparece en la ruta es rojo, como cualquier otro par que falta.
@@ -193,6 +198,10 @@ const ANADIDOS: Record<string, readonly string[]> = {
     '‹r.rechazo ?? "RECHAZO"› → [TITULAR_SIN_COMPROBAR] Todavía no podemos enviar dinero a esta cuenta: estamos revisando su titular.',
     '‹r.rechazo ?? "RECHAZO"› → [SALDO_EN_REVISION] Estamos revisando tu saldo. Te escribiremos en cuanto esté listo.',
   ],
+  // PCI (16 dic): la cuenta se valida contra los requisitos de Wise. Si Wise no responde no se guarda
+  // nada (503), y un rechazo dice QUÉ campos revisar con sus etiquetas (`mensajeRechazoCuenta`).
+  "src/app/api/metodos-pago/route.ts": PARES_PCI,
+  "src/app/api/metodos-pago/[id]/route.ts": PARES_PCI,
 };
 
 /**

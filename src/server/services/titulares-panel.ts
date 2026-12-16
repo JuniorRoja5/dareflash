@@ -25,6 +25,7 @@ import { AJUSTE_NOTA_MAX, MARGEN_METODO_ILEGIBLE_MS } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { Idioma } from "@/lib/formato";
 import { avisoTitularRevisado } from "@/lib/notificaciones";
+import { leerDatosCobro, titularDeDatos } from "@/lib/datos-cobro";
 import { nombreVerificadoEnUnaLinea } from "@/lib/titular-coincide";
 import type { Db } from "@/server/db/types";
 import { correoEn, idiomaDelDestinatario, type CorreoListo } from "@/server/email/correo";
@@ -137,8 +138,8 @@ export async function listarTitularesPorRevisar(
           )
         : null,
       titular: descifrarOAviso(() => {
-        const v = JSON.parse(descifrarDatoDePago(f.datosPago)) as { titular?: unknown };
-        return typeof v.titular === "string" ? v.titular : "";
+        const d = leerDatosCobro(descifrarDatoDePago(f.datosPago));
+        return d ? titularDeDatos(d) : "";
       }),
       pista: f.pista,
       desde: f.titularRevisionDesde!,

@@ -44,6 +44,7 @@ const VISTAS = [
   "page.tsx",
   "hero-monedero.tsx",
   "metodos-de-cobro.tsx",
+  "formulario-cuenta.tsx",
   "pedir-cobro.tsx",
   "historial-retiradas.tsx",
   "informacion-cobro.tsx",
@@ -171,11 +172,15 @@ describe("los datos de pago no se nombran en la superficie", () => {
   it("y SOLO ahí se teclea un destino: el formulario de cobro no lo vuelve a pedir", () => {
     const pedir = codigo("pedir-cobro.tsx");
     expect(pedir, "el formulario de cobro vuelve a pedir el destino").not.toMatch(
-      /id="(iban|direccion|titular)"/,
+      /id="(iban|direccion|titular|cuenta-[\w-]+)"/,
     );
+    expect(pedir, "el formulario de cobro pinta el de la cuenta").not.toMatch(/FormularioCuenta/);
     // Lo que manda es el id de un método guardado.
     expect(pedir).toMatch(/metodoPagoId/);
-    expect(codigo("metodos-de-cobro.tsx")).toMatch(/id="iban"/);
+    // La cuenta se teclea en el formulario de Wise (PCI), y solo lo pinta la lista de métodos.
+    expect(codigo("formulario-cuenta.tsx")).toMatch(/id="cuenta-pais"/);
+    expect(codigo("formulario-cuenta.tsx")).toMatch(/id="cuenta-titular"/);
+    expect(codigo("metodos-de-cobro.tsx")).toMatch(/<FormularioCuenta\b/);
   });
 });
 

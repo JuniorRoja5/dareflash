@@ -57,6 +57,7 @@ import { solicitarRetirada } from "../src/server/services/retirada";
 
 import { contrasenaFalsa } from "./helpers/valores-falsos";
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
+import { cuentaDeIban } from "./helpers/cuentas";
 
 const AHORA = new Date("2026-12-11T09:00:00.000Z");
 const HORA = 3_600_000;
@@ -178,7 +179,11 @@ function ibanDe(i: number): string {
 async function pedirCobro(userId: string) {
   const m = await guardarMetodoPago(prisma, {
     userId,
-    destino: { metodo: "BANK", iban: "ES9121000418450200051332", titular: "Marta Ruiz" },
+    cuenta: cuentaDeIban({
+      metodo: "BANK",
+      iban: "ES9121000418450200051332",
+      titular: "Marta Ruiz",
+    }),
   });
   if (!m.ok) throw new Error(`fixture: ${m.rechazo}`);
   return solicitarRetirada(prisma, {
@@ -241,7 +246,11 @@ describe("1 · después del borrado", () => {
     });
     const m = await guardarMetodoPago(prisma, {
       userId: ana,
-      destino: { metodo: "BANK", iban: "ES9121000418450200051332", titular: "Ana Ruiz" },
+      cuenta: cuentaDeIban({
+        metodo: "BANK",
+        iban: "ES9121000418450200051332",
+        titular: "Ana Ruiz",
+      }),
     });
     expect(m.ok).toBe(true);
     const huellasAntes = await prisma.ibanHuella.count();
@@ -456,7 +465,7 @@ describe("3 · dinero", () => {
       const saldos = await conSaldos(ana);
       const m = await guardarMetodoPago(prisma, {
         userId: ana,
-        destino: { metodo: "BANK", iban: ibanDe(i), titular: "Ana Ruiz" },
+        cuenta: cuentaDeIban({ metodo: "BANK", iban: ibanDe(i), titular: "Ana Ruiz" }),
       });
       if (!m.ok) throw new Error("fixture");
       const [b, w] = await Promise.all([

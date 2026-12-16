@@ -16,6 +16,7 @@ import {
   validarMotivoRechazo,
   type EstadoRetirada,
 } from "@/lib/retirada";
+import { identificadorDeCuenta, leerDatosCobro, titularDeDatos } from "@/lib/datos-cobro";
 import { nombreVerificadoEnUnaLinea } from "@/lib/titular-coincide";
 import { descifrarDatoDePago, descifrarNombreVerificado } from "@/server/security/cifrado-pagos";
 
@@ -446,9 +447,12 @@ export async function listarRetiradas(
  */
 function leerDestino(datosPago: string): { iban: string; titular: string } | null {
   try {
-    const d = JSON.parse(descifrarDatoDePago(datosPago)) as { iban?: unknown; titular?: unknown };
-    if (typeof d.iban !== "string" || typeof d.titular !== "string") return null;
-    return { iban: d.iban, titular: d.titular };
+    // Las dos formas (`leerDatosCobro`): el IBAN de antes o la cuenta de Wise (PCI), de la que sale
+    // su identificador (IBAN, CLABE o número de cuenta).
+    const d = leerDatosCobro(descifrarDatoDePago(datosPago));
+    if (!d) return null;
+    const iban = identificadorDeCuenta(d);
+    return iban ? { iban, titular: titularDeDatos(d) } : null;
   } catch {
     return null;
   }

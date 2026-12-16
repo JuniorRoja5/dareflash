@@ -83,6 +83,15 @@ export type RechazoDestino = "METODO_DESCONOCIDO" | "IBAN_INVALIDO" | "TITULAR_V
 const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/;
 
 /**
+ * ¿Tiene forma de IBAN? (país, dos dígitos de control y de 10 a 30 alfanuméricos, una vez quitados
+ * espacios y guiones). La usa también la cuenta de Wise (PCI): la regex de Wise para el IBAN es más
+ * floja (no exige los dígitos de control), y esta es la que ya garantizábamos.
+ */
+export function tieneFormaDeIban(iban: string): boolean {
+  return IBAN.test(normalizarIban(iban));
+}
+
+/**
  * Valida el destino del cobro. Es la puerta que impide guardar un IBAN que no puede recibir nada:
  * mal escrito aquí, el error se congela en todas las solicitudes futuras.
  *

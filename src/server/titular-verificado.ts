@@ -15,6 +15,7 @@
 import "server-only";
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { leerDatosCobro, titularDeDatos } from "@/lib/datos-cobro";
 import {
   coincideTitular,
   leerNombreVerificado,
@@ -45,16 +46,19 @@ export function compararTitular(
   return nombre ? coincideTitular(nombre, titular) : "REVISION";
 }
 
-/** El titular de un `datosPago` cifrado (el JSON de `serializarDestino`). */
+/** El titular de un `datosPago` cifrado, de cualquiera de sus dos formas (`leerDatosCobro`). */
 function titularDe(datosPago: string): string {
-  const v = JSON.parse(descifrarDatoDePago(datosPago)) as { titular?: unknown };
-  return typeof v.titular === "string" ? v.titular : "";
+  const d = leerDatosCobro(descifrarDatoDePago(datosPago));
+  return d ? titularDeDatos(d) : "";
 }
 
-/** El IBAN de un `datosPago` cifrado. */
+/**
+ * El IBAN de un `datosPago` cifrado. Solo lo usa el relleno de los métodos de antes de la PV4, que son
+ * todos de la forma antigua (IBAN y titular): la cuenta de Wise (PCI) nació con su huella.
+ */
 function ibanDe(datosPago: string): string {
-  const v = JSON.parse(descifrarDatoDePago(datosPago)) as { iban?: unknown };
-  return typeof v.iban === "string" ? v.iban : "";
+  const d = leerDatosCobro(descifrarDatoDePago(datosPago));
+  return d?.v === 1 ? d.iban : "";
 }
 
 /**

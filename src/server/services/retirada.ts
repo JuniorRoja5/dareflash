@@ -109,7 +109,14 @@ export async function solicitarRetirada(
   // │ Son las MISMAS dos lecturas de antes (el método y la fila de `User`), solo que dentro: cero    │
   // │ consultas nuevas.                                                                              │
   // └────────────────────────────────────────────────────────────────────────────────────────────────┘
-  let elegido: { metodo: string; datosPago: string; pista: string } | null = null;
+  let elegido: {
+    metodo: string;
+    datosPago: string;
+    pista: string;
+    pais: string | null;
+    moneda: string | null;
+    tipoCuenta: string | null;
+  } | null = null;
   let verificacionId: string | null = null;
 
   try {
@@ -142,6 +149,9 @@ export async function solicitarRetirada(
             verificacionId: true,
             titularRevisionDesde: true,
             ibanHuella: true,
+            pais: true,
+            moneda: true,
+            tipoCuenta: true,
           },
         });
         if (!metodo) throw new RechazoDentro({ rechazo: "METODO_NO_EXISTE", saldoCents: 0 });
@@ -172,7 +182,14 @@ export async function solicitarRetirada(
         const importe = evaluarImporte(input.importeCents, saldo);
         if (!importe.ok) throw new RechazoDentro({ rechazo: importe.motivo, saldoCents: saldo });
 
-        elegido = { metodo: metodo.metodo, datosPago: metodo.datosPago, pista: metodo.pista };
+        elegido = {
+          metodo: metodo.metodo,
+          datosPago: metodo.datosPago,
+          pista: metodo.pista,
+          pais: metodo.pais,
+          moneda: metodo.moneda,
+          tipoCuenta: metodo.tipoCuenta,
+        };
         verificacionId = exigida ? metodo.verificacionId : null;
       },
       trasAplicar: async (tx) => {
@@ -195,6 +212,10 @@ export async function solicitarRetirada(
             metodo: elegido.metodo,
             datosPago: elegido.datosPago,
             pista: elegido.pista,
+            // País del banco, moneda de cobro y tipo de cuenta de Wise (PCI): también copia.
+            paisCobro: elegido.pais,
+            monedaCobro: elegido.moneda,
+            tipoCuenta: elegido.tipoCuenta,
             // Contra qué aprobación estaba comprobado el titular al pedirla (PV4): también copia.
             verificacionId,
             idempotencyKey,

@@ -11,17 +11,11 @@ import { configIdentidad, puedeCobrar } from "@/server/identidad-verificada";
 import { comprobarTitular, type EstadoTitular } from "@/server/titular-verificado";
 import { ligarIban } from "./ligar-iban";
 import { conReintentos } from "./publicidad-cerrojos";
-import {
-  colaDelDestino,
-  serializarDestino,
-  validarDestino,
-  type DestinoRetirada,
-  type RechazoDestino,
-} from "@/lib/retirada";
+import { type DatosCuenta, identificadorDeCuenta, serializarDatosCuenta } from "@/lib/datos-cobro";
 import {
   cifradoDePagosDisponible,
   cifrarDatoDePago,
-  huellasIban,
+  huellasCuenta,
   pistaDeDestino,
 } from "@/server/security/cifrado-pagos";
 
@@ -38,6 +32,11 @@ import {
  * SE GUARDAN CIFRADOS, con la misma clave y el mismo formato que la retirada. Y como allí, falla
  * CERRADA: sin `PAGOS_SECRET` no se cifra, y sin cifrar no se guarda.
  *
+ * LA CUENTA LLEGA YA VALIDADA CONTRA WISE (PCI): la ruta la pasa antes por `prepararCuenta`, que
+ * pide los requisitos de verdad del banco y la moneda y valida contra ellos (y si Wise no responde,
+ * no llama aquí). Este servicio no habla con la red: una transacción con filas bloqueadas no puede
+ * quedarse esperando a un tercero.
+ *
  * NO HAY "EDITAR": se añade y se borra. Editar un método que ya se usó en una solicitud pendiente
  * invitaría a creer que esa solicitud cambia de destino, y no cambia —la retirada se queda con una
  * copia—. Añadir y borrar dice la verdad sin tener que explicarla.
@@ -47,7 +46,7 @@ import {
  * `IBAN_EN_OTRA_CUENTA` (PV4): esa cuenta bancaria ya está ligada, para siempre, a otra cuenta de
  * RevolFlash («un IBAN, una cuenta», `IbanHuella`).
  */
-export type RechazoMetodo = RechazoDestino | "SIN_CIFRADO" | "DEMASIADOS" | "IBAN_EN_OTRA_CUENTA";
+export type RechazoMetodo = "SIN_CIFRADO" | "DEMASIADOS" | "IBAN_EN_OTRA_CUENTA";
 
 /**
  * El resultado de guardar o reemplazar un método: o el id y cómo quedó el TITULAR (PV4: comprobado
@@ -117,11 +116,13 @@ async function deshaciendo(fn: () => Promise<ResultadoMetodo>): Promise<Resultad
  * Lo que se calcula FUERA de la transacción (CPU): el cifrado, la pista y las huellas (la actual y las
  * de las claves de huella retiradas, si las hay: ver `ligarIban`).
  */
-function prepararDestino(destino: DestinoRetirada) {
+function prepararDestino(cuenta: DatosCuenta) {
   return {
-    datosPago: cifrarDatoDePago(serializarDestino(destino)),
-    pista: pistaDeDestino(colaDelDestino(destino)),
-    huellas: huellasIban(destino.iban),
+    datosPago: cifrarDatoDePago(serializarDatosCuenta(cuenta)),
+    pista: pistaDeDestino(identificadorDeCuenta(cuenta)),
+    huellas: huellasCuenta(cuenta),
+    // En claro: no identifican a nadie y son lo que se lista sin descifrar (PCI).
+    columnas: { pais: cuenta.pais, moneda: cuenta.moneda, tipoCuenta: cuenta.tipo },
   };
 }
 
@@ -140,6 +141,15 @@ export interface MetodoPagoPropio {
    * de su documento (decisión del 8 dic), y el id de una verificación no le dice nada.
    */
   comprobacion: EstadoTitularVisible;
+  /** El país del banco, la moneda en que se recibe y el tipo de cuenta de Wise. `null` = de antes de Wise. */
+  pais: string | null;
+  moneda: string | null;
+  tipoCuenta: string | null;
+  /**
+   * ¿Tiene todo lo que hace falta para pagar desde Wise? Un método de antes de Wise (solo IBAN) no:
+   * le faltan la moneda de cobro y la dirección, y no se puede pedir un cobro con él hasta completarlo.
+   */
+  completo: boolean;
 }
 
 /**
@@ -148,17 +158,12 @@ export interface MetodoPagoPropio {
  */
 export async function guardarMetodoPago(
   db: PrismaClient,
-  input: { userId: string; destino: DestinoRetirada; ahora?: Date },
+  /** La cuenta YA VALIDADA contra Wise (`prepararCuenta`). */
+  input: { userId: string; cuenta: DatosCuenta; ahora?: Date },
 ): Promise<ResultadoMetodo> {
-  // LA FORMA ANTES QUE NADA MÁS, y aquí es donde de verdad importa: esta es la única pantalla en la que
-  // alguien escribe su IBAN. Si pasa de aquí mal escrito, el error se congela en todas las
-  // solicitudes futuras. Misma función que valida en el navegador: no pueden discrepar.
-  const forma = validarDestino(input.destino);
-  if (!forma.ok) return { ok: false, rechazo: forma.motivo };
-
   if (!cifradoDePagosDisponible()) return { ok: false, rechazo: "SIN_CIFRADO" };
   const ahora = input.ahora ?? new Date();
-  const { datosPago, pista, huellas } = prepararDestino(input.destino);
+  const { datosPago, pista, huellas, columnas } = prepararDestino(input.cuenta);
 
   // UNA TRANSACCIÓN con `User` bloqueado (PV4): la identidad, la huella, el tope y el alta. Todo lo que
   // RECHAZA va antes de la primera escritura, salvo la huella (ver `ligarIban`), que si es de otra
@@ -183,14 +188,15 @@ export async function guardarMetodoPago(
 
       // EL TITULAR contra el nombre verificado: el nombre se descifra y se compara DENTRO de
       // `compararTitular`, y de ahí sale una palabra, nunca el nombre.
-      const titular = comprobarTitular(usuario, input.destino.titular, ahora);
+      const titular = comprobarTitular(usuario, input.cuenta.titular, ahora);
       const fila = await tx.paymentMethod.create({
         data: {
           userId: input.userId,
-          metodo: input.destino.metodo,
+          metodo: "BANK",
           datosPago,
           pista,
           ibanHuella: ligado.huella,
+          ...columnas,
           ...titular.datos,
         },
         select: { id: true },
@@ -223,11 +229,15 @@ export async function misMetodosPago(
       titularRevisionDesde: true,
       // Solo para decidir el estado (sin huella no se cobra, PCK); no sale en el DTO.
       ibanHuella: true,
+      pais: true,
+      moneda: true,
+      tipoCuenta: true,
     },
   });
   const exigida = configIdentidad().exigida;
   return filas.map(({ verificacionId, titularRevisionDesde, ibanHuella, ...m }) => ({
     ...m,
+    completo: m.moneda !== null,
     comprobacion: estadoTitularVisible(
       { verificacionId, titularRevisionDesde, ibanHuella },
       identidadAprobadaId,
@@ -256,16 +266,14 @@ export async function misMetodosPago(
  */
 export async function reemplazarMetodoPago(
   db: PrismaClient,
-  input: { userId: string; metodoId: string; destino: DestinoRetirada; ahora?: Date },
+  input: { userId: string; metodoId: string; cuenta: DatosCuenta; ahora?: Date },
 ): Promise<ResultadoMetodo> {
-  const forma = validarDestino(input.destino);
-  if (!forma.ok) return { ok: false, rechazo: forma.motivo };
   if (!cifradoDePagosDisponible()) return { ok: false, rechazo: "SIN_CIFRADO" };
   const ahora = input.ahora ?? new Date();
 
   // Se cifra ANTES de abrir la transacción: así la transacción no se queda esperando a una operación
   // de CPU con filas tomadas.
-  const { datosPago, pista, huellas } = prepararDestino(input.destino);
+  const { datosPago, pista, huellas, columnas } = prepararDestino(input.cuenta);
 
   return deshaciendo(() =>
     db.$transaction(async (tx): Promise<ResultadoMetodo> => {
@@ -302,14 +310,15 @@ export async function reemplazarMetodoPago(
         await tx.paymentMethod.deleteMany({ where: { id: input.metodoId, userId: input.userId } });
       }
 
-      const titular = comprobarTitular(usuario, input.destino.titular, ahora);
+      const titular = comprobarTitular(usuario, input.cuenta.titular, ahora);
       const fila = await tx.paymentMethod.create({
         data: {
           userId: input.userId,
-          metodo: input.destino.metodo,
+          metodo: "BANK",
           datosPago,
           pista,
           ibanHuella: ligado.huella,
+          ...columnas,
           ...titular.datos,
         },
         select: { id: true },

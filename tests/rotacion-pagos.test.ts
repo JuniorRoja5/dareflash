@@ -27,6 +27,8 @@
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cuentaDeIban, cuerpoDeIban } from "./helpers/cuentas";
+import { levantarWiseFalso, type WiseFalso } from "./helpers/wise-falso";
 
 import type { PrismaClient } from "../src/generated/prisma/client";
 import type { DestinoRetirada } from "../src/lib/retirada";
@@ -69,6 +71,16 @@ vi.mock("@/server/auth/current-user", () => ({
   getCurrentUser: async () => (H.user.userId ? H.user : null),
 }));
 
+// PCI: la ruta valida la cuenta contra Wise antes de guardarla. Aquí, contra el Wise falso (respuestas
+// REALES guardadas en `tests/fixtures/wise`): la CI no llama a Wise.
+const WISE = vi.hoisted(() => ({
+  cliente: null as import("../src/server/services/wise").ClienteWise | null,
+}));
+vi.mock("@/server/services/wise", async (original) => ({
+  ...(await original<typeof import("../src/server/services/wise")>()),
+  clienteWise: () => WISE.cliente!,
+}));
+
 const { falso } = await import("./helpers/valores-falsos");
 const { POST: crearMetodo } = await import("../src/app/api/metodos-pago/route");
 const {
@@ -80,6 +92,8 @@ const {
 } = await import("../src/server/security/cifrado-pagos");
 const { serializarNombreVerificado } = await import("../src/lib/titular-coincide");
 const { compararTitular } = await import("../src/server/titular-verificado");
+const { identificadorDeCuenta, leerDatosCobro, titularDeDatos } =
+  await import("../src/lib/datos-cobro");
 const { guardarMetodoPago, borrarMetodoPago } = await import("../src/server/services/metodos-pago");
 const { solicitarRetirada } = await import("../src/server/services/retirada");
 const { buscarIbanLigado } = await import("../src/server/services/iban-panel");
@@ -125,6 +139,16 @@ let prisma: PrismaClient;
 let marta: string;
 let pedro: string;
 let metodos: string[];
+
+let wiseFalso: WiseFalso;
+beforeAll(async () => {
+  wiseFalso = await levantarWiseFalso();
+  const { crearClienteWise } = await vi.importActual<typeof import("../src/server/services/wise")>(
+    "../src/server/services/wise",
+  );
+  WISE.cliente = crearClienteWise({ base: wiseFalso.base });
+});
+afterAll(() => wiseFalso.cerrar());
 
 beforeAll(() => {
   prisma = createTestPrisma();
@@ -180,7 +204,7 @@ async function aprobar(userId: string, nombre: { nombre: string; apellidos: stri
 }
 
 async function metodo(userId: string, destino: DestinoRetirada): Promise<string> {
-  const r = await guardarMetodoPago(prisma, { userId, destino });
+  const r = await guardarMetodoPago(prisma, { userId, cuenta: cuentaDeIban(destino) });
   if (!r.ok) throw new Error(`la fixture: el método no entró (${r.rechazo})`);
   return r.id;
 }
@@ -229,7 +253,7 @@ const altaPorRuta = async (destino: DestinoRetirada) => {
     new Request("http://test/api/metodos-pago", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(destino),
+      body: JSON.stringify(cuerpoDeIban(destino)),
     }),
     undefined,
   );
@@ -245,10 +269,11 @@ describe("1 · durante la rotación (PAGOS_SECRET=K2, ANTERIOR=K1, HUELLA=K1)", 
     const antes = descifradosConAnterior();
     H.env = ROTANDO;
     const m = await prisma.paymentMethod.findUniqueOrThrow({ where: { id: metodos[0]! } });
-    expect(JSON.parse(descifrarDatoDePago(m.datosPago))).toMatchObject({
-      iban: IBAN_MARTA,
-      titular: TITULAR_MARTA,
-    });
+    const datos = leerDatosCobro(descifrarDatoDePago(m.datosPago));
+    expect(datos && [identificadorDeCuenta(datos), titularDeDatos(datos)]).toEqual([
+      IBAN_MARTA,
+      TITULAR_MARTA,
+    ]);
     const u = await prisma.user.findUniqueOrThrow({ where: { id: marta } });
     expect(compararTitular(u.nombreVerificadoCifrado, TITULAR_MARTA)).toBe("COINCIDE");
     // El panel: encuentra el IBAN de Marta y su cobro en curso (descifra la copia de la retirada).
@@ -287,7 +312,8 @@ describe("1 · durante la rotación (PAGOS_SECRET=K2, ANTERIOR=K1, HUELLA=K1)", 
     const nuevo = await metodo(marta, banco(IBAN_NUEVO, TITULAR_MARTA));
     H.env = { ...BASE, PAGOS_SECRET: K2 };
     const m = await prisma.paymentMethod.findUniqueOrThrow({ where: { id: nuevo } });
-    expect(JSON.parse(descifrarDatoDePago(m.datosPago)).iban).toBe(IBAN_NUEVO);
+    const datos = leerDatosCobro(descifrarDatoDePago(m.datosPago));
+    expect(datos && identificadorDeCuenta(datos)).toBe(IBAN_NUEVO);
   });
 });
 
@@ -504,7 +530,7 @@ describe("5 · la tabla de consultas de guardar un método", () => {
     H.env = env;
     const r = await guardarMetodoPago(contado, {
       userId: pedro,
-      destino: banco(iban, "Pedrusco López"),
+      cuenta: cuentaDeIban(banco(iban, "Pedrusco López")),
     });
     if (!r.ok) throw new Error(`no entró (${r.rechazo})`);
     return n;

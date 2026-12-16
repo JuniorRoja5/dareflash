@@ -1003,6 +1003,16 @@ model PaymentMethod {
   /// (`rellenarHuellasIban`: SQL no puede calcular un HMAC); hasta entonces es la cadena vacía.
   ibanHuella           String                 @db.Char(64)
 
+  /// ┌─ LA CUENTA SEGÚN WISE (PCI) ───────────────────────────────────────────────────────────────┐
+  /// │ El país del BANCO, la moneda en que se recibe y el tipo de cuenta de Wise (`iban`, `aba`,     │
+  /// │ `mexican`…), en claro porque no identifican a nadie y son lo que se lista sin descifrar. Los │
+  /// │ datos de la cuenta van cifrados en `datosPago`. NULL = un método de antes de Wise (solo IBAN) │
+  /// │ que hay que COMPLETAR (moneda y dirección) antes del próximo cobro.                           │
+  /// └───────────────────────────────────────────────────────────────────────────────────────────────┘
+  pais       String? @db.Char(2)
+  moneda     String? @db.Char(3)
+  tipoCuenta String? @db.VarChar(40)
+
   @@index([userId, createdAt, id])
   /// LOS TITULARES POR REVISAR del panel, por keyset: `WHERE titularRevisionDesde IS NOT NULL ORDER BY
   /// titularRevisionDesde, id`.
@@ -1110,6 +1120,12 @@ model Withdrawal {
   datosPago String @db.Text
   /// Lo NO sensible, para listar sin descifrar: los ultimos caracteres del destino.
   pista     String @db.VarChar(16)
+  /// La copia de país, moneda de cobro y tipo de cuenta de Wise del método al pedirla (PCI), para
+  /// listar sin descifrar. NULL = pedida con un método de antes de Wise: le falta la moneda y la
+  /// dirección (el panel lo dice).
+  paisCobro   String? @db.Char(2)
+  monedaCobro String? @db.Char(3)
+  tipoCuenta  String? @db.VarChar(40)
 
   /// Del intento del usuario, para que un doble envio del formulario no pida dos veces.
   idempotencyKey String    @unique

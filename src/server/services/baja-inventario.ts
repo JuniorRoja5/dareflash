@@ -240,7 +240,7 @@ export const INVENTARIO: Record<string, TablaInventario> = {
   PaymentMethod: {
     filas: "se BORRAN: el IBAN cifrado y su titular desaparecen",
     columnas: todas(
-      "id userId metodo datosPago pista createdAt verificacionId titularRevisionDesde ibanHuella",
+      "id userId metodo datosPago pista createdAt verificacionId titularRevisionDesde ibanHuella pais moneda tipoCuenta",
       borra("la fila"),
     ),
   },
@@ -285,6 +285,12 @@ export const INVENTARIO: Record<string, TablaInventario> = {
         "a dónde se pagó (cifrado): obligación contable y de prevención de blanqueo sobre un pago hecho",
       ),
       pista: conserva("los últimos caracteres del destino, con la retirada"),
+      // PCI: el país del banco, la moneda en que se recibió y el tipo de cuenta de Wise; parte de «a
+      // dónde se pagó», como `datosPago`, pero sin identificar la cuenta.
+      ...todas(
+        "paisCobro monedaCobro tipoCuenta",
+        conserva("a qué país y en qué moneda se pagó, con la retirada"),
+      ),
       motivoRechazoTexto: conserva("lo escribe el equipo al rechazar: es su traza"),
       procesadaPorId: conserva("quién del equipo la procesó"),
       // PQA-1: la referencia del banco que escribe el equipo al pagarla; identifica la transferencia,

@@ -152,7 +152,9 @@ const monedero = async () =>
 const apartado = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-estado-identidad]");
 const avisoPrevio = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-aviso-previo-cobro]");
 /** Lo que lleva a escribir un IBAN o a pedir el cobro. */
-const inputIban = (c: HTMLElement) => c.querySelector("input#iban");
+/** El formulario de la cuenta (PCI): su caja, que se pinta antes de que lleguen los países de Wise. */
+const inputIban = (c: HTMLElement) =>
+  c.querySelector(`[role="group"][aria-label="${es.cobros.formAria_anadir}"]`);
 const botonAnadir = (c: HTMLElement) =>
   [...c.querySelectorAll("button")].find((b) => b.textContent === es.cobros.anadir);
 const botonReemplazar = (c: HTMLElement) =>

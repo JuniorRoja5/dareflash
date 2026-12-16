@@ -993,6 +993,26 @@ export const en = conMarcasConocidas({
       "We've paused this payout while we review the activity on the account. Write to us at {soporte} and we'll look into it with you.",
     rechazo_OTRO: "We couldn't complete this payout.",
     rechazoDesconocido: "We couldn't complete this payout.",
+    wiseExplica:
+      "We pay prizes in US dollars through Wise. You can receive them in your bank's currency: Wise converts at the day's rate. We pay the fee.",
+    cargandoFormulario: "Loading your bank's form…",
+    errorCargarFormulario: "We can't load your bank's form right now. Try again in a few minutes.",
+    paisBanco: "Country of your bank",
+    elegir: "Choose an option",
+    monedaCobro: "Currency you want to receive",
+    monedaUnica: "You'll receive it in {moneda}.",
+    tipoCuenta: "Account type",
+    monedaSinTipos: "Wise can't send this currency to a personal account. Choose another one.",
+    tuDireccion: "Your address",
+    direccion_pais: "Country",
+    direccion_ciudad: "City",
+    direccion_calle: "Address",
+    direccion_cp: "Postcode",
+    direccion_estado: "State or province",
+    campo_FALTA: "This is missing.",
+    campo_FORMATO: "Check this: it isn't in the format your bank asks for.",
+    campo_LARGO: "Check this: it isn't the length your bank asks for.",
+    campo_VALOR: "Choose one of the options.",
   },
 
   vip: {
@@ -2066,6 +2086,14 @@ export const en = conMarcasConocidas({
     metodoPagoDesconocido:
       "You can only get paid to a bank account: add its IBAN and the account holder.",
     noHemosPodidoGuardarMetodo: "We couldn't save that method.",
+    iniciaSesionParaCobrar: "Sign in to set up where you get paid.",
+    wiseNoDisponible: "We can't load your bank's form right now. Try again in a few minutes.",
+    cuentaCampos: "Check these account details: {campos}.",
+    cuentaMonedaNoDisponible:
+      "That currency can't be received by a bank in that country. Choose another one.",
+    cuentaTipoNoDisponible:
+      "That account type is no longer available for that currency. Choose it again.",
+    cuentaPaisNoValido: "Choose your bank's country.",
     perfilNombreCorto: "The name is too short.",
     perfilNombreLargo: "The name is too long.",
     perfilNombreCaracteres: "The name has characters that aren't allowed.",

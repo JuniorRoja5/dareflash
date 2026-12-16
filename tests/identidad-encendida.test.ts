@@ -19,6 +19,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cuerpoDeIban } from "./helpers/cuentas";
+import { levantarWiseFalso, type WiseFalso } from "./helpers/wise-falso";
 
 import { VERIFICACION_IDENTIDAD_EXIGIDA } from "../src/config/constants";
 import type { PrismaClient } from "../src/generated/prisma/client";
@@ -82,6 +84,16 @@ vi.mock("@/server/services/bunny", async (original) => ({
   }),
 }));
 
+// PCI: la ruta valida la cuenta contra Wise antes de guardarla. Aquí, contra el Wise falso (respuestas
+// REALES guardadas en `tests/fixtures/wise`): la CI no llama a Wise.
+const WISE = vi.hoisted(() => ({
+  cliente: null as import("../src/server/services/wise").ClienteWise | null,
+}));
+vi.mock("@/server/services/wise", async (original) => ({
+  ...(await original<typeof import("../src/server/services/wise")>()),
+  clienteWise: () => WISE.cliente!,
+}));
+
 const { POST: subir } = await import("../src/app/api/videos/upload-credential/route");
 const { POST: crearMetodo } = await import("../src/app/api/metodos-pago/route");
 const { PUT: reemplazarMetodo } = await import("../src/app/api/metodos-pago/[id]/route");
@@ -95,6 +107,16 @@ const IBAN_OK = "ES9121000418450200051332";
 const IBAN_OTRO = "DE89370400440532013000";
 
 let prisma: PrismaClient;
+let wiseFalso: WiseFalso;
+beforeAll(async () => {
+  wiseFalso = await levantarWiseFalso();
+  const { crearClienteWise } = await vi.importActual<typeof import("../src/server/services/wise")>(
+    "../src/server/services/wise",
+  );
+  WISE.cliente = crearClienteWise({ base: wiseFalso.base });
+});
+afterAll(() => wiseFalso.cerrar());
+
 beforeAll(() => {
   prisma = createTestPrisma();
   H.prisma = prisma;
@@ -139,7 +161,7 @@ async function reto() {
 
 const subida = (cuerpo: unknown) =>
   subir(json("/api/videos/upload-credential", "POST", cuerpo), undefined);
-const banco = (iban = IBAN_OK) => ({ metodo: "BANK", iban, titular: "Marta Ruiz" });
+const banco = (iban = IBAN_OK) => cuerpoDeIban({ iban, titular: "Marta Ruiz" });
 const metodo = (cuerpo: unknown) =>
   crearMetodo(json("/api/metodos-pago", "POST", cuerpo), undefined);
 const reemplazo = (id: string, cuerpo: unknown) =>
