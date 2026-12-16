@@ -5,6 +5,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { csvDocumento } from "@/lib/csv";
 import { centimosAImporte } from "@/lib/dinero";
 import type { RangoExport } from "@/lib/rango-export";
+import { leerDatosCobro, paisYMoneda, titularDeDatos, type DatosCobro } from "@/lib/datos-cobro";
 import { descifrarDatoDePago } from "@/server/security/cifrado-pagos";
 import { rellenadorDeSoporte } from "@/server/soporte";
 
@@ -13,18 +14,18 @@ import { ACCION_AJUSTE_SALDO } from "./monedero-admin";
 /**
  * EXPORTAR EL DINERO A CSV — para cuadrar contabilidad fuera.
  *
- * ┌─ ESTE FICHERO SACA IBANES Y DIRECCIONES EN CLARO, Y ESO ES LA DECISIÓN ───────────────────────┐
- * │ Un CSV de retiradas sin el destino no sirve para conciliar con el extracto del banco: habría  │
- * │ que volver al panel fila a fila. Así que el destino va COMPLETO, decidido a propósito, y con  │
- * │ las barandillas que corresponden a sacar PII financiera de la base de datos:                  │
+ * ┌─ EL DESTINO VA COMO PAÍS, MONEDA Y PISTA; NUNCA EL IDENTIFICADOR ENTERO (PCI) ───────────────┐
+ * │ Hasta la PCI este fichero sacaba el IBAN en claro «para conciliar». Pero conciliar con el     │
+ * │ extracto no exige el número: el importe, la fecha, el país, la moneda y los cuatro últimos     │
+ * │ (los mismos que ve la persona y que imprime el banco) identifican la transferencia. Un CSV se │
+ * │ descarga, se reenvía y se olvida en una carpeta: con cien IBAN dentro es la fuga que nadie    │
+ * │ recuerda haber creado. Así que salen `pais`, `moneda_cobro` y `cuenta` («····1332»), y el      │
+ * │ TITULAR solo si la cuenta sigue existiendo. Una cuenta borrada se escribe «Cuenta eliminada», │
+ * │ nunca su sello `del_…` (es un identificador interno, no un nombre).                            │
  * │                                                                                               │
- * │   · SOLO ADMIN (lo decide la ruta, derivado de `secciones.ts`);                               │
- * │   · CADA EXPORTACIÓN SE AUDITA —quién, qué y cuántas filas—, porque un fichero con cien       │
- * │     IBANes que sale de aquí tiene que poder rastrearse hasta la persona que lo pidió;         │
- * │   · SE DESCIFRA AL VUELO Y SOLO AQUÍ: el texto en claro vive en memoria el tiempo de construir │
- * │     la cadena y no entra en ningún DTO, ningún log ni ningún `AuditLog`;                      │
- * │   · NO SE ESCRIBE EN DISCO: la ruta devuelve la cadena y se acabó. Un CSV olvidado en /tmp es │
- * │     la fuga que nadie recuerda haber creado.                                                   │
+ * │ Las barandillas de siempre siguen: SOLO ADMIN (la ruta, desde `secciones.ts`), CADA            │
+ * │ EXPORTACIÓN SE AUDITA (quién, qué y cuántas filas), se descifra al vuelo y solo aquí (para el  │
+ * │ titular y el país de un IBAN antiguo), y NO SE ESCRIBE EN DISCO.                               │
  * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  * SIN PAGINAR, a diferencia de las vistas: una exportación partida en páginas no cuadra nada. Lleva
@@ -59,18 +60,35 @@ export interface Exportacion {
   truncada: boolean;
 }
 
-/** El destino, en una sola celda y legible por una persona que va a copiarlo a un banco. */
-function destinoLegible(datosPago: string): string {
+/** Lo que una cuenta borrada pone en la columna del usuario, en vez de su sello `del_…`. */
+export const CUENTA_ELIMINADA = "Cuenta eliminada";
+
+/** Lo que dice una celda cuyo dato no se puede descifrar. Sin el valor ni el error. */
+const ILEGIBLE = "(no se ha podido descifrar)";
+
+/** El destino descifrado (las dos formas, `leerDatosCobro`), o `null` si no se puede leer. */
+function leerDestino(datosPago: string): DatosCobro | null {
   try {
-    const d = JSON.parse(descifrarDatoDePago(datosPago)) as Record<string, string>;
-    // Las claves son las que escribió `serializarDestino`: iban y titular.
-    return Object.entries(d)
-      .map(([k, v]) => `${k}: ${v}`)
-      .join(" | ");
+    return leerDatosCobro(descifrarDatoDePago(datosPago));
   } catch {
-    // NO se filtra el valor ni el error: lo que hace falta saber es que esa fila hay que mirarla.
-    return "(no se ha podido descifrar)";
+    return null;
   }
+}
+
+/** El @ de cada usuario para el CSV, o `null` si la cuenta se borró o ya no está. */
+async function nombresParaCsv(
+  db: PrismaClient,
+  ids: string[],
+): Promise<(id: string | null) => string | null> {
+  const usuarios = await db.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, username: true, deletedAt: true },
+  });
+  const porId = new Map(usuarios.map((u) => [u.id, u]));
+  return (id) => {
+    const u = id ? porId.get(id) : undefined;
+    return u && u.deletedAt === null ? u.username : null;
+  };
 }
 
 /**
@@ -93,6 +111,7 @@ export async function exportarRetiradas(
       status: true,
       metodo: true,
       datosPago: true,
+      pista: true,
       createdAt: true,
       procesadaEn: true,
       motivoRechazo: true,
@@ -103,11 +122,10 @@ export async function exportarRetiradas(
   const truncada = filas.length > EXPORT_TOPE;
   const pagina = truncada ? filas.slice(0, EXPORT_TOPE) : filas;
 
-  const usuarios = await db.user.findMany({
-    where: { id: { in: pagina.map((f) => f.userId) } },
-    select: { id: true, username: true },
-  });
-  const porId = new Map(usuarios.map((u) => [u.id, u.username]));
+  const nombre = await nombresParaCsv(
+    db,
+    pagina.map((f) => f.userId),
+  );
   // El motivo con la dirección de soporte escrita, como lo leyó la persona (`{soporte}`, ver
   // `lib/soporte`). Sin motivo (null), sigue siendo null.
   const rellenar = await rellenadorDeSoporte();
@@ -120,27 +138,41 @@ export async function exportarRetiradas(
       "importe",
       "moneda",
       "metodo",
-      "destino",
+      "pais",
+      "moneda_cobro",
+      "cuenta",
+      "titular",
       "estado",
       "solicitada",
       "procesada",
       "motivo_rechazo",
     ],
-    pagina.map((f) => [
-      f.id,
-      porId.get(f.userId) ?? "(cuenta borrada)",
-      centimosAImporte(f.amountCents),
-      f.currency,
-      f.metodo,
-      destinoLegible(f.datosPago),
-      f.status,
-      f.createdAt.toISOString(),
-      f.procesadaEn?.toISOString() ?? null,
-      // El motivo, como lo lee la persona: la clave no le dice nada a quien cuadra las cuentas.
-      f.motivoRechazo === "OTRO"
-        ? f.motivoRechazoTexto
-        : fraseConSoporte(FRASE_RECHAZO[f.motivoRechazo as MotivoRechazo] ?? f.motivoRechazo),
-    ]),
+    pagina.map((f) => {
+      const usuario = nombre(f.userId);
+      const cuentaBorrada = usuario === null;
+      const datos = leerDestino(f.datosPago);
+      const donde = datos ? paisYMoneda(datos) : null;
+      return [
+        f.id,
+        usuario ?? CUENTA_ELIMINADA,
+        centimosAImporte(f.amountCents),
+        f.currency,
+        f.metodo,
+        donde?.pais ?? null,
+        donde?.moneda ?? null,
+        // La pista no necesita descifrar nada: es la columna que ya lo guarda.
+        `····${f.pista}`,
+        // El titular, solo si la cuenta existe. De una borrada no sale ni el nombre escrito.
+        cuentaBorrada ? null : datos ? titularDeDatos(datos) : ILEGIBLE,
+        f.status,
+        f.createdAt.toISOString(),
+        f.procesadaEn?.toISOString() ?? null,
+        // El motivo, como lo lee la persona: la clave no le dice nada a quien cuadra las cuentas.
+        f.motivoRechazo === "OTRO"
+          ? f.motivoRechazoTexto
+          : fraseConSoporte(FRASE_RECHAZO[f.motivoRechazo as MotivoRechazo] ?? f.motivoRechazo),
+      ];
+    }),
   );
 
   return { csv, filas: pagina.length, truncada };
@@ -159,11 +191,7 @@ export async function exportarAjustes(db: PrismaClient, rango: RangoExport): Pro
   const pagina = truncada ? filas.slice(0, EXPORT_TOPE) : filas;
 
   const ids = [...new Set(pagina.flatMap((f) => [f.actorId, f.targetId].filter(Boolean)))];
-  const usuarios = await db.user.findMany({
-    where: { id: { in: ids as string[] } },
-    select: { id: true, username: true },
-  });
-  const porId = new Map(usuarios.map((u) => [u.id, u.username]));
+  const nombre = await nombresParaCsv(db, ids as string[]);
 
   const meta = (m: unknown, k: string): unknown =>
     typeof m === "object" && m !== null ? (m as Record<string, unknown>)[k] : undefined;
@@ -177,8 +205,8 @@ export async function exportarAjustes(db: PrismaClient, rango: RangoExport): Pro
       const nota = meta(f.metadata, "nota");
       return [
         f.id,
-        (f.actorId && porId.get(f.actorId)) ?? "(cuenta borrada)",
-        (f.targetId && porId.get(f.targetId)) ?? "(cuenta borrada)",
+        nombre(f.actorId) ?? CUENTA_ELIMINADA,
+        nombre(f.targetId) ?? CUENTA_ELIMINADA,
         // Vacío y no 0 si el dato no está: un 0 en una columna de dinero se suma.
         typeof delta === "number" ? centimosAImporte(delta) : null,
         typeof antes === "number" ? centimosAImporte(antes) : null,

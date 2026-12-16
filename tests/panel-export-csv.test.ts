@@ -1,22 +1,23 @@
 /**
- * LA EXPORTACIÓN A CSV — la única puerta por la que un IBAN sale del servidor en un fichero.
+ * LA EXPORTACIÓN A CSV — datos de pago que salen del servidor en un fichero.
  *
  * ┌─ POR QUÉ ESTE FICHERO ES EL MÁS ESTRICTO DE LA PIEZA ────────────────────────────────────────┐
- * │ El CSV de retiradas lleva el destino EN CLARO, decidido a propósito: sin él no se concilia    │
- * │ con el extracto del banco. Eso convierte esta ruta en la que más daño hace si se abre de más, │
- * │ así que lo que se fija no es que funcione: es quién NO pasa y qué queda escrito cuando pasa.  │
+ * │ Un CSV se descarga, se reenvía y se olvida. Desde la PCI el de retiradas lleva el destino     │
+ * │ como PAÍS, MONEDA y PISTA («····1332»), nunca el identificador entero (IBAN, CLABE, número de │
+ * │ cuenta), y el titular solo si la cuenta existe; una borrada es «Cuenta eliminada», nunca su   │
+ * │ sello `del_…`. Lo que se fija no es que funcione: es quién NO pasa, qué NO sale y qué queda   │
+ * │ escrito cuando pasa.                                                                          │
  * └───────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  *  - SOLO ADMIN. Un moderador y un usuario, 403 — y sin fichero.
  *  - CADA EXPORTACIÓN DEJA SU LÍNEA en el `AuditLog`, con qué y cuántas filas. Un fichero con cien
  *    IBANes tiene que poder rastrearse hasta la persona que lo pidió.
- *  - EL DESTINO VA COMPLETO Y DESCIFRADO, y solo en el CSV: ni en la traza, ni en la respuesta de
- *    ninguna otra ruta.
+ *  - NINGÚN IDENTIFICADOR COMPLETO en el fichero, de ninguna forma de cuenta; ni en la traza.
  *  - EL ESCAPADO AGUANTA una coma y una comilla en un nombre o en un motivo.
  *
  * Para romperlo a propósito: quitar el `requireRole` (rojo), escribir la traza después de la
- * respuesta (rojo: el caso del 403 que no debe dejar línea), o meter el destino en el `metadata`
- * del AuditLog (rojo).
+ * respuesta (rojo: el caso del 403 que no debe dejar línea), meter el destino en el `metadata`
+ * del AuditLog (rojo), o volver a escribir el identificador en vez de la pista (rojo).
  */
 import { falso } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -97,6 +98,7 @@ const pedir = (cuerpo: unknown): Promise<Response> => {
   );
 };
 
+/** Una retirada con un IBAN de antes de Wise (v1), como las dejó la migración. */
 async function unaRetirada(): Promise<void> {
   await prisma.withdrawal.create({
     data: {
@@ -109,6 +111,38 @@ async function unaRetirada(): Promise<void> {
       datosPago: cifrarDatoDePago(JSON.stringify({ iban: IBAN, titular: TITULAR })),
       pista: "1332",
       idempotencyKey: "k-1",
+    },
+  });
+}
+
+/** Una con una cuenta de Wise de México (CLABE), con la forma que deja `prepararCuenta`. */
+const CLABE = "032180000118359719";
+async function unaRetiradaMx(): Promise<void> {
+  await prisma.withdrawal.create({
+    data: {
+      id: "w-mx",
+      userId: duenyo,
+      amountCents: 6000,
+      currency: "USD",
+      status: "PAID",
+      metodo: "BANK",
+      datosPago: cifrarDatoDePago(
+        JSON.stringify({
+          v: 2,
+          pais: "MX",
+          moneda: "MXN",
+          tipo: "mexican",
+          tituloTipo: "CLABE",
+          campos: [{ clave: "clabe", etiqueta: "CLABE", valor: CLABE }],
+          direccion: [{ clave: "address.city", etiqueta: "Ciudad", valor: "Monterrey" }],
+          titular: "Marta Ruiz",
+        }),
+      ),
+      pista: CLABE.slice(-4),
+      paisCobro: "MX",
+      monedaCobro: "MXN",
+      tipoCuenta: "mexican",
+      idempotencyKey: "k-mx",
     },
   });
 }
@@ -162,13 +196,36 @@ describe("quién puede exportar", () => {
 });
 
 describe("el CSV de retiradas", () => {
-  it("lleva el destino COMPLETO y descifrado: es para cuadrar con el banco", async () => {
+  it("lleva país, moneda y pista, NUNCA el identificador completo (PCI)", async () => {
     await unaRetirada();
+    await unaRetiradaMx();
     const csv = await (await pedir({ tipo: "retiradas" })).text();
 
-    expect(csv, "el IBAN no está: así no se concilia nada").toContain(IBAN);
-    expect(csv).toContain("la_cobradora");
+    expect(csv, "el IBAN completo está en el CSV").not.toContain(IBAN);
+    expect(csv).not.toContain("2100 0418");
+    expect(csv, "la CLABE completa está en el CSV").not.toContain(CLABE);
+    expect(csv, "sale la dirección").not.toContain("Monterrey");
     expect(csv, "sigue cifrado").not.toContain("v1:");
+    const lineas = csv.trim().split("\r\n");
+    expect(lineas[0]).toContain("pais,moneda_cobro,cuenta,titular");
+    // El IBAN antiguo: su país sale del IBAN y no tiene moneda de cobro.
+    expect(lineas.find((l) => l.startsWith("w-1,"))).toContain(",ES,,····1332,");
+    expect(lineas.find((l) => l.startsWith("w-mx,"))).toContain(",MX,MXN,····9719,Marta Ruiz,");
+    expect(csv).toContain("la_cobradora");
+  });
+
+  it("una cuenta borrada: «Cuenta eliminada», sin su sello ni el titular escrito", async () => {
+    await unaRetirada();
+    await prisma.user.update({
+      where: { id: duenyo },
+      data: { deletedAt: new Date(), username: "del_csvcuenta", displayName: null, email: null },
+    });
+    const csv = await (await pedir({ tipo: "retiradas" })).text();
+
+    expect(csv).toContain("Cuenta eliminada");
+    expect(csv, "el sello de la baja está en el CSV").not.toContain("del_csvcuenta");
+    expect(csv, "el titular de una cuenta borrada está en el CSV").not.toContain("la jefa");
+    expect(csv).toContain("····1332");
   });
 
   it("y el escapado aguanta una coma y una comilla en el nombre", async () => {
@@ -196,7 +253,7 @@ describe("el CSV de retiradas", () => {
 
   it("sin retiradas devuelve la cabecera, no un fichero roto", async () => {
     const csv = await (await pedir({ tipo: "retiradas" })).text();
-    expect(csv).toContain("destino");
+    expect(csv).toContain("cuenta");
     expect(csv.trim().split("\r\n")).toHaveLength(1);
   });
 });
@@ -218,6 +275,17 @@ describe("el CSV de ajustes", () => {
     const lineas = csv.trim().split("\r\n");
     expect(lineas).toHaveLength(2);
     expect(contarCampos(lineas[1]!)).toBe(contarCampos(lineas[0]!));
+  });
+
+  it("a una cuenta borrada: «Cuenta eliminada», sin su sello", async () => {
+    await unAjuste("ajuste antes de la baja");
+    await prisma.user.update({
+      where: { id: duenyo },
+      data: { deletedAt: new Date(), username: "del_csvajuste", displayName: null, email: null },
+    });
+    const csv = await (await pedir({ tipo: "ajustes" })).text();
+    expect(csv).toContain("la_admin,Cuenta eliminada,");
+    expect(csv).not.toContain("del_csvajuste");
   });
 
   it("NO lleva datos de pago: un ajuste no tiene destino", async () => {

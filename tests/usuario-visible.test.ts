@@ -167,8 +167,8 @@ const PRIVADAS: Record<string, string> = {
   "src/server/services/metodos-pago.ts#bloquearUsuario": "la propia sesión",
   "src/server/services/monedero-admin.ts#listarAjustesMonedero": "panel",
   "src/server/services/monedero-admin.ts#fichaMonedero": "panel",
-  "src/server/services/monedero-export.ts#exportarRetiradas": "panel",
-  "src/server/services/monedero-export.ts#exportarAjustes": "panel",
+  // PCI: los dos CSV leen los nombres por `nombresParaCsv` (una cuenta borrada es «Cuenta eliminada»).
+  "src/server/services/monedero-export.ts#nombresParaCsv": "panel",
   "src/server/services/ocultado-automatico.ts#repartirAvisoAutoOculto": "interno (al equipo)",
   "src/server/services/panel-metricas.ts#metricasPanel": "panel",
   "src/server/services/panel-metricas.ts#metricasDinero": "panel",
