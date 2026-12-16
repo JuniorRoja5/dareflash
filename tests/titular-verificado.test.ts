@@ -28,6 +28,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import type { PrismaClient } from "../src/generated/prisma/client";
 import type { DestinoRetirada } from "../src/lib/retirada";
+import type { DatosCuenta } from "../src/lib/datos-cobro";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 import { cuentaDeIban } from "./helpers/cuentas";
@@ -302,6 +303,34 @@ describe("4 · la retirada exige el titular comprobado con la aprobación de AHO
     });
     expect((await pedir(ana, m.id)).rechazo).toBe("TITULAR_SIN_COMPROBAR");
     expect(await saldo(ana)).toBe(20_000);
+  });
+
+  it("una cuenta de Wise que NO es IBAN (una CLABE): titular distinto → revisión y sin cobro (PCI)", async () => {
+    await aprobar(ana);
+    await conSaldo(ana, 20_000);
+    const clabe = (titular: string): DatosCuenta => ({
+      v: 2,
+      pais: "MX",
+      moneda: "MXN",
+      tipo: "mexican",
+      tituloTipo: "CLABE",
+      campos: [{ clave: "clabe", etiqueta: "CLABE", valor: "032180000118359719" }],
+      direccion: [{ clave: "address.city", etiqueta: "Ciudad", valor: "Monterrey" }],
+      titular,
+    });
+    const distinto = await guardarMetodoPago(prisma, { userId: ana, cuenta: clabe("Pedro López") });
+    expect(distinto.ok && distinto.titular).toBe("REVISION");
+    if (!distinto.ok) throw new Error(distinto.rechazo);
+    expect((await pedir(ana, distinto.id)).rechazo).toBe("TITULAR_SIN_COMPROBAR");
+    expect(await saldo(ana)).toBe(20_000);
+    expect(await prisma.withdrawal.count()).toBe(0);
+
+    // Control: la misma cuenta con el titular del documento, cobra.
+    await borrarMetodoPago(prisma, { userId: ana, metodoId: distinto.id });
+    const igual = await guardarMetodoPago(prisma, { userId: ana, cuenta: clabe("Marta Ruiz") });
+    expect(igual.ok && igual.titular).toBe("COINCIDE");
+    if (!igual.ok) throw new Error(igual.rechazo);
+    expect((await pedir(ana, igual.id)).ok).toBe(true);
   });
 
   it("todo se lee DENTRO de la transacción: el cliente raíz no toca ni el método ni el User", async () => {
