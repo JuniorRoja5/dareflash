@@ -25,6 +25,7 @@ import { AJUSTE_NOTA_MAX, MARGEN_METODO_ILEGIBLE_MS } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { Idioma } from "@/lib/formato";
 import { avisoTitularRevisado } from "@/lib/notificaciones";
+import { aliasParaPanel, esCuentaViva } from "@/lib/cuenta-eliminada";
 import { leerDatosCobro, titularDeDatos } from "@/lib/datos-cobro";
 import { nombreVerificadoEnUnaLinea } from "@/lib/titular-coincide";
 import type { Db } from "@/server/db/types";
@@ -60,7 +61,8 @@ export function contarMetodosIlegibles(db: Db, ahora: Date): Promise<number> {
 export interface TitularPorRevisar {
   id: string;
   userId: string;
-  username: string;
+  /** Su @, o `null` si la cuenta se borró o ya no está: se pinta «Cuenta eliminada», nunca `del_…`. */
+  username: string | null;
   displayName: string | null;
   /** El nombre del documento, en una línea. `null` si la cuenta no tiene identidad aprobada. */
   nombreVerificado: string | null;
@@ -115,7 +117,13 @@ export async function listarTitularesPorRevisar(
   const [usuarios, ligados] = await Promise.all([
     db.user.findMany({
       where: { id: { in: [...new Set(pagina.map((f) => f.userId))] } },
-      select: { id: true, username: true, displayName: true, nombreVerificadoCifrado: true },
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        deletedAt: true,
+        nombreVerificadoCifrado: true,
+      },
     }),
     db.ibanHuella.findMany({
       where: { huella: { in: pagina.map((f) => f.ibanHuella).filter((h) => h !== "") } },
@@ -126,11 +134,14 @@ export async function listarTitularesPorRevisar(
   const dueno = new Map(ligados.map((l) => [l.huella, l.userId]));
 
   const items = pagina.map((f): TitularPorRevisar => {
-    const u = porId.get(f.userId);
+    // Una cuenta borrada no se nombra (la regla, en `lib/cuenta-eliminada`): ni su sello `del_…`
+    // ni lo que quede de ella. Su método no cobra nunca: se ve que está, pero no de quién era.
+    const fila = porId.get(f.userId);
+    const u = esCuentaViva(fila) ? fila : undefined;
     return {
       id: f.id,
       userId: f.userId,
-      username: u?.username ?? "(cuenta borrada)",
+      username: aliasParaPanel(fila),
       displayName: u?.displayName ?? null,
       nombreVerificado: u?.nombreVerificadoCifrado
         ? descifrarOAviso(() =>

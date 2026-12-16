@@ -184,6 +184,19 @@ describe("F1 · la lista y el contador", () => {
     });
     expect(await contarTitularesPorRevisar(prisma)).toBe(lista.items.length);
   });
+
+  it("una cuenta BORRADA no se nombra: ni su sello del_…, ni su nombre, ni el del documento", async () => {
+    // El borrado de verdad quita también el método; esto es la fila que se cruza con él (o la de
+    // una cuenta que ya no está): la lista no puede convertir el sello en un usuario.
+    const id = await pendiente();
+    await prisma.user.update({
+      where: { id: marta },
+      data: { username: "del_0123456789abcdef", deletedAt: new Date() },
+    });
+    const [item] = (await listarTitularesPorRevisar(prisma)).items;
+    expect(item).toMatchObject({ id, username: null, displayName: null, nombreVerificado: null });
+    expect(JSON.stringify(item)).not.toContain("del_");
+  });
 });
 
 describe("F1 · aprobar y rechazar", () => {

@@ -2,6 +2,7 @@ import "server-only";
 
 import { FRASE_RECHAZO, type MotivoRechazo } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { CUENTA_ELIMINADA, aliasParaPanel } from "@/lib/cuenta-eliminada";
 import { csvDocumento } from "@/lib/csv";
 import { centimosAImporte } from "@/lib/dinero";
 import type { RangoExport } from "@/lib/rango-export";
@@ -60,9 +61,6 @@ export interface Exportacion {
   truncada: boolean;
 }
 
-/** Lo que una cuenta borrada pone en la columna del usuario, en vez de su sello `del_…`. */
-export const CUENTA_ELIMINADA = "Cuenta eliminada";
-
 /** Lo que dice una celda cuyo dato no se puede descifrar. Sin el valor ni el error. */
 const ILEGIBLE = "(no se ha podido descifrar)";
 
@@ -85,10 +83,7 @@ async function nombresParaCsv(
     select: { id: true, username: true, deletedAt: true },
   });
   const porId = new Map(usuarios.map((u) => [u.id, u]));
-  return (id) => {
-    const u = id ? porId.get(id) : undefined;
-    return u && u.deletedAt === null ? u.username : null;
-  };
+  return (id) => aliasParaPanel(id ? porId.get(id) : undefined);
 }
 
 /**

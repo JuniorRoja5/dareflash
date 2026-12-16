@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { comisionCents, totalSponsorCents } from "@/lib/comision";
 import { csvDocumento } from "@/lib/csv";
+import { aliasOEliminada } from "@/lib/cuenta-eliminada";
 import { codificarCursorTiempo, decodificarCursorTiempo, dondeDesde } from "@/lib/cursor-tiempo";
 import { centimosAImporte } from "@/lib/dinero";
 import type { RangoExport } from "@/lib/rango-export";
@@ -398,12 +399,13 @@ export async function exportarGanadores(
   const truncada = crudas.length > EXPORT_PATROCINIOS_TOPE;
   const pagina = truncada ? crudas.slice(0, EXPORT_PATROCINIOS_TOPE) : crudas;
 
-  // El nombre de quien ganó, en una consulta y no una por fila.
+  // El nombre de quien ganó, en una consulta y no una por fila. Una cuenta borrada es «Cuenta
+  // eliminada», nunca su sello `del_…` (la regla, en `lib/cuenta-eliminada`).
   const usuarios = await db.user.findMany({
     where: { id: { in: [...new Set(pagina.map((f) => f.userId))] } },
-    select: { id: true, username: true },
+    select: { id: true, username: true, deletedAt: true },
   });
-  const porId = new Map(usuarios.map((u) => [u.id, u.username]));
+  const porId = new Map(usuarios.map((u) => [u.id, u]));
 
   const csv = csvDocumento(
     [
@@ -427,7 +429,7 @@ export async function exportarGanadores(
         c.title,
         c.publicCode,
         f.rank,
-        porId.get(f.userId) ?? "(cuenta borrada)",
+        aliasOEliminada(porId.get(f.userId)),
         // CONGELADO: lo que de verdad se le acreditó.
         centimosAImporte(f.prizeAmountCents),
         f.currency,

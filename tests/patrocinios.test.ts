@@ -511,4 +511,20 @@ describe("el CSV de ganadores", () => {
     expect(columnas.at(-2)).toBe("no"); // solo_vip
     expect(columnas.at(-1)).toBe("rookie");
   });
+
+  it("un ganador que BORRÓ su cuenta es «Cuenta eliminada», nunca su sello del_…", async () => {
+    const reto = await crearReto({ premio: 5_000, vencido: true });
+    const ganador = await participar(reto, 2);
+    await cerrarRetoVencido(prisma, reto);
+    // Lo que deja el borrado (PBC) en la fila: el sello `del_…` y la fecha.
+    await prisma.user.update({
+      where: { id: ganador },
+      data: { username: "del_0123456789abcdef", deletedAt: new Date() },
+    });
+
+    const fila = (await exportarGanadores(prisma, TODO)).csv.split("\r\n")[1]!;
+    expect(fila.split(",")[4]).toBe("Cuenta eliminada");
+    expect(fila).not.toContain("del_");
+    expect(fila).not.toContain("cuenta borrada");
+  });
 });

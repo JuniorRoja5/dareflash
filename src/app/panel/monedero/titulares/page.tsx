@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { PasosKeyset } from "@/components/ui/pasos-keyset";
+import { CUENTA_ELIMINADA } from "@/lib/cuenta-eliminada";
 import { nombreMostrado } from "@/lib/identidad";
 import { leerPila, type Paginacion } from "@/lib/paginacion-pila";
 
@@ -81,13 +82,22 @@ export default async function Pagina({
             <li key={t.id} data-titular-por-revisar className="space-y-3 py-4">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <span className="min-w-0 text-sm text-text">
-                  <Link
-                    href={`/panel/usuarios?u=${encodeURIComponent(t.userId)}`}
-                    className="font-medium underline-offset-2 hover:underline"
-                  >
-                    {nombreMostrado(t.displayName, t.username)}
-                  </Link>
-                  <span className="ml-2 text-text-dim">@{t.username}</span>
+                  {t.username === null ? (
+                    // Cuenta borrada: sin ficha a la que ir y sin su sello `del_…`.
+                    <span data-cuenta-eliminada className="font-medium text-text-dim">
+                      {CUENTA_ELIMINADA}
+                    </span>
+                  ) : (
+                    <>
+                      <Link
+                        href={`/panel/usuarios?u=${encodeURIComponent(t.userId)}`}
+                        className="font-medium underline-offset-2 hover:underline"
+                      >
+                        {nombreMostrado(t.displayName, t.username)}
+                      </Link>
+                      <span className="ml-2 text-text-dim">@{t.username}</span>
+                    </>
+                  )}
                 </span>
                 <span className="text-2xs tracking-widest text-text-dim uppercase">
                   En revisión desde el {fechaPanel(t.desde, "diaFijoMesHora")}
