@@ -136,14 +136,20 @@ describe("ningún texto de src/ nombra la cripto", () => {
 });
 
 describe("el aviso del CSV nombra lo que lleva el fichero, y nada más", () => {
-  it("«IBAN y titular», no «direcciones»", () => {
+  it("el titular, el país y la pista; ni el IBAN ni «direcciones»", () => {
     // Las capturas de la PC lo cazaron: el aviso seguía diciendo «(IBAN, direcciones)» —las de la
     // cripto— y ningún detector lo veía, porque «direcciones» es una palabra corriente. Un aviso de
     // datos sensibles que nombra algo que el fichero ya no lleva enseña a no leerlo.
     const codigo = sinComentarios(
       readFileSync(path.join(RAIZ, "src/app/panel/monedero/exportar-csv.tsx"), "utf8"),
     );
-    expect(codigo).toContain("datos de pago en claro (IBAN y titular)");
+    // Desde la PCI el CSV ya no lleva el IBAN (ni ningún identificador entero): país, moneda, pista
+    // y titular. El aviso dice eso, y nombrar el IBAN volvería a ser nombrar lo que no lleva.
+    const aviso = /<strong[^>]*>([\s\S]*?)<\/strong>/.exec(codigo)?.[1] ?? "";
+    expect(aviso.replace(/\s+/g, " ")).toContain(
+      "datos de pago: el titular, el país y los cuatro últimos de cada cuenta",
+    );
+    expect(aviso).not.toMatch(/IBAN/);
     expect(codigo).not.toMatch(/direcci/i);
   });
 });

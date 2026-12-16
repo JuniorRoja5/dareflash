@@ -315,6 +315,17 @@ describe("las rutas del formulario", () => {
     expect(tipos.map((t) => t.tipo)).toEqual(["iban", "swift_code"]);
   });
 
+  it("ni destinos ni requisitos se guardan en el navegador: el idioma va en la cookie, no en la URL", async () => {
+    // Con `max-age`, cambiar a inglés seguía enseñando los países en castellano una hora (capturas
+    // de la PCI): la URL es la misma en los dos idiomas. La caché de Wise vive en el servidor.
+    const d = await destinos(new Request("http://test/api/metodos-pago/destinos"));
+    const r = await requisitos(new Request("http://test/api/metodos-pago/requisitos?moneda=EUR"));
+    for (const res of [d, r]) {
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    }
+  });
+
   it("el refresco tiene tope por persona: el de más es 429", async () => {
     congelarReloj();
     const cuerpo = { moneda: "USD", tipo: "aba", valores: { "address.country": "US" } };

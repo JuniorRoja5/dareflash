@@ -31,7 +31,11 @@ export async function GET(req: Request) {
       await clienteWise().requisitos(moneda.data, await idiomaDeFormatoDeLaApi(req)),
     );
     const res = NextResponse.json({ tipos });
-    res.headers.set("Cache-Control", "private, max-age=3600");
+    // SIN CACHÉ EN EL NAVEGADOR: los nombres salen en el idioma de la cookie `df-idioma` y la URL es
+    // la misma en todos, así que un `max-age` servía la lista en castellano una hora después de
+    // cambiar a inglés (se vio en las capturas de la PCI). La caché de un día de Wise ya está en el
+    // servidor (`clienteWise`): aquí no ahorraba nada que importe.
+    res.headers.set("Cache-Control", "private, no-store");
     return res;
   } catch (e) {
     if (e instanceof MonedaNoValida) return apiError("VALIDATION", t("parametrosInvalidos"), 400);
