@@ -84,12 +84,12 @@ describe("1 · la huella del IBAN se calcula en un sitio", () => {
   });
 
   it("piden huellas SOLO los que comprueban «una cuenta bancaria, una cuenta de la app»", () => {
-    // Del IBAN tecleado: el buscador del panel y el relleno de los métodos de antes de la PV4.
+    // Del IBAN guardado antes de Wise: solo el relleno de los métodos de antes de la PV4.
     const s = llamadasA("huellasIban");
-    expect(ficherosDe(s), donde(s)).toEqual([
-      "src/server/services/iban-panel.ts",
-      "src/server/titular-verificado.ts",
-    ]);
+    expect(ficherosDe(s), donde(s)).toEqual(["src/server/titular-verificado.ts"]);
+    // De lo que escribe el admin en el buscador del panel (cualquier tipo de cuenta, PCI).
+    const b = llamadasA("huellasDeBusqueda");
+    expect(ficherosDe(b), donde(b)).toEqual(["src/server/services/iban-panel.ts"]);
     // De una cuenta de cualquier tipo (PCI): el alta de un método y el desligado del panel.
     const c = llamadasA("huellasCuenta");
     expect(ficherosDe(c), donde(c)).toEqual([

@@ -14,7 +14,7 @@
  * Nadie más hace `JSON.parse` de un `datosPago` descifrado: se lee con `leerDatosCobro`, que devuelve
  * una de las dos formas o `null` (un contenido que no es ninguna: se trata como ilegible).
  */
-import { normalizarIban } from "@/lib/retirada";
+import { normalizarIban, tieneFormaDeIban } from "@/lib/retirada";
 
 /** Un campo guardado: su clave de Wise, su etiqueta (en castellano, para el panel) y su valor. */
 export interface CampoGuardado {
@@ -149,18 +149,77 @@ export function paisDeIban(iban: string): string {
   return normalizarIban(iban).slice(0, 2);
 }
 
+/** Mayúsculas, sin espacios, guiones ni puntos: «12-34 56» y «123456» son el mismo número. */
+const limpio = (v: string): string => v.replace(/[\s.-]+/g, "").toUpperCase();
+
 /**
  * LA FORMA CANÓNICA DE UNA CUENTA, la que se convierte en su HUELLA (`huellasCuenta`): dos maneras de
- * escribir la misma cuenta dan la misma cadena. Con IBAN, el IBAN normalizado (idéntico a la huella de
- * antes de Wise). Sin él, el tipo, el país del banco y los campos, normalizados (mayúsculas, sin
- * espacios ni guiones) y en orden de clave.
+ * escribir la MISMA cuenta dan la misma cadena, también por dos tipos de Wise distintos.
+ *
+ *  - CON IBAN (el de antes de Wise, un campo IBAN, o un SWIFT cuyo número de cuenta es un IBAN): el
+ *    IBAN normalizado, idéntico a la huella de antes de Wise. Así un IBAN ya ligado a otra cuenta
+ *    sigue bloqueando aunque llegue por otro tipo.
+ *  - EE. UU. (`aba` y `fedwire_local`, los dos con número de ruta y de cuenta): `ABA:US:ruta:cuenta`.
+ *    El tipo de cuenta (corriente o de ahorro) no la identifica: no entra.
+ *  - MÉXICO: `CLABE:MX:<18 cifras>` (la CLABE ya incluye banco y cuenta; el CURP/RFC no entra).
+ *  - REINO UNIDO: `SORT:GB:sort code:cuenta`. AUSTRALIA: `BSB:AU:bsb:cuenta`.
+ *  - SWIFT sin IBAN: `SWIFT:<BIC de 8>:cuenta` (el BIC de 11 solo añade la sucursal).
+ *  - CUALQUIER OTRO tipo: el tipo, el país del banco y sus campos, limpios y en orden de clave.
+ *
+ * Cada clase lleva delante su nombre, así que ninguna choca con un IBAN ni con otra clase.
  */
 export function canonicaDeCuenta(d: DatosCobro): string {
   if (d.v === 1) return normalizarIban(d.iban);
   const iban = valorDeCampo(d, "iban");
   if (iban) return normalizarIban(iban);
-  const campos = [...d.campos]
-    .map((c) => [c.clave.toLowerCase(), c.valor.replace(/[\s-]+/g, "").toUpperCase()] as const)
+  const v = (clave: string) => limpio(valorDeCampo(d, clave) ?? "");
+  switch (d.tipo) {
+    case "aba":
+    case "fedwire_local":
+      return `ABA:US:${v("abartn")}:${v("accountNumber")}`;
+    case "mexican":
+      return `CLABE:MX:${v("clabe")}`;
+    case "sort_code":
+      return `SORT:GB:${v("sortCode")}:${v("accountNumber")}`;
+    case "australian":
+      return `BSB:AU:${v("bsbCode")}:${v("accountNumber")}`;
+    case "swift_code": {
+      const cuenta = v("accountNumber");
+      if (tieneFormaDeIban(cuenta)) return cuenta;
+      return `SWIFT:${v("swiftCode").slice(0, 8)}:${cuenta}`;
+    }
+  }
+  const campos = d.campos
+    .map((c) => [c.clave.toLowerCase(), limpio(c.valor)] as const)
     .sort(([a], [b]) => a.localeCompare(b));
-  return `${d.tipo}:${d.pais}:${campos.map(([k, v]) => `${k}=${v}`).join("|")}`;
+  return `${d.tipo}:${d.pais}:${campos.map(([k, val]) => `${k}=${val}`).join("|")}`;
+}
+
+/**
+ * LAS FORMAS CANÓNICAS QUE PUEDE SER LO QUE ESCRIBE EL ADMIN en el buscador del panel (desligar una
+ * cuenta, PV4 · F2 generalizado en la PCI). Un dato (con los espacios que traiga): un IBAN o una
+ * CLABE. Dos datos separados por un espacio: número de ruta y cuenta (EE. UU.), sort code y cuenta (Reino Unido), BSB y cuenta
+ * (Australia), o BIC y cuenta (SWIFT). Se prueban TODAS las que encajan: la huella de una que no existe
+ * no encuentra nada. Las de «cualquier otro tipo» no se pueden buscar así (dependen del tipo y de cada
+ * campo): esas se desligan desde la cuenta de la persona.
+ */
+export function canonicasDeBusqueda(texto: string): string[] {
+  const r: string[] = [];
+  // UN DATO, con los espacios que traiga: un IBAN se escribe en grupos de cuatro, una CLABE en tres.
+  const junto = limpio(texto);
+  if (tieneFormaDeIban(junto)) r.push(junto);
+  if (/^\d{18}$/.test(junto)) r.push(`CLABE:MX:${junto}`);
+  // DOS DATOS: el código del banco (ruta, sort code, BSB o BIC) y la cuenta, separados por un espacio.
+  const partes = texto.trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 2) {
+    const [a, b] = [limpio(partes[0]!), limpio(partes[1]!)];
+    if (/^[A-Z0-9]{4,34}$/.test(b)) {
+      if (/^\d{9}$/.test(a)) r.push(`ABA:US:${a}:${b}`);
+      if (/^\d{6}$/.test(a)) r.push(`SORT:GB:${a}:${b}`, `BSB:AU:${a}:${b}`);
+      if (/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(a)) {
+        r.push(tieneFormaDeIban(b) ? b : `SWIFT:${a.slice(0, 8)}:${b}`);
+      }
+    }
+  }
+  return [...new Set(r)];
 }

@@ -19,22 +19,29 @@ import "server-only";
 
 import { AJUSTE_NOTA_MAX } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { leerDatosCobro } from "@/lib/datos-cobro";
+import { canonicasDeBusqueda, leerDatosCobro } from "@/lib/datos-cobro";
 import { avisoIbanDesligado } from "@/lib/notificaciones";
-import { normalizarIban } from "@/lib/retirada";
 import { estadoTitularVisible, type EstadoTitularVisible } from "@/lib/titular-coincide";
 import type { Db } from "@/server/db/types";
 import { configIdentidad } from "@/server/identidad-verificada";
-import { descifrarDatoDePago, huellasCuenta, huellasIban } from "@/server/security/cifrado-pagos";
+import {
+  descifrarDatoDePago,
+  huellasCuenta,
+  huellasDeBusqueda,
+} from "@/server/security/cifrado-pagos";
 
 import { emitirAviso } from "./notificaciones";
 
 /** Los estados de un cobro que todavía no ha terminado: el dinero aún puede ir hacia esa cuenta. */
 const EN_CURSO = ["PENDING", "APPROVED", "PROCESSING"] as const;
 
-/** Lo que el admin puede escribir: letras y números, del largo de un IBAN. */
-export function ibanBuscable(iban: string): boolean {
-  return /^[A-Z0-9]{15,34}$/.test(normalizarIban(iban));
+/**
+ * Lo que el admin puede escribir: un IBAN o una CLABE, o dos datos separados por un espacio (número de
+ * ruta, sort code, BSB o BIC, y la cuenta). PCI: «una cuenta bancaria, una cuenta» vale ya para
+ * cualquier tipo de cuenta de Wise, no solo para un IBAN (`canonicasDeBusqueda`).
+ */
+export function ibanBuscable(texto: string): boolean {
+  return canonicasDeBusqueda(texto).length > 0;
 }
 
 export interface IbanLigado {
@@ -73,7 +80,8 @@ async function retiradasEnCursoA(db: Db, userId: string, huella: string): Promis
  */
 export async function buscarIbanLigado(db: PrismaClient, iban: string): Promise<IbanLigado | null> {
   const fila = await db.ibanHuella.findFirst({
-    where: { huella: { in: huellasIban(iban) } },
+    // Las huellas de cada forma que puede ser lo escrito (PCI): un IBAN da las mismas que `huellasIban`.
+    where: { huella: { in: huellasDeBusqueda(iban) } },
     select: {
       huella: true,
       pista: true,

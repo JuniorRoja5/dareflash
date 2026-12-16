@@ -3,7 +3,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 import { env } from "@/config/env";
-import { canonicaDeCuenta, type DatosCobro } from "@/lib/datos-cobro";
+import { canonicaDeCuenta, canonicasDeBusqueda, type DatosCobro } from "@/lib/datos-cobro";
 import { normalizarIban } from "@/lib/retirada";
 
 /**
@@ -236,6 +236,14 @@ export function huellasIban(iban: string): [actual: string, ...anteriores: strin
  */
 export function huellasCuenta(datos: DatosCobro): [actual: string, ...anteriores: string[]] {
   return huellasDeCanonica(canonicaDeCuenta(datos));
+}
+
+/**
+ * LAS HUELLAS DE LO QUE BUSCA EL ADMIN (PCI): las de cada forma canónica que puede ser ese texto
+ * (`canonicasDeBusqueda`), con todas sus claves. El texto no sale de aquí: solo huellas.
+ */
+export function huellasDeBusqueda(texto: string): string[] {
+  return canonicasDeBusqueda(texto).flatMap((c) => huellasDeCanonica(c));
 }
 
 function huellasDeCanonica(canonica: string): [actual: string, ...anteriores: string[]] {

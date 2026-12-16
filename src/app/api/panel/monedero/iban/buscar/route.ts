@@ -27,7 +27,11 @@ export const POST = mutatingRoute(async (req, { prisma }) => {
 
   const cuerpo = CuerpoSchema.safeParse(await req.json().catch(() => null));
   if (!cuerpo.success || !ibanBuscable(cuerpo.data.iban)) {
-    return apiError("IBAN_INVALIDO", "Escribe un IBAN entero: letras y números, sin más.", 400);
+    return apiError(
+      "IBAN_INVALIDO",
+      "Escribe el IBAN o la CLABE entera, o el número de ruta (o el BIC) y el de cuenta separados por un espacio.",
+      400,
+    );
   }
 
   const r = await buscarIbanLigado(prisma, cuerpo.data.iban);

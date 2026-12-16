@@ -93,12 +93,12 @@ export function BuscarIban() {
           onChange={(e) => setIban(e.target.value)}
           autoComplete="off"
           spellCheck={false}
-          placeholder="IBAN completo"
-          aria-label="IBAN que buscas"
+          placeholder="IBAN, CLABE, o ruta y cuenta"
+          aria-label="Cuenta bancaria que buscas"
           className="min-h-[40px] min-w-0 flex-1 rounded-sm border border-line bg-raised px-3 font-mono text-sm text-text sm:max-w-md"
         />
         <Boton type="submit" variante="secundario" disabled={ocupado || iban.trim().length === 0}>
-          {ocupado && resultado === undefined ? "…" : "Buscar IBAN"}
+          {ocupado && resultado === undefined ? "…" : "Buscar cuenta"}
         </Boton>
       </form>
 

@@ -404,12 +404,14 @@ export default async function Pagina({
       {/* PV4 · F2: «un IBAN, una cuenta» es para siempre; esta es la única forma de soltarlo. */}
       <section id="iban" aria-labelledby="iban-titulo" className="border-t border-line pt-8">
         <h2 id="iban-titulo" className="text-sm font-semibold text-text">
-          Buscar IBAN
+          Buscar cuenta bancaria
         </h2>
         <p className="mt-1 max-w-prose text-sm text-text-dim">
           Cada cuenta bancaria queda ligada a la primera cuenta que la usó, aunque luego la borre.
-          Busca un IBAN para ver a quién está ligado y, si hace falta, desligarlo para que otra
-          cuenta pueda añadirlo. El IBAN que escribes no se guarda ni aparece en la auditoría.
+          Busca una cuenta bancaria para ver a quién está ligada y, si hace falta, desligarla para
+          que otra cuenta pueda añadirla: el IBAN o la CLABE, o el número de ruta (EE. UU.), el sort
+          code (Reino Unido), el BSB (Australia) o el BIC, y el número de cuenta, separados por un
+          espacio. Lo que escribes no se guarda ni aparece en la auditoría.
         </p>
         <BuscarIban />
       </section>
