@@ -424,6 +424,13 @@ export const es = conMarcasConocidas({
     nGanadores: { one: "{n} ganador", other: "{n} ganadores" },
     // PQA: un reto cerrado dice cuándo cerró (en el sitio de la cuenta atrás) y quién ganó.
     cerradoEl: "Cerrado el {fecha}",
+    // PQA-2: el plazo venció y el cierre (un job) aún no ha escrito el resultado; y los dos cierres que
+    // no reparten. Antes los tres decían «1 ganador», que en ninguno era verdad.
+    calculandoGanadores: "Cerrado. Calculando ganadores…",
+    sinGanadorMinimo: "Sin ganador: no llegó al mínimo de participaciones.",
+    empatePendiente: "Empate en el puesto del premio: el ganador se anunciará al resolverlo.",
+    /** Los votos con los que ganó cada ganador (los mismos que contó el cierre). */
+    votosGanador: { one: "{n} voto", other: "{n} votos" },
     cuentaEliminada: "Cuenta eliminada",
     descripcion: "Descripción",
     reglas: "Reglas",

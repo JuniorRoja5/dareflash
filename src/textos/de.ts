@@ -333,6 +333,11 @@ export const de = conMarcasConocidas({
     ganadores: "Gewinner",
     nGanadores: { one: "{n} Gewinner", other: "{n} Gewinner" },
     cerradoEl: "Beendet am {fecha}",
+    calculandoGanadores: "Beendet. Gewinner werden ermittelt…",
+    sinGanadorMinimo: "Kein Gewinner: Die Mindestzahl an Teilnahmen wurde nicht erreicht.",
+    empatePendiente:
+      "Gleichstand auf dem Preisplatz: Der Gewinner wird nach der Entscheidung bekanntgegeben.",
+    votosGanador: { one: "{n} Stimme", other: "{n} Stimmen" },
     cuentaEliminada: "Gelöschtes Konto",
     descripcion: "Beschreibung",
     reglas: "Regeln",

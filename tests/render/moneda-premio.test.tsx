@@ -88,6 +88,7 @@ const detalle = (prizeCurrency: string): RetoPublicoDetalle => ({
   winnersCount: 1,
   status: "PUBLISHED",
   nivelMinimo: "rookie",
+  motivoCierre: null,
 });
 
 /** El símbolo que pinta el marcador: la parte `currency` de `ImportePremio` (el primer `.text-money`). */

@@ -89,6 +89,13 @@ export interface RetoPublicoDetalle extends RetoPublicoVista {
   /** Clave del nivel MINIMO para participar (`rookie` = todos). Ver `lib/nivel-reto`. La vista lo
    *  usa para pintar el candado con la MISMA regla que aplica el servidor al rechazar. */
   nivelMinimo: string;
+  /**
+   * Cómo cerró (`CON_GANADORES`, `SIN_MINIMO`, `EMPATE_PENDIENTE`), o `null` si el CIERRE aún no ha
+   * corrido (PQA-2). El plazo vence a una hora y el job escribe el resultado unos minutos después: en
+   * ese hueco la ficha dice «Calculando ganadores…» en vez de prometer «1 ganador» que todavía no hay.
+   * `motivoCierre` y `closedAt` se escriben (y se borran al reabrir) juntos.
+   */
+  motivoCierre: string | null;
 }
 
 export const SELECT_VISTA = {
@@ -318,6 +325,7 @@ export async function retoPublicoPorCode(
       status: true,
       startsAt: true,
       nivelMinimo: true,
+      motivoCierre: true,
     },
   });
   if (!f) return null;
@@ -330,6 +338,7 @@ export async function retoPublicoPorCode(
     status: f.status,
     startsAtMs: f.startsAt.getTime(),
     nivelMinimo: f.nivelMinimo,
+    motivoCierre: f.motivoCierre,
   };
 }
 
@@ -354,10 +363,23 @@ export async function resolverRetoDetalle(db: Db, codigo: string): Promise<Resol
 }
 
 /** Un ganador de un reto cerrado, como lo pinta su ficha. */
-export type GanadorReto =
+export type GanadorReto = (
   | { puesto: number; tipo: "persona"; username: string; displayName: string | null }
   /** Borrada, suspendida o que ya no es visible: conserva su puesto, sin nombre ni enlace. */
-  | { puesto: number; tipo: "eliminada" };
+  | { puesto: number; tipo: "eliminada" }
+) & {
+  /**
+   * LOS VOTOS CON LOS QUE GANÓ (PQA-2): `Submission.voteCount` de la participación ganadora, el MISMO
+   * número que leyó el cierre para decidir (`participacionesQueCuentan`). Cerrado el reto ya no se
+   * puede votar ni quitar un voto, así que no cambia. `null` solo si la fila no existe (la columna
+   * `submissionId` no tiene FK): entonces no se pinta, en vez de inventar un 0.
+   *
+   * MEDIDO: el «0 votos» del informe de QA es real. El cierre exige como mínimo UNA participación
+   * (`decidirCierre`, `minParticipaciones` nulo → 1), no un voto: un reto con una sola participación
+   * sin votos la declara ganadora con 0. No es un descuadre del contador.
+   */
+  votos: number | null;
+};
 
 /**
  * LOS GANADORES DE UN RETO CERRADO (PQA), por puesto. Antes la ficha de un reto cerrado no decía quién
@@ -365,25 +387,34 @@ export type GanadorReto =
  *
  * El RESULTADO ES UN HECHO y no se reordena: quien ya no es visible (`USUARIO_VISIBLE`: borrada,
  * suspendida) conserva su puesto como «Cuenta eliminada», sin nombre ni enlace a un perfil que daría 404
- * —la misma regla que el top de un reto en el ranking (PBC)—. Una consulta para los resultados y otra
- * para todas las personas, no una por fila (`ChallengeResult.userId` no tiene FK).
+ * —la misma regla que el top de un reto en el ranking (PBC)—. Una consulta para los resultados y, en
+ * paralelo, una para todas las personas y otra para los votos de todas las participaciones: nunca una
+ * por fila (`ChallengeResult.userId` y `submissionId` no tienen FK).
  */
 export async function ganadoresDeReto(db: Db, challengeId: string): Promise<GanadorReto[]> {
   const resultados = await db.challengeResult.findMany({
     where: { challengeId },
     orderBy: { rank: "asc" },
-    select: { rank: true, userId: true },
+    select: { rank: true, userId: true, submissionId: true },
   });
   if (resultados.length === 0) return [];
-  const visibles = await db.user.findMany({
-    where: { id: { in: resultados.map((r) => r.userId) }, ...USUARIO_VISIBLE },
-    select: { id: true, username: true, displayName: true },
-  });
+  const [visibles, participaciones] = await Promise.all([
+    db.user.findMany({
+      where: { id: { in: resultados.map((r) => r.userId) }, ...USUARIO_VISIBLE },
+      select: { id: true, username: true, displayName: true },
+    }),
+    db.submission.findMany({
+      where: { id: { in: resultados.map((r) => r.submissionId) } },
+      select: { id: true, voteCount: true },
+    }),
+  ]);
   const porId = new Map(visibles.map((u) => [u.id, u]));
-  return resultados.map((r) => {
+  const votosDe = new Map(participaciones.map((s) => [s.id, s.voteCount]));
+  return resultados.map((r): GanadorReto => {
     const u = porId.get(r.userId);
+    const votos = votosDe.get(r.submissionId) ?? null;
     return u
-      ? { puesto: r.rank, tipo: "persona", username: u.username, displayName: u.displayName }
-      : { puesto: r.rank, tipo: "eliminada" };
+      ? { puesto: r.rank, tipo: "persona", username: u.username, displayName: u.displayName, votos }
+      : { puesto: r.rank, tipo: "eliminada", votos };
   });
 }

@@ -180,6 +180,21 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
       fecha: formatearFechaParaQuienMira(reto.deadlineMs, idioma, zona, "diaMesAnoHora"),
     });
   }
+  /**
+   * CERRADO PERO SIN LISTA DE GANADORES (PQA-2): qué se dice en su lugar. El plazo vence a su hora y el
+   * cierre lo escribe un job unos minutos después; en ese hueco antes se leía «1 ganador» sin nombre.
+   * `motivoCierre` nulo = el cierre aún no ha corrido. Los otros dos son cierres que no reparten.
+   */
+  const estadoCierre =
+    !cerrado || ganadores.length > 0
+      ? null
+      : reto.motivoCierre === null
+        ? ("calculandoGanadores" as const)
+        : reto.motivoCierre === "SIN_MINIMO"
+          ? ("sinGanadorMinimo" as const)
+          : reto.motivoCierre === "EMPATE_PENDIENTE"
+            ? ("empatePendiente" as const)
+            : null;
 
   return (
     <TextosProvider textos={textosFicha}>
@@ -263,9 +278,25 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
                           ) : (
                             <span className="text-text-dim">{t("cuentaEliminada")}</span>
                           )}
+                          {g.votos !== null ? (
+                            <span
+                              data-votos-ganador
+                              className="ml-auto shrink-0 text-text-dim tabular-nums"
+                            >
+                              {t("votosGanador", { n: g.votos })}
+                            </span>
+                          ) : null}
                         </li>
                       ))}
                     </ol>
+                  </dd>
+                ) : estadoCierre !== null ? (
+                  <dd
+                    data-estado-cierre={estadoCierre}
+                    className="mt-1 text-sm text-text"
+                    role="status"
+                  >
+                    {t(estadoCierre)}
                   </dd>
                 ) : (
                   <dd className="mt-1 text-sm text-text">

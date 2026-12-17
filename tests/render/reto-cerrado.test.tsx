@@ -8,8 +8,13 @@
  *  - EN TODA LA APP, una cuenta atrás sin fecha no pinta nada: ni la ficha, ni la tarjeta del listado, ni
  *    el `Marcador` suelto enseñan el marcador de posición cuando no hay plazo.
  *
+ * Y (PQA-2) cada ganador con los votos con los que ganó; y, cerrado sin lista, lo que de verdad pasa:
+ * «Calculando ganadores…» mientras el cierre no ha corrido (`motivoCierre` nulo), «Sin ganador» o
+ * «Empate» si cerró sin repartir. Nunca «1 ganador» sin nombre.
+ *
  * Para romperlo: devolver el `PLACEHOLDER` con `deadlineMs === null` en `CuentaAtras` (rojo en los tres),
- * o quitar el `cerradoEl` de la ficha (rojo: no dice cuándo cerró).
+ * quitar el `cerradoEl` de la ficha (rojo: no dice cuándo cerró), no pintar `votosGanador` o dejar
+ * `estadoCierre` siempre en `null` (rojo: vuelve «1 ganador»).
  */
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +22,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolverServidor } from "../helpers/render-servidor";
 import { TEXTOS_TARJETA } from "../helpers/textos-prueba";
 
-const H = vi.hoisted(() => ({ reto: null as unknown }));
+const H = vi.hoisted(() => ({ reto: null as unknown, ganadores: [] as unknown[] }));
 const PLACEHOLDER = "··:··:··";
 
 vi.mock("next/link", async () => {
@@ -40,10 +45,7 @@ vi.mock("@/server/auth/current-user", () => ({ getCurrentUser: async () => null 
 vi.mock("@/server/services/retos-publico", async (original) => ({
   ...(await original<typeof import("@/server/services/retos-publico")>()),
   resolverRetoDetalle: async () => ({ tipo: "ok", reto: H.reto }),
-  ganadoresDeReto: async () => [
-    { puesto: 1, tipo: "persona", username: "la_campeona", displayName: "La Campeona" },
-    { puesto: 2, tipo: "eliminada" },
-  ],
+  ganadoresDeReto: async () => H.ganadores,
 }));
 vi.mock("@/server/services/participaciones-lista", () => ({
   listarParticipacionesVisibles: async () => ({ items: [], nextCursor: null }),
@@ -84,25 +86,60 @@ const detalle: RetoPublicoDetalle = {
   winnersCount: 2,
   status: "CLOSED",
   nivelMinimo: "rookie",
+  motivoCierre: "CON_GANADORES",
+};
+
+const pintar = async (reto: RetoPublicoDetalle, ganadores: unknown[]) => {
+  H.reto = reto;
+  H.ganadores = ganadores;
+  return render(
+    await resolverServidor(await RetoDetallePage({ params: Promise.resolve({ codigo: "x" }) })),
+  ).container;
 };
 
 describe("un reto cerrado", () => {
   it("la ficha dice cuándo cerró y quién ganó, sin el marcador de posición", async () => {
-    H.reto = detalle;
-    const { container } = render(
-      await resolverServidor(await RetoDetallePage({ params: Promise.resolve({ codigo: "x" }) })),
-    );
+    const container = await pintar(detalle, [
+      {
+        puesto: 1,
+        tipo: "persona",
+        username: "la_campeona",
+        displayName: "La Campeona",
+        votos: 12,
+      },
+      { puesto: 2, tipo: "eliminada", votos: 1 },
+    ]);
     const texto = container.textContent ?? "";
     expect(texto).not.toContain(PLACEHOLDER);
     expect(container.querySelector("[data-cerrado-el]")?.textContent).toBe(
       "Cerrado el 10 dic 2026",
     );
     const ganadores = container.querySelector("[data-ganadores]");
-    expect(ganadores?.textContent).toBe("1.La Campeona2.Cuenta eliminada");
+    expect(ganadores?.textContent).toBe("1.La Campeona12 votos2.Cuenta eliminada1 voto");
     // La cuenta eliminada no enlaza a ningún perfil.
     expect([...ganadores!.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
       "/u/la_campeona",
     ]);
+  });
+
+  it("un ganador con 0 votos los dice; sin fila de participación, no se inventa un número", async () => {
+    const container = await pintar(detalle, [
+      { puesto: 1, tipo: "persona", username: "sola", displayName: null, votos: 0 },
+      { puesto: 2, tipo: "persona", username: "sin_fila", displayName: null, votos: null },
+    ]);
+    expect(
+      [...container.querySelectorAll("[data-votos-ganador]")].map((e) => e.textContent),
+    ).toEqual(["0 votos"]);
+  });
+
+  it.each([
+    [null, "Cerrado. Calculando ganadores…"],
+    ["SIN_MINIMO", "Sin ganador: no llegó al mínimo de participaciones."],
+    ["EMPATE_PENDIENTE", "Empate en el puesto del premio: el ganador se anunciará al resolverlo."],
+  ])("cerrado sin lista (motivo %s): lo dice, y no «1 ganador»", async (motivo, frase) => {
+    const container = await pintar({ ...detalle, status: "PUBLISHED", motivoCierre: motivo }, []);
+    expect(container.querySelector("[data-estado-cierre]")?.textContent).toBe(frase);
+    expect(container.textContent).not.toMatch(/\d+ ganador/);
   });
 
   it("la tarjeta del listado no deja un plazo vacío", () => {
