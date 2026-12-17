@@ -2,6 +2,7 @@ import { DEFAULT_CURRENCY } from "@/config/constants";
 import Link from "next/link";
 
 import { PasosKeyset } from "@/components/ui/pasos-keyset";
+import { CUENTA_ELIMINADA } from "@/lib/cuenta-eliminada";
 import { importeConMoneda } from "@/lib/dinero";
 import { leerPila, type Paginacion } from "@/lib/paginacion-pila";
 
@@ -95,11 +96,11 @@ export default async function Pagina({
                       {importeConMoneda(Math.abs(a.deltaCents), IDIOMA_PANEL, DEFAULT_CURRENCY)}
                     </span>
                     <span className="ml-2 text-sm text-text-dim">
-                      a @{a.usuarioUsername ?? "(cuenta borrada)"}
+                      {a.usuarioUsername ? `a @${a.usuarioUsername}` : `a ${CUENTA_ELIMINADA}`}
                     </span>
                   </span>
                   <span className="text-2xs tracking-widest text-text-dim uppercase">
-                    {a.adminUsername ? `por @${a.adminUsername}` : "por (cuenta borrada)"} ·{" "}
+                    {a.adminUsername ? `por @${a.adminUsername}` : `por ${CUENTA_ELIMINADA}`} ·{" "}
                     {cuando(a.createdAt)}
                   </span>
                 </div>

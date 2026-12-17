@@ -5,13 +5,15 @@ import { useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
 import { mensajeDe, postJsonCsrf } from "@/lib/cliente-http";
-import { nombreMostrado } from "@/lib/identidad";
+import { nombreAutorPanel } from "@/lib/cuenta-eliminada";
 
 /** Una participación del grupo empatado, tal y como llega ya resuelta del servidor. */
 export interface EmpatadaUI {
   submissionId: string;
   username: string;
   displayName: string | null;
+  /** Cuenta borrada: `username` vacío, se lee «Cuenta eliminada» (PQA-2). */
+  cuentaEliminada: boolean;
   votos: number;
   poster: string;
 }
@@ -124,7 +126,7 @@ export function ResolverEmpate({
                   <span className="h-10 w-16 shrink-0 rounded-sm bg-raised" />
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm text-text">
-                  {nombreMostrado(p.displayName, p.username)}
+                  {nombreAutorPanel(p)}
                 </span>
                 <span className="shrink-0 text-sm tabular-nums text-text-dim">
                   {p.votos} {p.votos === 1 ? "voto" : "votos"}

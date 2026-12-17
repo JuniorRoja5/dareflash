@@ -19,6 +19,9 @@ import { ESTADOS_RETIRADA_EN_CURSO } from "@/lib/retirada";
 import { type DiaActividad, diasUtcEntre, rellenarSerie } from "@/lib/serie-diaria";
 import type { Db } from "@/server/db/types";
 import { PARTICIPACION_QUE_CUENTA } from "@/server/services/ranking";
+import { autorParaPanel } from "@/lib/cuenta-eliminada";
+
+import { clasificarParticipacion } from "./participaciones-lista";
 
 export interface MetricasPanel {
   retosTotal: number;
@@ -148,12 +151,15 @@ export async function metricasDinero(db: Db): Promise<MetricasDinero> {
 }
 
 /**
- * Métricas de UN reto, todas calculadas contra la BD. Los conteos NO son una partición (una misma
- * participación puede caer en dos: p.ej. una retirada también fue creada), son HECHOS independientes;
- * la vista los pinta como tales y en ningún sitio se hace que sumen.
+ * Métricas de UN reto, contra la BD.
+ *
+ * LOS ESTADOS SON UNA PARTICIÓN (PQA-2): cada participación cae en UNO, con la MISMA regla que la tabla
+ * de la misma pantalla (`clasificarParticipacion`), así que `visibles + enProceso + noPublicadas +
+ * retiradasModeracion + retiradasAutor = participaciones`. Antes eran hechos sueltos con su propio
+ * `where` cada uno y se contradecían (ver `clasificarParticipacion`).
  */
 export interface MetricasReto {
-  /** Participaciones creadas, en CUALQUIER estado (incluidas las retiradas). */
+  /** Participaciones creadas, en CUALQUIER estado. La suma de las cinco de abajo. */
   participaciones: number;
   /**
    * Personas DISTINTAS que han participado. Hoy coincide con `participaciones` porque el modelo
@@ -162,16 +168,19 @@ export interface MetricasReto {
    * se relaje esa restricción este número seguirá siendo correcto sin tocar nada.
    */
   participantes: number;
-  /** Las que el PÚBLICO ve ahora mismo: regla del más restrictivo (Submission Y Video PUBLISHED). */
+  /** Las que CUENTAN: `PARTICIPACION_QUE_CUENTA`, la regla del top, el cierre y el ranking. */
   visibles: number;
-  /** Retiradas por moderación (Submission o Video REMOVED). */
-  retiradas: number;
   /** Vídeo aún en proceso: subido pero sin confirmar/transcodificar. */
   enProceso: number;
+  /** El vídeo no llegó a publicarse (falló o se rechazó). */
+  noPublicadas: number;
+  /** Retiradas por MODERACIÓN (`retiradaMotivo`), las únicas con algo que deshacer. */
+  retiradasModeracion: number;
+  /** Retiradas por su AUTOR (o al borrar su cuenta con el reto abierto). */
+  retiradasAutor: number;
   /**
-   * Suma de `voteCount` de las participaciones VISIBLES. Se acota a las visibles a propósito: los
-   * votos de una participación retirada ya no cuentan para nada de cara al público. Hoy sale 0
-   * mientras no haya votación (Fase 3), pero es un agregado REAL de una columna real, no un hueco.
+   * Suma de `voteCount` de las VISIBLES. Los votos de una retirada se conservan pero no cuentan para
+   * nada mientras lo esté (si moderación la restaura, vuelven a contar).
    */
   votos: number;
   /**
@@ -186,35 +195,55 @@ export interface MetricasReto {
   ganadores: number;
 }
 
-/** Todas las cuentas en paralelo; `challengeId` es prefijo del índice [challengeId, voteCount]. */
+/**
+ * UNA lectura de las participaciones del reto (lo justo para clasificarlas) y el recuento de
+ * ganadores. Se clasifica en memoria con la regla de la tabla, en vez de un `count` por estado: cinco
+ * `where` escritos a mano son cinco sitios donde volver a contradecirse. Está acotado por reto (una
+ * participación por persona) y solo lo lee el panel.
+ */
 export async function metricasReto(db: Db, challengeId: string): Promise<MetricasReto> {
-  // "Visible" es la regla COMPARTIDA con el top del reto y el cierre, no una copia que pueda divergir.
-  const visible = PARTICIPACION_QUE_CUENTA;
+  const [filas, ganadores] = await Promise.all([
+    db.submission.findMany({
+      where: { challengeId },
+      select: {
+        userId: true,
+        status: true,
+        retiradaMotivo: true,
+        voteCount: true,
+        video: { select: { status: true } },
+        user: { select: { deletedAt: true } },
+      },
+    }),
+    db.challengeResult.count({ where: { challengeId } }),
+  ]);
 
-  const [participaciones, porUsuario, visibles, retiradas, enProceso, suma, ganadores] =
-    await Promise.all([
-      db.submission.count({ where: { challengeId } }),
-      db.submission.groupBy({ by: ["userId"], where: { challengeId } }),
-      db.submission.count({ where: { challengeId, ...visible } }),
-      db.submission.count({
-        where: { challengeId, OR: [{ status: "REMOVED" }, { video: { status: "REMOVED" } }] },
-      }),
-      db.submission.count({
-        where: { challengeId, status: { not: "REMOVED" }, video: { status: "PENDING" } },
-      }),
-      db.submission.aggregate({ where: { challengeId, ...visible }, _sum: { voteCount: true } }),
-      db.challengeResult.count({ where: { challengeId } }),
-    ]);
-
-  return {
-    participaciones,
-    participantes: porUsuario.length,
-    visibles,
-    retiradas,
-    enProceso,
-    votos: suma._sum.voteCount ?? 0,
+  const m: MetricasReto = {
+    participaciones: filas.length,
+    participantes: new Set(filas.map((f) => f.userId)).size,
+    visibles: 0,
+    enProceso: 0,
+    noPublicadas: 0,
+    retiradasModeracion: 0,
+    retiradasAutor: 0,
+    votos: 0,
     ganadores,
   };
+  for (const f of filas) {
+    const estado = clasificarParticipacion({
+      status: f.status,
+      retiradaMotivo: f.retiradaMotivo,
+      videoStatus: f.video.status,
+      autorBorrado: f.user.deletedAt !== null,
+    });
+    if (estado === "visible") {
+      m.visibles += 1;
+      m.votos += f.voteCount;
+    } else if (estado === "procesando") m.enProceso += 1;
+    else if (estado === "no-publicada") m.noPublicadas += 1;
+    else if (estado === "retirada-moderacion") m.retiradasModeracion += 1;
+    else m.retiradasAutor += 1;
+  }
+  return m;
 }
 
 /** Una participación VISIBLE con sus votos (tarjeta "Interacción por participación"). */
@@ -222,8 +251,10 @@ export interface InteraccionParticipacion {
   submissionId: string;
   /** Título del vídeo; `null` si no tiene. */
   titulo: string | null;
+  /** Vacío si la cuenta se borró (PQA-2): el sello `del_…` no sale del servidor. */
   username: string;
   displayName: string | null;
+  cuentaEliminada: boolean;
   votos: number;
 }
 
@@ -252,15 +283,14 @@ export async function interaccionPorParticipacion(
       id: true,
       voteCount: true,
       video: { select: { title: true } },
-      user: { select: { username: true, displayName: true } },
+      user: { select: { username: true, displayName: true, deletedAt: true } },
     },
   });
 
   return filas.map((f) => ({
     submissionId: f.id,
     titulo: f.video.title,
-    username: f.user.username,
-    displayName: f.user.displayName,
+    ...autorParaPanel(f.user),
     votos: f.voteCount,
   }));
 }

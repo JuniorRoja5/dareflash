@@ -1,7 +1,10 @@
 /**
  * DATOS de la gestión de un reto en el panel. Con dientes:
- *  - `metricasReto` cuenta de VERDAD contra la BD y distingue visible / en proceso / retirada; los
- *    votos se acotan a las visibles (los de una retirada no cuentan).
+ *  - `metricasReto` cuenta de VERDAD contra la BD y los estados son una PARTICIÓN con la regla de la
+ *    tabla (PQA-2): suman `participaciones`, la retirada por moderación y la de su autor van aparte, y
+ *    la de una cuenta borrada en un reto cerrado es visible (cuenta en el resultado), no «retirada».
+ *    Los votos se acotan a las visibles (los de una retirada no cuentan). Para romperlo: volver a
+ *    contar «retiradas» con `status REMOVED OR video REMOVED` (rojo: la borrada cae en dos).
  *  - `listarParticipacionesAdmin` ve TODAS (esa es la diferencia con la pública, que solo ve las
  *    visibles): moderar exige ver lo que el público no ve.
  *  - el estado que se le da al admin se deriva bien, y solo un vídeo PUBLISHED es reproducible.
@@ -54,6 +57,7 @@ async function participar(opts: {
   videoStatus: ModerationStatus;
   subStatus: ModerationStatus;
   votos?: number;
+  retiradaMotivo?: "MODERACION" | "DUENO";
 }): Promise<{ userId: string; submissionId: string }> {
   contador += 1;
   const userId = await crearUsuario(prisma, { username: `pu${contador}` });
@@ -73,6 +77,7 @@ async function participar(opts: {
       videoId: video.id,
       status: opts.subStatus,
       voteCount: opts.votos ?? 0,
+      ...(opts.retiradaMotivo ? { retiradaMotivo: opts.retiradaMotivo } : {}),
     },
     select: { id: true },
   });
@@ -84,18 +89,46 @@ describe("metricasReto", () => {
     await participar({ videoStatus: "PUBLISHED", subStatus: "PUBLISHED", votos: 4 });
     await participar({ videoStatus: "PUBLISHED", subStatus: "PUBLISHED", votos: 6 });
     await participar({ videoStatus: "PENDING", subStatus: "PENDING" }); // en proceso
-    await participar({ videoStatus: "REMOVED", subStatus: "REMOVED", votos: 99 }); // retirada
+    await participar({
+      videoStatus: "REMOVED",
+      subStatus: "REMOVED",
+      votos: 99,
+      retiradaMotivo: "MODERACION",
+    });
+    await participar({ videoStatus: "REMOVED", subStatus: "REMOVED", retiradaMotivo: "DUENO" });
     await participar({ videoStatus: "FAILED", subStatus: "PENDING" }); // no publicada
 
     const m = await metricasReto(prisma, challengeId);
 
-    expect(m.participaciones).toBe(5); // todas, en cualquier estado
-    expect(m.participantes).toBe(5); // 5 personas distintas
+    expect(m.participaciones).toBe(6); // todas, en cualquier estado
+    expect(m.participantes).toBe(6); // 6 personas distintas
     expect(m.visibles).toBe(2);
     expect(m.enProceso).toBe(1);
-    expect(m.retiradas).toBe(1);
+    expect(m.noPublicadas).toBe(1);
+    expect(m.retiradasModeracion).toBe(1);
+    expect(m.retiradasAutor).toBe(1);
     // 4 + 6. Los 99 de la retirada NO se suman: para el público esa participación no existe.
     expect(m.votos).toBe(10);
+  });
+
+  it("los estados SUMAN el total y coinciden con la tabla, también con una cuenta borrada", async () => {
+    await participar({ videoStatus: "PUBLISHED", subStatus: "PUBLISHED", votos: 2 });
+    // La de una cuenta BORRADA en un reto ya resuelto: sigue PUBLISHED (es su resultado) con el vídeo
+    // REMOVED. Cuenta en el resultado: es visible, no retirada. Antes caía en las dos tarjetas.
+    const borrada = await participar({ videoStatus: "REMOVED", subStatus: "PUBLISHED", votos: 5 });
+    await prisma.user.update({ where: { id: borrada.userId }, data: { deletedAt: new Date() } });
+    await participar({ videoStatus: "PUBLISHED", subStatus: "REMOVED", retiradaMotivo: "DUENO" });
+
+    const m = await metricasReto(prisma, challengeId);
+    expect(
+      m.visibles + m.enProceso + m.noPublicadas + m.retiradasModeracion + m.retiradasAutor,
+    ).toBe(m.participaciones);
+    expect([m.visibles, m.retiradasAutor, m.votos]).toEqual([2, 1, 7]);
+
+    // Y la tabla dice lo mismo, fila a fila.
+    const { items } = await listarParticipacionesAdmin(prisma, challengeId);
+    const cuenta = (e: string) => items.filter((i) => i.estado === e).length;
+    expect([cuenta("visible"), cuenta("retirada-autor")]).toEqual([m.visibles, m.retiradasAutor]);
   });
 
   it("un reto sin participaciones da ceros REALES (no hay dato que inventar)", async () => {
@@ -104,8 +137,10 @@ describe("metricasReto", () => {
       participaciones: 0,
       participantes: 0,
       visibles: 0,
-      retiradas: 0,
       enProceso: 0,
+      noPublicadas: 0,
+      retiradasModeracion: 0,
+      retiradasAutor: 0,
       votos: 0,
       // Un reto sin cerrar no tiene ganadores. El 0 aquí es un hecho, no un hueco: lo que significa
       // (abierto / sin mínimo / empate pendiente) lo dice `motivoCierre`, no esta cifra.
@@ -258,7 +293,18 @@ describe("listarParticipacionesAdmin", () => {
     });
     const proceso = await participar({ videoStatus: "PENDING", subStatus: "PENDING", votos: 8 });
     const fallida = await participar({ videoStatus: "FAILED", subStatus: "PENDING", votos: 7 });
-    const retirada = await participar({ videoStatus: "REMOVED", subStatus: "REMOVED", votos: 6 });
+    const retirada = await participar({
+      videoStatus: "REMOVED",
+      subStatus: "REMOVED",
+      votos: 6,
+      retiradaMotivo: "MODERACION",
+    });
+    const propia = await participar({
+      videoStatus: "REMOVED",
+      subStatus: "REMOVED",
+      votos: 5,
+      retiradaMotivo: "DUENO",
+    });
 
     const { items } = await listarParticipacionesAdmin(prisma, challengeId);
     const porId = new Map(items.map((p) => [p.submissionId, p]));
@@ -266,7 +312,8 @@ describe("listarParticipacionesAdmin", () => {
     expect(porId.get(visible.submissionId)?.estado).toBe("visible");
     expect(porId.get(proceso.submissionId)?.estado).toBe("procesando");
     expect(porId.get(fallida.submissionId)?.estado).toBe("no-publicada");
-    expect(porId.get(retirada.submissionId)?.estado).toBe("retirada");
+    expect(porId.get(retirada.submissionId)?.estado).toBe("retirada-moderacion");
+    expect(porId.get(propia.submissionId)?.estado).toBe("retirada-autor");
   });
 
   it("REMOVED manda sobre el resto: una submission retirada con vídeo publicado sigue retirada", async () => {
@@ -274,7 +321,7 @@ describe("listarParticipacionesAdmin", () => {
     // derivara solo del vídeo, el panel diría "Visible" de algo que el público YA no ve.
     const p = await participar({ videoStatus: "PUBLISHED", subStatus: "REMOVED" });
     const { items } = await listarParticipacionesAdmin(prisma, challengeId);
-    expect(items.find((i) => i.submissionId === p.submissionId)?.estado).toBe("retirada");
+    expect(items.find((i) => i.submissionId === p.submissionId)?.estado).toBe("retirada-autor");
   });
 
   it("solo un vídeo PUBLISHED es reproducible (no se ofrece un play que daría 404)", async () => {

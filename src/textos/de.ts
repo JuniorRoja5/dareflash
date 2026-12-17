@@ -236,6 +236,8 @@ export const de = conMarcasConocidas({
       "Wir haben deinen Beitrag in „{reto}“ nach einer Moderation entfernt, und du kannst bei dieser Challenge nicht mehr mitmachen. Wenn du das für einen Fehler hältst, schreib uns an {soporte}.",
     participacionRetiradaMotivo:
       "Wir haben deinen Beitrag in „{reto}“ nach einer Moderation entfernt ({motivo}), und du kannst bei dieser Challenge nicht mehr mitmachen. Wenn du das für einen Fehler hältst, schreib uns an {soporte}.",
+    participacionRetiradaNota:
+      "Wir haben deinen Beitrag in «{reto}» nach einer Moderation entfernt. Grund: «{nota}». Du kannst bei dieser Challenge nicht mehr mitmachen. Wenn du das für einen Fehler hältst, schreib uns an {soporte}.",
     generico: "Du hast eine neue Benachrichtigung.",
   },
   reinicioDiario: {

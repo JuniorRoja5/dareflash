@@ -8,6 +8,7 @@ import {
   REF_WALLET_AJUSTE_ADMIN,
 } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { aliasParaPanel } from "@/lib/cuenta-eliminada";
 import { codificarCursorTiempo, decodificarCursorTiempo, dondeDesde } from "@/lib/cursor-tiempo";
 
 import { applyWallet, LedgerError } from "./ledger";
@@ -153,10 +154,11 @@ export const ACCION_AJUSTE_SALDO = "WALLET_ADJUST";
 /** Un ajuste, como lo cuenta el historial del panel. */
 export interface AjusteDelHistorial {
   id: string;
-  /** Quién lo hizo. `null` si esa cuenta ya no está. */
+  /** Quién lo hizo. `null` si esa cuenta se borró o ya no está (nunca su sello `del_…`). */
   adminUsername: string | null;
   /** A quién se le hizo. */
   usuarioId: string;
+  /** Su @, o `null` si se borró o ya no está (nunca su sello `del_…`). */
   usuarioUsername: string | null;
   /** Con signo: positivo acredita, negativo descuenta. */
   deltaCents: number;
@@ -227,9 +229,10 @@ export async function listarAjustesMonedero(
   const ids = [...new Set(pagina.flatMap((f) => [f.actorId, f.targetId].filter(Boolean)))];
   const usuarios = await db.user.findMany({
     where: { id: { in: ids as string[] } },
-    select: { id: true, username: true },
+    select: { id: true, username: true, deletedAt: true },
   });
-  const porId = new Map(usuarios.map((u) => [u.id, u.username]));
+  // Una cuenta borrada NO da su sello `del_…` (PQA-2): `null`, y la vista dice «Cuenta eliminada».
+  const porId = new Map(usuarios.map((u) => [u.id, aliasParaPanel(u)]));
 
   return {
     items: pagina.map((f) => ({

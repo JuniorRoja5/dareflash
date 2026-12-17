@@ -1829,6 +1829,13 @@ export const MOTIVOS_DENUNCIA: ReadonlyArray<{ clave: ReportReason; texto: strin
 ];
 
 /**
+ * EL TEXTO LIBRE de una retirada por moderación con motivo «Otro» (PQA-2): lo escribe quien modera, es
+ * OPCIONAL y se le enseña a la persona tal cual en su aviso. Corto a propósito: es una razón, no una
+ * carta, y cabe en la campana.
+ */
+export const NOTA_RETIRADA_MAX = 200;
+
+/**
  * GOBIERNO DE CUENTAS — lo que queda escrito en `AuditLog` cuando se toca una cuenta. Unión cerrada
  * porque el panel la va a leer y a traducir: una acción nueva sin su copy saldría como un código.
  * El `targetType` de esas filas es "USER" y el `actorId`, quien la ejecutó.

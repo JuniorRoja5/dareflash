@@ -32,3 +32,34 @@ export function aliasParaPanel(u: CuentaParaPanel | null | undefined): string | 
 export function aliasOEliminada(u: CuentaParaPanel | null | undefined): string {
   return aliasParaPanel(u) ?? CUENTA_ELIMINADA;
 }
+
+/**
+ * UNA PERSONA EN UNA LISTA DEL PANEL (PQA-2), lista para cruzar al cliente. El servidor la construye
+ * con `autorParaPanel` y el sello `del_…` NO viaja: de una cuenta borrada salen el @ vacío y
+ * `cuentaEliminada`. Así ni el texto ni un `href` (`/u/del_…`) pueden pintarlo, se olvide quien se
+ * olvide, porque el dato ya no está.
+ */
+export interface AutorPanel {
+  /** El @ de una cuenta viva; "" si se borró (no hay perfil al que enlazar). */
+  username: string;
+  displayName: string | null;
+  cuentaEliminada: boolean;
+}
+
+/** Del `User` (con `deletedAt`) a lo que se puede enseñar en el panel. */
+export function autorParaPanel(u: {
+  username: string;
+  displayName: string | null;
+  deletedAt: Date | null;
+}): AutorPanel {
+  return esCuentaViva(u)
+    ? { username: u.username, displayName: u.displayName, cuentaEliminada: false }
+    : { username: "", displayName: null, cuentaEliminada: true };
+}
+
+/** El nombre que se lee: el visible (o el @) de una cuenta viva, o «Cuenta eliminada». */
+export function nombreAutorPanel(a: AutorPanel): string {
+  if (a.cuentaEliminada) return CUENTA_ELIMINADA;
+  const d = a.displayName?.trim();
+  return d ? d : a.username;
+}

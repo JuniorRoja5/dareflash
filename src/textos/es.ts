@@ -300,6 +300,9 @@ export const es = conMarcasConocidas({
       "Hemos retirado tu participación en «{reto}» por moderación y ya no puedes volver a participar en ese reto. Si crees que es un error, escríbenos a {soporte}.",
     participacionRetiradaMotivo:
       "Hemos retirado tu participación en «{reto}» por moderación ({motivo}) y ya no puedes volver a participar en ese reto. Si crees que es un error, escríbenos a {soporte}.",
+    // PQA-2: con «Otro», el texto que escribió quien modera, tal cual (entre comillas: no es nuestra voz).
+    participacionRetiradaNota:
+      "Hemos retirado tu participación en «{reto}» por moderación. Motivo: «{nota}». Ya no puedes volver a participar en ese reto. Si crees que es un error, escríbenos a {soporte}.",
     /**
      * Un aviso que no se sabe pintar (un `tipo` de otra versión, `datos` incompletos): antes se
      * omitía; ahora se dice que hay algo, sin inventar qué, y se anota en el log.

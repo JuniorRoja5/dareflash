@@ -88,6 +88,8 @@ export default async function GestionRetoPage({ params }: { params: Promise<{ id
     creadaEnMs: p.creadaEn.getTime(),
     reproducible: p.reproducible,
     bloqueadaPorModeracion: p.bloqueadaPorModeracion,
+    cuentaEliminada: p.cuentaEliminada,
+    motivoSugerido: p.motivoSugerido,
   }));
 
   const categoria = CATEGORIES.find((c) => c.key === reto.category);
@@ -109,6 +111,7 @@ export default async function GestionRetoPage({ params }: { params: Promise<{ id
                 submissionId: p.submissionId,
                 username: p.username,
                 displayName: p.displayName,
+                cuentaEliminada: p.cuentaEliminada,
                 votos: p.votos,
                 poster: p.poster,
               },
@@ -232,7 +235,8 @@ export default async function GestionRetoPage({ params }: { params: Promise<{ id
         />
       ) : null}
 
-      {/* ESTADÍSTICAS — reales donde hay dato, ranuras honestas donde aún no. */}
+      {/* ESTADÍSTICAS — reales donde hay dato, ranuras honestas donde aún no. Los ESTADOS son una
+          partición con la regla de la tabla de abajo (PQA-2): suman «Participaciones». */}
       <section>
         <h2 className="mb-3 text-sm font-semibold tracking-widest text-text-dim uppercase">
           Estadísticas
@@ -241,7 +245,7 @@ export default async function GestionRetoPage({ params }: { params: Promise<{ id
           <TarjetaMetrica
             valor={metricas.participaciones}
             etiqueta="Participaciones"
-            nota="Todas, en cualquier estado"
+            nota="Todas: la suma de sus estados"
           />
           <TarjetaMetrica
             valor={metricas.participantes}
@@ -250,8 +254,8 @@ export default async function GestionRetoPage({ params }: { params: Promise<{ id
           />
           <TarjetaMetrica
             valor={metricas.visibles}
-            etiqueta="Visibles ahora"
-            nota="Las que ve el público"
+            etiqueta="Visibles"
+            nota="Las que cuentan en el reto"
           />
           <TarjetaMetrica valor={metricas.votos} etiqueta="Votos" nota="En las visibles" />
           <TarjetaMetrica
@@ -259,7 +263,21 @@ export default async function GestionRetoPage({ params }: { params: Promise<{ id
             etiqueta="En proceso"
             nota="Vídeo aún sin publicar"
           />
-          <TarjetaMetrica valor={metricas.retiradas} etiqueta="Retiradas" nota="Por moderación" />
+          <TarjetaMetrica
+            valor={metricas.noPublicadas}
+            etiqueta="No publicadas"
+            nota="El vídeo falló o se rechazó"
+          />
+          <TarjetaMetrica
+            valor={metricas.retiradasModeracion}
+            etiqueta="Retiradas por moderación"
+            nota="Con veto: se pueden desbloquear"
+          />
+          <TarjetaMetrica
+            valor={metricas.retiradasAutor}
+            etiqueta="Retiradas por su autor"
+            nota="O al borrar su cuenta"
+          />
           {/* GANADORES: sale de ChallengeResult, la misma fuente del palmarés y del ranking. Un 0 aquí
               no es "sin datos" — es que el reto sigue abierto, cerró sin mínimo, o espera al admin por
               un empate; cuál de los tres lo dice el bloque de arriba. */}

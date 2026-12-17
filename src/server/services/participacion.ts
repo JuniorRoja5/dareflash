@@ -13,7 +13,7 @@ import { type MotivoIdentidad, SELECT_IDENTIDAD } from "@/lib/identidad-verifica
 import { puedeParticiparPorNivel } from "@/lib/nivel-reto";
 import type { Db } from "@/server/db/types";
 import type { PrismaClient } from "@/generated/prisma/client";
-import type { ReportReason } from "@/config/constants";
+import type { EleccionRetirada } from "@/lib/motivo-retirada";
 import { avisoParticipacionRetirada } from "@/lib/notificaciones";
 
 import { emitirAviso } from "./notificaciones";
@@ -302,8 +302,10 @@ export async function completarReemplazo(
 export async function retirarParticipacion(
   db: PrismaClient,
   submissionId: string,
+  /** Lo que eligió quien modera (PQA-2). La ruta del panel lo exige; `null` solo desde código. */
+  eleccion: EleccionRetirada | null = null,
 ): Promise<{ retirada: boolean }> {
-  return db.$transaction(async (tx) => retirarParticipacionEnTx(tx, submissionId));
+  return db.$transaction(async (tx) => retirarParticipacionEnTx(tx, submissionId, eleccion));
 }
 
 /**
@@ -316,10 +318,11 @@ export async function retirarParticipacionEnTx(
   tx: Db,
   submissionId: string,
   /**
-   * PQA-1: el motivo para el AVISO a la persona —el de las denuncias que se cierran con la retirada—,
-   * o `null` si no lo hay (la retirada desde la lista de participaciones del panel no tiene).
+   * El motivo para el AVISO a la persona, tal como lo ELIGIÓ quien modera en la confirmación (PQA-2):
+   * un motivo del catálogo y, con «Otro», su texto opcional. Antes se deducía de las denuncias (PQA-1)
+   * y desde la lista del panel no había ninguno; ahora las dos puertas lo piden. `null` = sin motivo.
    */
-  motivo: ReportReason | null = null,
+  eleccion: EleccionRetirada | null = null,
 ): Promise<{ retirada: boolean }> {
   const sub = await tx.submission.findUnique({
     where: { id: submissionId },
@@ -349,7 +352,8 @@ export async function retirarParticipacionEnTx(
           codigo: sub.challenge.publicCode,
           slug: sub.challenge.slug,
         },
-        motivo,
+        motivo: eleccion?.motivo ?? null,
+        nota: eleccion?.nota ?? null,
       }),
     );
   }

@@ -15,6 +15,7 @@ const fila = (n: number, votos: number, titulo: string | null = `Vídeo ${n}`) =
   titulo,
   username: `autor${n}`,
   displayName: null,
+  cuentaEliminada: false,
   votos,
 });
 

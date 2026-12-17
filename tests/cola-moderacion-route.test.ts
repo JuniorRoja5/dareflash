@@ -53,13 +53,15 @@ const sesion = (role: string, emailVerified: Date | null = new Date()) => ({
   emailVerified,
 });
 const OBJETO = { targetType: "VIDEO", targetId: "vid-1" };
+/** Retirar un vídeo lleva el motivo que eligió quien modera (PQA-2). */
+const RETIRADA = { ...OBJETO, motivo: "ACOSO" };
 
 function peticion(url: string, cuerpo: unknown, csrf = true): Request {
   const headers: Record<string, string> = { Origin: APP_URL, "Content-Type": "application/json" };
   if (csrf) headers["X-CSRF-Token"] = issueCsrfToken(SECRET, SESION_ID);
   return new Request(url, { method: "POST", headers, body: JSON.stringify(cuerpo) });
 }
-const retirar = (cuerpo: unknown = OBJETO, csrf = true) =>
+const retirar = (cuerpo: unknown = RETIRADA, csrf = true) =>
   RETIRAR(peticion("http://test.local/api/panel/moderacion/retirar", cuerpo, csrf), {});
 const descartar = (cuerpo: unknown = OBJETO) =>
   DESCARTAR(peticion("http://test.local/api/panel/moderacion/descartar", cuerpo), {});
@@ -85,7 +87,31 @@ describe("retirar", () => {
 
     expect(res.status).toBe(200);
     expect(await mensaje(res)).toBe(MSG_MODERACION_RETIRADO);
-    expect(mocks.retirar).toHaveBeenCalledWith(expect.anything(), OBJETO);
+    expect(mocks.retirar).toHaveBeenCalledWith(expect.anything(), OBJETO, {
+      motivo: "ACOSO",
+      nota: null,
+    });
+  });
+
+  it("PQA-2: un VÍDEO sin motivo -> 400 (nada se adivina); «Otro» lleva su texto; un comentario no lo pide", async () => {
+    expect((await retirar(OBJETO)).status).toBe(400);
+    expect(mocks.retirar).not.toHaveBeenCalled();
+
+    await retirar({ ...OBJETO, motivo: "OTRO", nota: "  Fuera de las reglas  " });
+    expect(mocks.retirar).toHaveBeenLastCalledWith(expect.anything(), OBJETO, {
+      motivo: "OTRO",
+      nota: "Fuera de las reglas",
+    });
+    // Un texto con un motivo del catálogo no viaja: ya hay frase traducida.
+    await retirar({ ...OBJETO, motivo: "SPAM", nota: "sobra" });
+    expect(mocks.retirar).toHaveBeenLastCalledWith(expect.anything(), OBJETO, {
+      motivo: "SPAM",
+      nota: null,
+    });
+
+    const comentario = { targetType: "COMMENT", targetId: "com-1" };
+    expect((await retirar(comentario)).status).toBe(200);
+    expect(mocks.retirar).toHaveBeenLastCalledWith(expect.anything(), comentario, null);
   });
 
   it("y el ADMIN también, por jerarquía", async () => {
@@ -110,7 +136,7 @@ describe("retirar", () => {
   });
 
   it("sin CSRF -> 403; tipo o id inválidos -> 400; y no se retira nada", async () => {
-    expect((await retirar(OBJETO, false)).status).toBe(403);
+    expect((await retirar(RETIRADA, false)).status).toBe(403);
     for (const cuerpo of [
       { targetType: "USER", targetId: "u1" },
       { targetType: "CUALQUIERA", targetId: "x" },

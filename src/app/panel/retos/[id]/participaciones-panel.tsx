@@ -1,13 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ModalReproductor } from "@/components/ui/modal-reproductor";
+import type { ReportReason } from "@/config/constants";
 import { getJson, postJsonCsrf } from "@/lib/cliente-http";
-import { nombreMostrado } from "@/lib/identidad";
+import { nombreAutorPanel } from "@/lib/cuenta-eliminada";
+import type { EleccionRetirada } from "@/lib/motivo-retirada";
 import type { EstadoParticipacionAdmin } from "@/server/services/participaciones-lista";
 import { fechaPanel } from "@/app/panel/formato-panel";
+import { ConfirmarRetirada } from "@/app/panel/moderacion/confirmar-retirada";
 
 /** Una participación tal y como la recibe el panel (el póster ya viene firmado del servidor). */
 export interface ParticipacionPanelUI {
@@ -25,6 +29,10 @@ export interface ParticipacionPanelUI {
   /** ¿Hay un veto de MODERACION que levantar? Distingue "la retire yo" de "el dueno borro su video":
    *  las dos se ven "retirada", pero solo la primera bloquea al usuario y solo ella tiene vuelta atras. */
   bloqueadaPorModeracion: boolean;
+  /** La cuenta del autor se borró: `username` llega vacío y se lee «Cuenta eliminada», sin enlace. */
+  cuentaEliminada: boolean;
+  /** Con qué motivo nace el desplegable de «Retirar» (el más repetido de sus denuncias abiertas). */
+  motivoSugerido: ReportReason | null;
 }
 
 /**
@@ -51,10 +59,15 @@ const COPY_ESTADO: Record<
     clase: "bg-raised text-text-dim",
     ayuda: "El vídeo no llegó a publicarse (falló o se rechazó).",
   },
-  retirada: {
-    texto: "Retirada",
+  "retirada-moderacion": {
+    texto: "Retirada por moderación",
     clase: "bg-alarm/15 text-alarm",
-    ayuda: "Retirada por moderación: no se ve en ningún sitio. El vídeo se conserva en Bunny.",
+    ayuda: "La retiró moderación: no se ve en ningún sitio. El vídeo se conserva en Bunny.",
+  },
+  "retirada-autor": {
+    texto: "Retirada por su autor",
+    clase: "bg-raised text-text-dim",
+    ayuda: "La retiró su autor (o borró su cuenta): no hay nada que deshacer.",
   },
 };
 
@@ -70,6 +83,10 @@ const COPY_ESTADO: Record<
  * Paginación por CURSOR contra `/api/panel/retos/{id}/participaciones` (mismo keyset que la lista
  * pública). Tras retirar se actualiza la fila EN SITIO, sin recargar: recargar la página perdería el
  * scroll y las páginas ya cargadas, justo cuando el admin está revisando una lista larga.
+ *
+ * Y después de cada acción, `router.refresh()` (PQA-2): vuelve a pedir al servidor lo que pinta él —las
+ * estadísticas del reto y el contador de denuncias— sin tocar el estado de esta lista. Sin eso, la fila
+ * decía «Retirada» y la tarjeta seguía contándola visible.
  */
 export function ParticipacionesPanel({
   challengeId,
@@ -84,6 +101,7 @@ export function ParticipacionesPanel({
   const [cursor, setCursor] = useState<string | null>(cursorInicial);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState(false);
+  const router = useRouter();
 
   async function cargarMas(): Promise<void> {
     if (cursor === null || cargando) return;
@@ -106,13 +124,31 @@ export function ParticipacionesPanel({
     }
   }
 
-  /** Marca una fila como retirada en el estado local (el servidor ya lo hizo). */
+  /**
+   * Marca una fila como RETIRADA POR MODERACIÓN en el estado local (el servidor ya lo hizo). Con el
+   * veto puesto, que es lo que ofrece sus acciones: antes se quedaba sin él y la fila decía «La retiró
+   * su autor», justo lo contrario de lo que acababa de pasar.
+   */
   function marcarRetirada(submissionId: string): void {
     setItems((previos) =>
       previos.map((p) =>
-        p.submissionId === submissionId ? { ...p, estado: "retirada", reproducible: false } : p,
+        p.submissionId === submissionId
+          ? {
+              ...p,
+              estado: "retirada-moderacion",
+              reproducible: false,
+              bloqueadaPorModeracion: true,
+            }
+          : p,
       ),
     );
+    router.refresh();
+  }
+
+  /** Desbloquear BORRA la participación (deja subir otro vídeo): la fila sale de la lista. */
+  function quitar(submissionId: string): void {
+    setItems((previos) => previos.filter((p) => p.submissionId !== submissionId));
+    router.refresh();
   }
 
   if (items.length === 0) {
@@ -139,7 +175,12 @@ export function ParticipacionesPanel({
           </thead>
           <tbody className="divide-y divide-line">
             {items.map((p) => (
-              <Fila key={p.submissionId} p={p} onRetirada={() => marcarRetirada(p.submissionId)} />
+              <Fila
+                key={p.submissionId}
+                p={p}
+                onRetirada={() => marcarRetirada(p.submissionId)}
+                onDesbloqueada={() => quitar(p.submissionId)}
+              />
             ))}
           </tbody>
         </table>
@@ -166,9 +207,17 @@ export function ParticipacionesPanel({
   );
 }
 
-function Fila({ p, onRetirada }: { p: ParticipacionPanelUI; onRetirada: () => void }) {
+function Fila({
+  p,
+  onRetirada,
+  onDesbloqueada,
+}: {
+  p: ParticipacionPanelUI;
+  onRetirada: () => void;
+  onDesbloqueada: () => void;
+}) {
   const [abierto, setAbierto] = useState(false);
-  const autor = nombreMostrado(p.displayName, p.username);
+  const autor = nombreAutorPanel(p);
   const estado = COPY_ESTADO[p.estado];
 
   return (
@@ -212,9 +261,14 @@ function Fila({ p, onRetirada }: { p: ParticipacionPanelUI; onRetirada: () => vo
         ) : null}
       </td>
       <td className="px-4 py-3">
-        <Link href={`/u/${p.username}`} className="text-text-dim hover:text-text hover:underline">
-          {autor}
-        </Link>
+        {p.cuentaEliminada ? (
+          // Sin enlace: no hay perfil, y el sello `del_…` ni siquiera llega hasta aquí.
+          <span className="text-text-dim">{autor}</span>
+        ) : (
+          <Link href={`/u/${p.username}`} className="text-text-dim hover:text-text hover:underline">
+            {autor}
+          </Link>
+        )}
       </td>
       <td className="px-4 py-3 text-right font-semibold tabular-nums text-text">{p.votos}</td>
       <td className="px-4 py-3">
@@ -230,12 +284,17 @@ function Fila({ p, onRetirada }: { p: ParticipacionPanelUI; onRetirada: () => vo
       </td>
       <td className="px-4 py-3">
         <div className="flex items-center justify-end gap-2">
-          {p.estado !== "retirada" ? (
-            <Retirar submissionId={p.submissionId} autor={autor} onRetirada={onRetirada} />
+          {p.estado !== "retirada-moderacion" && p.estado !== "retirada-autor" ? (
+            <Retirar
+              submissionId={p.submissionId}
+              autor={autor}
+              sugerido={p.motivoSugerido}
+              onRetirada={onRetirada}
+            />
           ) : p.bloqueadaPorModeracion ? (
             // Retirada POR MODERACIÓN: hay un veto que levantar. Antes esto era un rótulo muerto
             // ("Ya retirada") y una retirada equivocada dejaba al usuario fuera del reto para siempre.
-            <Desbloquear submissionId={p.submissionId} autor={autor} onHecho={onRetirada} />
+            <Desbloquear submissionId={p.submissionId} autor={autor} onHecho={onDesbloqueada} />
           ) : (
             // Retirada por el DUEÑO: no hay veto, así que no hay nada que deshacer.
             <span className="text-2xs text-text-dim">La retiró su autor</span>
@@ -254,18 +313,23 @@ function Fila({ p, onRetirada }: { p: ParticipacionPanelUI; onRetirada: () => vo
 function Retirar({
   submissionId,
   autor,
+  sugerido,
   onRetirada,
 }: {
   submissionId: string;
   autor: string;
+  sugerido: ReportReason | null;
   onRetirada: () => void;
 }) {
   const [fase, setFase] = useState<"idle" | "confirmar" | "enviando" | "error">("idle");
 
-  async function retirar(): Promise<void> {
+  async function retirar(eleccion: EleccionRetirada): Promise<void> {
     setFase("enviando");
     try {
-      const r = await postJsonCsrf(`/api/panel/participaciones/${submissionId}/retirar`, {});
+      const r = await postJsonCsrf(`/api/panel/participaciones/${submissionId}/retirar`, {
+        motivo: eleccion.motivo,
+        ...(eleccion.nota ? { nota: eleccion.nota } : {}),
+      });
       if (r.ok) {
         onRetirada();
         return;
@@ -276,25 +340,15 @@ function Retirar({
     }
   }
 
-  if (fase === "confirmar") {
+  if (fase === "confirmar" || fase === "enviando") {
     return (
-      <span className="flex items-center gap-2 text-2xs">
-        <span className="text-text-dim">¿Retirar la de {autor}?</span>
-        <button
-          type="button"
-          onClick={() => void retirar()}
-          className="min-h-[32px] rounded-sm border border-line px-2 font-medium text-alarm transition-colors hover:bg-raised"
-        >
-          Sí, retirar
-        </button>
-        <button
-          type="button"
-          onClick={() => setFase("idle")}
-          className="min-h-[32px] rounded-sm border border-line px-2 text-text-dim transition-colors hover:bg-raised"
-        >
-          Cancelar
-        </button>
-      </span>
+      <ConfirmarRetirada
+        pregunta={`¿Retirar la de ${autor}?`}
+        sugerido={sugerido}
+        enviando={fase === "enviando"}
+        onConfirmar={(e) => void retirar(e)}
+        onCancelar={() => setFase("idle")}
+      />
     );
   }
 
@@ -303,10 +357,9 @@ function Retirar({
       <button
         type="button"
         onClick={() => setFase("confirmar")}
-        disabled={fase === "enviando"}
-        className="min-h-[36px] rounded-sm border border-line px-3 text-sm font-medium text-text transition-colors duration-150 ease-mechanical hover:bg-raised disabled:opacity-40"
+        className="min-h-[36px] rounded-sm border border-line px-3 text-sm font-medium text-text transition-colors duration-150 ease-mechanical hover:bg-raised"
       >
-        {fase === "enviando" ? "Retirando…" : "Retirar"}
+        Retirar
       </button>
       {fase === "error" ? (
         <span role="alert" className="text-xs text-alarm">

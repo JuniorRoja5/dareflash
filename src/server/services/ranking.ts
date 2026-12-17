@@ -334,7 +334,9 @@ export async function topDelReto(
         {
           submissionId: p.submissionId,
           userId: p.userId,
-          username: f.user.username,
+          // Vacío si se borró (PQA-2): el sello `del_…` no puede ni viajar al cliente —esta fila la
+          // pinta una isla de cliente y sus props van en el HTML aunque no se enseñen—.
+          username: borrada ? "" : f.user.username,
           displayName: borrada ? null : f.user.displayName,
           image: borrada ? null : f.user.image,
           votos: p.voteCount,

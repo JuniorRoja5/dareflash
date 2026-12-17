@@ -233,6 +233,8 @@ export const en = conMarcasConocidas({
       "We removed your entry in “{reto}” after moderation, and you can't enter that challenge again. If you think this is a mistake, write to us at {soporte}.",
     participacionRetiradaMotivo:
       "We removed your entry in “{reto}” after moderation ({motivo}), and you can't enter that challenge again. If you think this is a mistake, write to us at {soporte}.",
+    participacionRetiradaNota:
+      "We removed your entry in «{reto}» after moderation. Reason: «{nota}». You can't enter that challenge again. If you think this is a mistake, write to us at {soporte}.",
     generico: "You have a new notification.",
   },
   reinicioDiario: {

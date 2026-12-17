@@ -5,13 +5,14 @@
  *    devuelto (la transferencia rebotó) y pagado (el importe). Campana Y correo, en SU idioma, uno por
  *    retirada y resultado: repetir no duplica ni la campana ni el correo. Aceptar y «en proceso» son
  *    pasos internos y no avisan. Una cuenta borrada no recibe correo.
- *  - Una participación retirada por moderación avisa SOLO en la campana: con el motivo más repetido de
- *    las denuncias que se cierran, o sin motivo si se retira desde la lista del panel. Una vez.
+ *  - Una participación retirada por moderación avisa SOLO en la campana: con el motivo que ELIGIÓ quien
+ *    modera (PQA-2; el más repetido de las denuncias solo es la sugerencia con la que nace el
+ *    desplegable), y con «Otro», su texto tal cual. Una vez.
  *
  * Para romperlo: no emitir el aviso en `transicionarRetirada` (rojo cobros), encolar el correo sin
  * `idempotencyKey` o con una que no lleve el resultado (rojo «uno por resultado»), no mirar `deletedAt`
- * (rojo cuenta borrada), leer el motivo DESPUÉS de cerrar las denuncias (rojo motivo), o avisar aunque
- * la participación ya estuviera retirada (rojo «una vez»).
+ * (rojo cuenta borrada), volver a deducir el motivo de las denuncias en vez de usar el elegido (rojo
+ * motivo), o avisar aunque la participación ya estuviera retirada (rojo «una vez»).
  */
 import { falso } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,7 +29,7 @@ import { DEFAULT_CURRENCY } from "@/config/constants";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { componerAviso } from "../src/server/avisos-texto";
 import { denunciar } from "../src/server/services/denuncias";
-import { retirarPorModeracion } from "../src/server/services/moderar";
+import { motivoSugeridoDe, retirarPorModeracion } from "../src/server/services/moderar";
 import { retirarParticipacion } from "../src/server/services/participacion";
 import { generarPublicCode } from "../src/server/services/reto-codigo";
 import { transicionarRetirada } from "../src/server/services/retirada-admin";
@@ -248,12 +249,18 @@ async function denunciado(videoId: string, motivos: ("SPAM" | "ACOSO" | "SEXUAL"
 }
 
 describe("el aviso de una participación retirada por moderación", () => {
-  it("desde la cola: con el motivo MÁS REPETIDO de las denuncias, solo campana, una vez", async () => {
+  it("desde la cola: con el motivo que ELIGIÓ quien modera (no el de las denuncias), solo campana, una vez", async () => {
     const { videoId, submissionId } = await participacion();
-    await denunciado(videoId, ["ACOSO", "SPAM", "ACOSO"]);
+    await denunciado(videoId, ["SPAM", "SPAM", "SEXUAL"]);
 
     expect(
-      (await retirarPorModeracion(prisma, { targetType: "VIDEO", targetId: videoId })).estado,
+      (
+        await retirarPorModeracion(
+          prisma,
+          { targetType: "VIDEO", targetId: videoId },
+          { motivo: "ACOSO", nota: null },
+        )
+      ).estado,
     ).toBe("hecho");
     const a = await unAviso();
     expect(a).toMatchObject({
@@ -273,15 +280,34 @@ describe("el aviso de una participación retirada por moderación", () => {
     expect(await avisos()).toHaveLength(1);
   });
 
-  it("un empate lo gana el primero del catálogo (regla fija, no el orden de la BD)", async () => {
-    const { videoId } = await participacion();
-    await denunciado(videoId, ["ACOSO", "SPAM"]);
-    await retirarPorModeracion(prisma, { targetType: "VIDEO", targetId: videoId });
-    const a = await unAviso();
-    expect(componerAviso(a, "es")!.texto).toContain("(Spam o engaño)");
+  it("la SUGERENCIA: el más repetido; en un empate, el primero del catálogo (regla fija)", async () => {
+    const a = await participacion();
+    await denunciado(a.videoId, ["SPAM", "ACOSO", "ACOSO"]);
+    expect(await motivoSugeridoDe(prisma, { targetType: "VIDEO", targetId: a.videoId })).toBe(
+      "ACOSO",
+    );
+    const b = await participacion();
+    await denunciado(b.videoId, ["ACOSO", "SPAM"]);
+    expect(await motivoSugeridoDe(prisma, { targetType: "VIDEO", targetId: b.videoId })).toBe(
+      "SPAM",
+    );
+    expect(await motivoSugeridoDe(prisma, { targetType: "VIDEO", targetId: "sin-denuncias" })).toBe(
+      null,
+    );
   });
 
-  it("desde la lista del panel (sin denuncias): sin motivo, con qué hacer", async () => {
+  it("con «Otro» y su texto, el aviso lo dice tal cual (en cualquier idioma)", async () => {
+    const { submissionId } = await participacion();
+    await retirarParticipacion(prisma, submissionId, {
+      motivo: "OTRO",
+      nota: "Sale una marca registrada",
+    });
+    const a = await unAviso();
+    expect(componerAviso(a, "es")!.texto).toContain("Motivo: «Sale una marca registrada»");
+    expect(componerAviso(a, "en")!.texto).toContain("Reason: «Sale una marca registrada»");
+  });
+
+  it("sin motivo (solo desde código: las dos rutas lo exigen): la frase sin paréntesis", async () => {
     const { submissionId } = await participacion();
     expect((await retirarParticipacion(prisma, submissionId)).retirada).toBe(true);
     const a = await unAviso();

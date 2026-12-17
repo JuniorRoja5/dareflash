@@ -1,4 +1,4 @@
-import { nombreMostrado } from "@/lib/identidad";
+import { nombreAutorPanel } from "@/lib/cuenta-eliminada";
 import type { InteraccionParticipacion } from "@/server/services/panel-metricas";
 import { numeroPanel } from "@/app/panel/formato-panel";
 
@@ -47,7 +47,7 @@ export function TarjetaInteraccion({
                     {f.titulo?.trim() ? f.titulo : "Sin título"}
                     <span className="text-text-dim">
                       {" · "}
-                      {nombreMostrado(f.displayName, f.username)}
+                      {nombreAutorPanel(f)}
                     </span>
                   </span>
                   <span className="shrink-0 font-semibold tabular-nums text-text">

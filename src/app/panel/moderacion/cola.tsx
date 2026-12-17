@@ -1,13 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ModalReproductor } from "@/components/ui/modal-reproductor";
 import { MOTIVOS_DENUNCIA, type ReportReason } from "@/config/constants";
 import { getJson, mensajeDe, postJsonCsrf } from "@/lib/cliente-http";
+import { nombreAutorPanel } from "@/lib/cuenta-eliminada";
 import { enlaceComentario } from "@/lib/enlace-comentario";
-import { nombreMostrado } from "@/lib/identidad";
+import type { EleccionRetirada } from "@/lib/motivo-retirada";
 import type { FilaCola, PaginaCola } from "@/server/services/cola-moderacion";
+
+import { ConfirmarRetirada } from "./confirmar-retirada";
 
 /** El copy de cada motivo, por su clave. Fuente única compartida con el diálogo de denunciar. */
 const TEXTO_MOTIVO = new Map<ReportReason, string>(MOTIVOS_DENUNCIA.map((m) => [m.clave, m.texto]));
@@ -26,7 +30,9 @@ type Fase = "idle" | "confirmar-retirar" | "confirmar-descartar" | "enviando";
  * deshacer a mano.
  *
  * Tras decidir, la fila SALE de la lista: ya no está pendiente. No se recarga la página (se perdería
- * el scroll y lo ya cargado, justo mientras se revisa una cola larga).
+ * el scroll y lo ya cargado, justo mientras se revisa una cola larga), pero sí se pide al servidor lo
+ * que pinta él (`router.refresh()`, PQA-2): el contador de «Denuncias abiertas» de la ficha del reto y
+ * la insignia del panel. Antes descartar vaciaba la fila y el contador seguía igual.
  */
 export function ColaModeracion({
   inicial,
@@ -43,6 +49,7 @@ export function ColaModeracion({
   const [cargando, setCargando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [verVideo, setVerVideo] = useState<{ id: string; titulo: string | null } | null>(null);
+  const router = useRouter();
 
   async function cargarMas(): Promise<void> {
     if (cursor === null || cargando) return;
@@ -62,17 +69,24 @@ export function ColaModeracion({
     }
   }
 
-  async function decidir(fila: FilaCola, accion: "retirar" | "descartar"): Promise<void> {
+  async function decidir(
+    fila: FilaCola,
+    accion: "retirar" | "descartar",
+    eleccion?: EleccionRetirada,
+  ): Promise<void> {
     setAviso(null);
     try {
       const r = await postJsonCsrf<{ mensaje?: string }>(`/api/panel/moderacion/${accion}`, {
         targetType: fila.targetType,
         targetId: fila.targetId,
+        ...(eleccion ? { motivo: eleccion.motivo } : {}),
+        ...(eleccion?.nota ? { nota: eleccion.nota } : {}),
       });
       if (r.ok) {
         // Decidida = fuera de la cola. Lo que quede de ella vive en el contenido, no aquí.
         setItems((previos) => previos.filter((x) => x.targetId !== fila.targetId));
         setAviso(r.data.mensaje ?? null);
+        router.refresh();
         return;
       }
       setAviso(mensajeDe(r.data) || "No se pudo completar la acción.");
@@ -137,16 +151,20 @@ function Fila({
 }: {
   fila: FilaCola;
   onVerVideo: (v: { id: string; titulo: string | null }) => void;
-  onDecidir: (fila: FilaCola, accion: "retirar" | "descartar") => Promise<void>;
+  onDecidir: (
+    fila: FilaCola,
+    accion: "retirar" | "descartar",
+    eleccion?: EleccionRetirada,
+  ) => Promise<void>;
 }) {
   const [fase, setFase] = useState<Fase>("idle");
-  const autor = nombreMostrado(fila.autor.displayName, fila.autor.username);
+  const autor = nombreAutorPanel(fila.autor);
   const esVideo = fila.targetType === "VIDEO";
   const yaRetirado = esVideo ? fila.video?.retirado : fila.comentario?.retirado;
 
-  async function ejecutar(accion: "retirar" | "descartar"): Promise<void> {
+  async function ejecutar(accion: "retirar" | "descartar", eleccion?: EleccionRetirada) {
     setFase("enviando");
-    await onDecidir(fila, accion);
+    await onDecidir(fila, accion, eleccion);
     setFase("idle");
   }
 
@@ -178,7 +196,9 @@ function Fila({
             Oculto automáticamente · pendiente
           </span>
         ) : null}
-        <span className="ml-auto text-2xs text-text-dim">de @{autor}</span>
+        <span className="ml-auto text-2xs text-text-dim">
+          de {fila.autor.cuentaEliminada ? autor : `@${autor}`}
+        </span>
       </div>
 
       <p className="mt-1 text-2xs text-text-dim">
@@ -222,9 +242,17 @@ function Fila({
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {fase === "confirmar-retirar" ? (
+        {fase === "confirmar-retirar" && esVideo ? (
+          // Un VÍDEO avisa a su autor: quien modera elige el motivo que se le dice (PQA-2).
+          <ConfirmarRetirada
+            pregunta="¿Retirar este vídeo?"
+            sugerido={fila.motivoSugerido}
+            onConfirmar={(e) => void ejecutar("retirar", e)}
+            onCancelar={() => setFase("idle")}
+          />
+        ) : fase === "confirmar-retirar" ? (
           <Confirmacion
-            pregunta={esVideo ? "¿Retirar este vídeo?" : "¿Retirar este comentario?"}
+            pregunta="¿Retirar este comentario?"
             confirmar="Sí, retirar"
             peligro
             onSi={() => void ejecutar("retirar")}

@@ -21,7 +21,9 @@ import "server-only";
 
 import type { ReportReason, ReportTargetModerable } from "@/config/constants";
 import { Prisma } from "@/generated/prisma/client";
+import { type AutorPanel, autorParaPanel } from "@/lib/cuenta-eliminada";
 import { codificarCursorCola, decodificarCursorCola } from "@/lib/cursor-cola";
+import { motivoMasRepetido } from "@/lib/motivo-retirada";
 import type { Db } from "@/server/db/types";
 
 import type { Firmante } from "./feed";
@@ -34,8 +36,16 @@ export interface FilaCola {
   denunciantes: number;
   /** Los motivos alegados, sin repetir. */
   motivos: ReportReason[];
-  /** Quién publicó lo denunciado. */
-  autor: { username: string; displayName: string | null; image: string | null };
+  /**
+   * El motivo MÁS REPETIDO entre sus denuncias abiertas (empate → el primero del catálogo): con él nace
+   * el desplegable de la confirmación de «Retirar» (PQA-2). Solo sugiere; elige quien modera.
+   */
+  motivoSugerido: ReportReason | null;
+  /**
+   * Quién publicó lo denunciado. De una cuenta borrada no viaja su sello `del_…` (PQA-2, ver
+   * `autorParaPanel`): la cola dice «Cuenta eliminada».
+   */
+  autor: AutorPanel & { image: string | null };
   /**
    * Contenido a inspeccionar: uno de los dos, según el tipo. Del vídeo va SOLO el póster firmado; la
    * reproducción la resuelve el reproductor por id cuando el moderador abre el vídeo, así que no se
@@ -181,7 +191,7 @@ async function hidratar(db: Db, filas: FilaAgregada[], firmar: Firmante): Promis
             title: true,
             status: true,
             ocultoAutoEn: true,
-            user: { select: { username: true, displayName: true, image: true } },
+            user: { select: { username: true, displayName: true, image: true, deletedAt: true } },
           },
         }),
     idsComentario.length === 0
@@ -194,13 +204,35 @@ async function hidratar(db: Db, filas: FilaAgregada[], firmar: Firmante): Promis
             retiradoEn: true,
             ocultoAutoEn: true,
             videoId: true,
-            user: { select: { username: true, displayName: true, image: true } },
+            user: { select: { username: true, displayName: true, image: true, deletedAt: true } },
           },
         }),
   ]);
 
   const porVideo = new Map(videos.map((v) => [v.id, v]));
   const porComentario = new Map(comentarios.map((c) => [c.id, c]));
+  // La SUGERENCIA del motivo (PQA-2): las denuncias abiertas de la página contadas por objeto y motivo,
+  // en UNA consulta (no una por fila). La regla del empate, en `motivoMasRepetido`.
+  const porMotivo =
+    filas.length === 0
+      ? []
+      : await db.report.groupBy({
+          by: ["targetType", "targetId", "reason"],
+          where: { status: "OPEN", targetId: { in: filas.map((f) => f.targetId) } },
+          _count: { _all: true },
+        });
+  const sugerido = (f: FilaAgregada) =>
+    motivoMasRepetido(
+      porMotivo
+        .filter((g) => g.targetType === f.targetType && g.targetId === f.targetId)
+        .map((g) => ({ motivo: g.reason, n: g._count._all })),
+    );
+  const autor = (u: {
+    username: string;
+    displayName: string | null;
+    image: string | null;
+    deletedAt: Date | null;
+  }) => ({ ...autorParaPanel(u), image: u.deletedAt === null ? u.image : null });
 
   const items: FilaCola[] = [];
   for (const f of filas) {
@@ -216,7 +248,8 @@ async function hidratar(db: Db, filas: FilaAgregada[], firmar: Firmante): Promis
         targetId: f.targetId,
         denunciantes,
         motivos,
-        autor: v.user,
+        motivoSugerido: sugerido(f),
+        autor: autor(v.user),
         video: { poster, titulo: v.title, retirado: v.status === "REMOVED" },
         comentario: null,
         ocultoAuto: v.ocultoAutoEn !== null,
@@ -231,7 +264,8 @@ async function hidratar(db: Db, filas: FilaAgregada[], firmar: Firmante): Promis
       targetId: f.targetId,
       denunciantes,
       motivos,
-      autor: c.user,
+      motivoSugerido: sugerido(f),
+      autor: autor(c.user),
       video: null,
       comentario: { texto: c.texto, retirado: c.retiradoEn !== null, videoId: c.videoId },
       ocultoAuto: c.ocultoAutoEn !== null,

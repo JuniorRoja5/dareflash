@@ -198,7 +198,9 @@ describe("moderación: reutiliza lo que ya existía", () => {
 
   it("la lista del panel muestra el estado en copy HUMANO, sin códigos técnicos a la vista", () => {
     // Los estados internos pueden aparecer como valores de la unión, pero nunca como texto pintado.
-    expect(LISTA).toContain('texto: "Retirada"');
+    // PQA-2: quién la retiró se lee en la fila (moderación o su autor), no solo en un `title`.
+    expect(LISTA).toContain('texto: "Retirada por moderación"');
+    expect(LISTA).toContain('texto: "Retirada por su autor"');
     expect(LISTA).toContain('texto: "Visible"');
     expect(LISTA).not.toMatch(/>\s*(REMOVED|PENDING|FAILED|PUBLISHED)\s*</);
   });

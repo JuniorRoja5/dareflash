@@ -1,7 +1,8 @@
 /**
  * POST /api/panel/participaciones/[id]/retirar — se protege a sí mismo con requireRole("ADMIN") + CSRF.
  * Con dientes: un USER recibe 403 y el servicio NO se llama (no puede retirar la participación de otro);
- * el ADMIN retira; sin CSRF -> 403; id inexistente -> 404.
+ * el ADMIN retira; sin CSRF -> 403; id inexistente -> 404. Y (PQA-2) sin motivo no se retira: lo elige
+ * quien modera y es el que se le dice a la persona.
  */
 import { falso } from "./helpers/valores-falsos";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,19 +33,23 @@ const USER = { userId: "user-1", sessionId: "sess-u", role: "USER", emailVerifie
 function req(
   id: string,
   session: { sessionId: string },
-  opts: { csrf?: string | null } = {},
+  opts: { csrf?: string | null; cuerpo?: unknown } = {},
 ): Request {
-  const headers: Record<string, string> = { Origin: APP_URL };
+  const headers: Record<string, string> = { Origin: APP_URL, "Content-Type": "application/json" };
   if (opts.csrf !== null)
     headers["X-CSRF-Token"] = opts.csrf ?? issueCsrfToken(SECRET, session.sessionId);
   return new Request(`http://test.local/api/panel/participaciones/${id}/retirar`, {
     method: "POST",
     headers,
+    body: JSON.stringify("cuerpo" in opts ? opts.cuerpo : { motivo: "SPAM" }),
   });
 }
 
-const retirar = (session: typeof ADMIN, id = "sub-1", opts = {}) =>
-  RETIRAR(req(id, session, opts), { params: Promise.resolve({ id }) });
+const retirar = (
+  session: typeof ADMIN,
+  id = "sub-1",
+  opts: { csrf?: string | null; cuerpo?: unknown } = {},
+) => RETIRAR(req(id, session, opts), { params: Promise.resolve({ id }) });
 
 beforeEach(() => {
   mocks.getCurrentUser.mockReset();
@@ -57,7 +62,27 @@ describe("POST /api/panel/participaciones/[id]/retirar", () => {
     mocks.getCurrentUser.mockResolvedValue(ADMIN);
     const res = await retirar(ADMIN, "sub-42");
     expect(res.status).toBe(200);
-    expect(mocks.retirarParticipacion).toHaveBeenCalledWith(expect.anything(), "sub-42");
+    expect(mocks.retirarParticipacion).toHaveBeenCalledWith(expect.anything(), "sub-42", {
+      motivo: "SPAM",
+      nota: null,
+    });
+  });
+
+  it("sin motivo, o con uno fuera del catálogo -> 400 y NO retira", async () => {
+    mocks.getCurrentUser.mockResolvedValue(ADMIN);
+    for (const cuerpo of [{}, { motivo: "INVENTADO" }, null]) {
+      expect((await retirar(ADMIN, "sub-1", { cuerpo })).status, JSON.stringify(cuerpo)).toBe(400);
+    }
+    expect(mocks.retirarParticipacion).not.toHaveBeenCalled();
+  });
+
+  it("«Otro» con su texto: llega recortado y es el que se le dirá a la persona", async () => {
+    mocks.getCurrentUser.mockResolvedValue(ADMIN);
+    await retirar(ADMIN, "sub-7", { cuerpo: { motivo: "OTRO", nota: "  No cumple las reglas  " } });
+    expect(mocks.retirarParticipacion).toHaveBeenCalledWith(expect.anything(), "sub-7", {
+      motivo: "OTRO",
+      nota: "No cumple las reglas",
+    });
   });
 
   it("USER -> 403 y NO retira (un usuario no puede retirar la de otro)", async () => {

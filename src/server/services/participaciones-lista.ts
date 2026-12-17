@@ -25,6 +25,9 @@
  */
 import "server-only";
 
+import type { ReportReason } from "@/config/constants";
+import { autorParaPanel } from "@/lib/cuenta-eliminada";
+import { motivoMasRepetido } from "@/lib/motivo-retirada";
 import { retoEstaAbierto } from "@/lib/reto-ventana";
 import type { Db } from "@/server/db/types";
 
@@ -330,7 +333,14 @@ export async function miParticipacion(
  * Estado de una participación tal y como lo lee el ADMIN en el panel. Es la MISMA derivación que ve el
  * dueño en su detalle, pero nombrada desde la moderación. Copy humano, nunca PENDING/FAILED/REMOVED.
  */
-export type EstadoParticipacionAdmin = "visible" | "procesando" | "no-publicada" | "retirada";
+export type EstadoParticipacionAdmin =
+  | "visible"
+  | "procesando"
+  | "no-publicada"
+  /** Retirada por MODERACIÓN: hay un veto que levantar (y, con el reto abierto, algo que restaurar). */
+  | "retirada-moderacion"
+  /** Retirada por su AUTOR (o al borrar su cuenta con el reto abierto): no hay nada que deshacer. */
+  | "retirada-autor";
 
 export interface ParticipacionAdmin extends ParticipacionBase {
   estado: EstadoParticipacionAdmin;
@@ -339,10 +349,17 @@ export interface ParticipacionAdmin extends ParticipacionBase {
   reproducible: boolean;
   /**
    * ¿Hay un veto de MODERACIÓN que el admin pueda levantar? Es lo que distingue "la retiré yo" de "el
-   * dueño borró su vídeo": las dos se ven "retirada" en la tabla, pero solo la primera bloquea al
-   * usuario, y solo la primera tiene algo que deshacer.
+   * dueño borró su vídeo": solo la primera bloquea al usuario, y solo la primera tiene algo que deshacer.
+   * Es `estado === "retirada-moderacion"`, con nombre propio para quien lo lee.
    */
   bloqueadaPorModeracion: boolean;
+  /** La cuenta del autor se borró (PQA-2): `username` llega vacío y la vista dice «Cuenta eliminada». */
+  cuentaEliminada: boolean;
+  /**
+   * El motivo más repetido entre las denuncias ABIERTAS de su vídeo: con él nace el desplegable de
+   * «Retirar» (PQA-2). Solo sugiere; elige quien modera. `null` sin denuncias.
+   */
+  motivoSugerido: ReportReason | null;
 }
 
 export interface PaginaParticipacionesAdmin {
@@ -351,14 +368,34 @@ export interface PaginaParticipacionesAdmin {
 }
 
 /**
- * Deriva el estado visible para el panel. REMOVED en cualquiera de los dos manda (una participación
- * retirada está retirada, aunque su vídeo siguiera publicado y al revés). Después, el vídeo decide.
+ * EL ESTADO DE UNA PARTICIPACIÓN PARA EL PANEL — UNA regla para la tabla y para las estadísticas del
+ * reto (PQA-2). Antes eran dos: la tabla derivaba el estado de los dos `status` y las tarjetas contaban
+ * con sus propios `where`, y se contradecían: «Retiradas · Por moderación» contaba también las que
+ * retiró su autor, y la de una cuenta borrada en un reto cerrado salía a la vez «Visible» (cuenta en el
+ * resultado) y «Retirada» (su vídeo está REMOVED). Ahora cada participación cae en UN estado y las
+ * tarjetas suman la tabla.
+ *
+ *  - el MOTIVO manda sobre todo: `retiradaMotivo` es la fuente única de quién retiró (moderación o
+ *    autor), como en la regla de volver a participar;
+ *  - VISIBLE es exactamente `PARTICIPACION_QUE_CUENTA` (la del top, el cierre y el ranking): publicada
+ *    y con su vídeo publicado, o de una cuenta borrada en un reto ya cerrado (conserva su puesto);
+ *  - lo demás, por el vídeo: en curso, o no llegó a publicarse.
  */
-function estadoAdmin(sub: string, video: string): EstadoParticipacionAdmin {
-  if (sub === "REMOVED" || video === "REMOVED") return "retirada";
-  if (video === "PUBLISHED") return sub === "PUBLISHED" ? "visible" : "procesando";
-  if (video === "PENDING") return "procesando";
-  return "no-publicada"; // FAILED / REJECTED
+export function clasificarParticipacion(f: {
+  status: string;
+  retiradaMotivo: string | null;
+  videoStatus: string;
+  autorBorrado: boolean;
+}): EstadoParticipacionAdmin {
+  if (f.retiradaMotivo === "MODERACION") return "retirada-moderacion";
+  if (f.status === "REMOVED") return "retirada-autor";
+  if (f.status === "PUBLISHED" && (f.videoStatus === "PUBLISHED" || f.autorBorrado)) {
+    return "visible";
+  }
+  if (f.videoStatus === "PENDING" || (f.videoStatus === "PUBLISHED" && f.status === "PENDING")) {
+    return "procesando";
+  }
+  return "no-publicada"; // FAILED / REJECTED, o un vídeo REMOVED fuera de los casos de arriba
 }
 
 /**
@@ -403,29 +440,66 @@ export async function listarParticipacionesAdmin(
           status: true,
         },
       },
-      user: { select: { username: true, displayName: true, image: true, pointsBalance: true } },
+      user: {
+        select: {
+          username: true,
+          displayName: true,
+          image: true,
+          pointsBalance: true,
+          deletedAt: true,
+        },
+      },
     },
   });
 
   const hayMas = filas.length > limite;
   const visibles = hayMas ? filas.slice(0, limite) : filas;
 
-  const items: ParticipacionAdmin[] = visibles.map((f) => ({
-    submissionId: f.id,
-    videoId: f.video.id,
-    bunnyVideoId: f.video.bunnyVideoId,
-    thumbnailFileName: f.video.thumbnailFileName,
-    title: f.video.title,
-    votos: f.voteCount,
-    username: f.user.username,
-    displayName: f.user.displayName,
-    imagen: f.user.image,
-    puntos: f.user.pointsBalance,
-    estado: estadoAdmin(f.status, f.video.status),
-    creadaEn: f.createdAt,
-    reproducible: f.video.status === "PUBLISHED",
-    bloqueadaPorModeracion: f.retiradaMotivo === "MODERACION",
-  }));
+  // La sugerencia del motivo: las denuncias abiertas de los vídeos de la página, en UNA consulta.
+  const porMotivo =
+    visibles.length === 0
+      ? []
+      : await db.report.groupBy({
+          by: ["targetId", "reason"],
+          where: {
+            status: "OPEN",
+            targetType: "VIDEO",
+            targetId: { in: visibles.map((f) => f.video.id) },
+          },
+          _count: { _all: true },
+        });
+
+  const items: ParticipacionAdmin[] = visibles.map((f) => {
+    const autor = autorParaPanel(f.user);
+    const estado = clasificarParticipacion({
+      status: f.status,
+      retiradaMotivo: f.retiradaMotivo,
+      videoStatus: f.video.status,
+      autorBorrado: autor.cuentaEliminada,
+    });
+    return {
+      submissionId: f.id,
+      videoId: f.video.id,
+      bunnyVideoId: f.video.bunnyVideoId,
+      thumbnailFileName: f.video.thumbnailFileName,
+      title: f.video.title,
+      votos: f.voteCount,
+      username: autor.username,
+      displayName: autor.displayName,
+      imagen: autor.cuentaEliminada ? null : f.user.image,
+      puntos: f.user.pointsBalance,
+      estado,
+      creadaEn: f.createdAt,
+      reproducible: f.video.status === "PUBLISHED",
+      bloqueadaPorModeracion: estado === "retirada-moderacion",
+      cuentaEliminada: autor.cuentaEliminada,
+      motivoSugerido: motivoMasRepetido(
+        porMotivo
+          .filter((g) => g.targetId === f.video.id)
+          .map((g) => ({ motivo: g.reason, n: g._count._all })),
+      ),
+    };
+  });
 
   const ultima = visibles[visibles.length - 1];
   return {

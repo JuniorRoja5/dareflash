@@ -26,12 +26,9 @@
  */
 import "server-only";
 
-import {
-  type ReportReason,
-  type ReportTargetModerable,
-  VALORES_REPORT_REASON,
-} from "@/config/constants";
+import { type ReportReason, type ReportTargetModerable } from "@/config/constants";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { type EleccionRetirada, motivoMasRepetido } from "@/lib/motivo-retirada";
 import type { Db } from "@/server/db/types";
 
 import { retirarComentarioEnTx } from "./comentarios";
@@ -61,26 +58,21 @@ async function cerrarDenuncias(
 }
 
 /**
- * EL MOTIVO MÁS REPETIDO entre las denuncias ABIERTAS de un objeto (PQA-1), para decirle a la persona
- * por qué se retiró su participación. En un empate gana el primero del catálogo
- * (`VALORES_REPORT_REASON`): una regla fija, no el orden en que respondió la base de datos. `null` si no
- * hay ninguna abierta.
+ * EL MOTIVO MÁS REPETIDO entre las denuncias ABIERTAS de un objeto: la SUGERENCIA con la que nace el
+ * desplegable de la confirmación (PQA-2). Ya no decide nada: el motivo que se le dice a la persona lo
+ * elige quien modera. La regla (empate → el primero del catálogo) vive en `lib/motivo-retirada`.
+ * `null` si no hay ninguna abierta.
  */
-async function motivoDeLasDenuncias(
-  tx: Db,
+export async function motivoSugeridoDe(
+  db: Db,
   objeto: { targetType: ReportTargetModerable; targetId: string },
 ): Promise<ReportReason | null> {
-  const grupos = await tx.report.groupBy({
+  const grupos = await db.report.groupBy({
     by: ["reason"],
     where: { targetType: objeto.targetType, targetId: objeto.targetId, status: "OPEN" },
     _count: { _all: true },
   });
-  let mejor: { motivo: ReportReason; n: number } | null = null;
-  for (const m of VALORES_REPORT_REASON) {
-    const n = grupos.find((g) => g.reason === m)?._count._all ?? 0;
-    if (n > 0 && (!mejor || n > mejor.n)) mejor = { motivo: m, n };
-  }
-  return mejor?.motivo ?? null;
+  return motivoMasRepetido(grupos.map((g) => ({ motivo: g.reason, n: g._count._all })));
 }
 
 /**
@@ -89,6 +81,11 @@ async function motivoDeLasDenuncias(
 export async function retirarPorModeracion(
   db: PrismaClient,
   objeto: { targetType: ReportTargetModerable; targetId: string },
+  /**
+   * El motivo que ELIGIÓ quien modera (PQA-2), para el aviso a la persona cuyo vídeo con participación
+   * se retira. Un comentario no avisa a nadie, así que ahí no se usa.
+   */
+  eleccion: EleccionRetirada | null = null,
 ): Promise<ResultadoModeracion> {
   if (objeto.targetType === "VIDEO") {
     const video = await db.video.findUnique({
@@ -105,9 +102,8 @@ export async function retirarPorModeracion(
       let cambiado = false;
       if (video.submission) {
         // Con participación: la vía que ya existía, que arrastra la Submission y su motivo. El
-        // motivo de las denuncias abiertas, ANTES de cerrarlas, va en el aviso a la persona (PQA-1).
-        const motivo = await motivoDeLasDenuncias(tx, objeto);
-        const { retirada } = await retirarParticipacionEnTx(tx, video.submission.id, motivo);
+        // motivo del aviso es el que eligió quien modera (PQA-2), no uno deducido.
+        const { retirada } = await retirarParticipacionEnTx(tx, video.submission.id, eleccion);
         cambiado = retirada && video.status !== "REMOVED";
       } else {
         // Suelto: se oculta el vídeo y nada más. El objeto en Bunny se conserva.

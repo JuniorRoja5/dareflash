@@ -16,7 +16,7 @@ import { z } from "zod";
 
 import type { es } from "@/textos/es";
 
-import { type ReportReason, type VideoFailureReason } from "@/config/constants";
+import { NOTA_RETIRADA_MAX, type ReportReason, type VideoFailureReason } from "@/config/constants";
 import {
   MotivoRechazoSchema,
   ReportReasonSchema,
@@ -223,13 +223,21 @@ export const AvisoSchema = z.discriminatedUnion("tipo", [
     refId: Id,
     datos: z.object(Importe).strict(),
   }),
-  // Moderación retiró tu participación (PQA-1). Apunta a la PARTICIPACIÓN. El motivo es el de las
-  // denuncias que se cerraron con la retirada (el más repetido), o `null` si no lo hay.
+  // Moderación retiró tu participación (PQA-1). Apunta a la PARTICIPACIÓN. El motivo lo ELIGE quien
+  // modera al retirar (PQA-2); `null` con «Otro» o en los avisos anteriores a la elección. `nota` es
+  // el texto libre de «Otro», si lo escribió (opcional también en el esquema: los avisos ya guardados
+  // no lo tienen).
   z.object({
     tipo: z.literal("PARTICIPACION_RETIRADA"),
     refType: z.literal("SUBMISSION"),
     refId: Id,
-    datos: z.object({ reto: RetoFoto, motivo: ReportReasonSchema.nullable() }).strict(),
+    datos: z
+      .object({
+        reto: RetoFoto,
+        motivo: ReportReasonSchema.nullable(),
+        nota: z.string().min(1).max(NOTA_RETIRADA_MAX).nullable().optional(),
+      })
+      .strict(),
   }),
 ]);
 export type Aviso = z.infer<typeof AvisoSchema>;
@@ -443,12 +451,19 @@ export function avisoParticipacionRetirada(input: {
   submissionId: string;
   reto: RetoFoto;
   motivo: ReportReason | null;
+  /** El texto libre de «Otro» (PQA-2); con otro motivo no viaja. */
+  nota?: string | null;
 }): Aviso {
+  const esOtro = input.motivo === "OTRO";
   return {
     tipo: "PARTICIPACION_RETIRADA",
     refType: "SUBMISSION",
     refId: input.submissionId,
-    datos: { reto: input.reto, motivo: input.motivo === "OTRO" ? null : input.motivo },
+    datos: {
+      reto: input.reto,
+      motivo: esOtro ? null : input.motivo,
+      nota: esOtro && input.nota ? input.nota : null,
+    },
   };
 }
 
@@ -597,18 +612,24 @@ export function datosDeAviso(
     // Al reto: es donde se ve que ya no está y que no se puede volver a participar.
     case "PARTICIPACION_RETIRADA":
       return ok(
-        a.datos.motivo
+        a.datos.nota
           ? {
               espacio: "avisos",
-              clave: "participacionRetiradaMotivo",
-              params: { reto: a.datos.reto.titulo },
-              motivoDenuncia: a.datos.motivo,
+              clave: "participacionRetiradaNota",
+              params: { reto: a.datos.reto.titulo, nota: a.datos.nota },
             }
-          : {
-              espacio: "avisos",
-              clave: "participacionRetirada",
-              params: { reto: a.datos.reto.titulo },
-            },
+          : a.datos.motivo
+            ? {
+                espacio: "avisos",
+                clave: "participacionRetiradaMotivo",
+                params: { reto: a.datos.reto.titulo },
+                motivoDenuncia: a.datos.motivo,
+              }
+            : {
+                espacio: "avisos",
+                clave: "participacionRetirada",
+                params: { reto: a.datos.reto.titulo },
+              },
         enlaceReto(a.datos.reto),
       );
     case "VIDEO_FALLIDO":
