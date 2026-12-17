@@ -462,6 +462,16 @@ href>` FUERA del sitio, sin idioma ni router; con varios en una frase, `hrefs` e
   los globales de jsdom, con `vi.stubGlobal`. Una nueva es rojo con fichero y línea.
 - `reloj-rate-limit` — todo test que lleva una ruta real hasta el 429 congela el reloj
   (`congelarReloj()` de [tests/helpers/reloj.ts](tests/helpers/reloj.ts)). Ver la trampa de abajo.
+- `migraciones-repetibles` (PDC) — **REGLA: toda migración se puede volver a lanzar sin error.**
+  MariaDB no deshace el DDL a medias: una pasada cortada deja parte hecha, y la única salida limpia es
+  lanzarla otra vez entera. Para las migraciones POSTERIORES a `20261216021608` (`cobro_wise`; las de
+  antes ya están aplicadas y no se tocan): `CREATE TABLE`/`CREATE INDEX`/`ADD COLUMN`/`ADD INDEX` con
+  `IF NOT EXISTS`; `DROP TABLE`/`INDEX`/`COLUMN`/`CONSTRAINT`/`FOREIGN KEY` con `IF EXISTS`; y un
+  `ADD CONSTRAINT` (CHECK o FK) con `IF NOT EXISTS` o precedido del `DROP … IF EXISTS` de su mismo
+  nombre. El fallo dice fichero y línea. Prisma genera el SQL SIN esas cláusulas: se añaden a mano
+  ANTES de aplicarla, y se prueba dos veces seguidas y a medias en una BD desechable, con
+  `prisma migrate diff` vacío al final. Una huella o un código que se compara exacto va en
+  `COLLATE utf8mb4_bin` (la tabla es `utf8mb4_unicode_ci`, que no distingue mayúsculas).
 
 **Trampa: un test que depende de la HORA en que corre.** El rate-limit (y cualquier clave «por día»)
 es una ventana fija alineada al reloj. Un test que llena un cubo real con N llamadas y espera el 429
