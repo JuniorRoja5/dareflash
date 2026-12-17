@@ -553,12 +553,16 @@ export const en = conMarcasConocidas({
     seBorraTitulo: "What gets deleted",
     seBorra_perfil: "Your profile: name, photo, bio, links and your @username.",
     seBorra_videos: "Your videos, your comments and your likes.",
-    seBorra_banco: "The bank account you saved for payouts.",
+    seBorra_banco:
+      "The bank account you saved for payouts, and, in your payouts, which account they were paid to and in whose name.",
     seBorra_acceso: "Your email, your password and all your open sessions.",
     seQuedaTitulo: "What stays, without your name",
     seQueda_retos: "Your place in challenges that have already closed, as “Deleted account”.",
     seQueda_votos: "The votes you cast, which still count without your name.",
-    seQueda_dinero: "Money movements, because the law requires us to keep them.",
+    seQueda_dinero:
+      "Money movements and your payouts (amount, date, status and the last digits of the account), because the law requires us to keep them.",
+    seQueda_huellas:
+      "An encrypted fingerprint of your identity document and of your bank account, which can't be turned back into them and stops them being used to get paid twice. You'll be able to verify again with your document; the bank account can't be used on another account until the team releases it.",
     saldoTitulo: "Your balance",
     saldoTexto: "Deleting your account means losing what you have left: {saldo}.",
     renuncio: "I give up {saldo}. I know I won't be able to get it back.",

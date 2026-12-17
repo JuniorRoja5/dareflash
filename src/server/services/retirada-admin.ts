@@ -290,7 +290,12 @@ export type DestinoPanel =
       titular: string | null;
       falta: FaltaCobro[];
     }
-  | { tipo: "error" };
+  | { tipo: "error" }
+  /**
+   * PDC: la cuenta se borró y con ella `datosPago` (a qué cuenta y a nombre de quién). Quedan la pista
+   * y el país y la moneda de cobro copiados al pedirla (`null` en una de antes de Wise).
+   */
+  | { tipo: "borrado"; pais: string | null; moneda: string | null; pista: string };
 
 export interface RetiradaPanel {
   id: string;
@@ -376,6 +381,8 @@ export async function listarRetiradas(
       metodo: true,
       datosPago: true,
       pista: true,
+      paisCobro: true,
+      monedaCobro: true,
       createdAt: true,
       referenciaPago: true,
       verificacionId: true,
@@ -417,16 +424,19 @@ export async function listarRetiradas(
     const estado = f.status as EstadoRetirada;
     // SE DESCIFRA para el país de un IBAN antiguo, el titular y lo que falta; el identificador entero
     // muere aquí. Lo que sale es la `pista` (los cuatro últimos), la misma que ve la persona.
-    const datos = leerDestino(f.datosPago);
-    const destino: DestinoPanel = datos
-      ? {
-          tipo: "banco",
-          ...paisYMoneda(datos),
-          pista: f.pista,
-          titular: cuentaBorrada ? null : datos.titular,
-          falta: faltaParaCobrar(datos),
-        }
-      : { tipo: "error" };
+    const datos = f.datosPago === null ? null : leerDestino(f.datosPago);
+    const destino: DestinoPanel =
+      f.datosPago === null
+        ? { tipo: "borrado", pais: f.paisCobro, moneda: f.monedaCobro, pista: f.pista }
+        : datos
+          ? {
+              tipo: "banco",
+              ...paisYMoneda(datos),
+              pista: f.pista,
+              titular: cuentaBorrada ? null : datos.titular,
+              falta: faltaParaCobrar(datos),
+            }
+          : { tipo: "error" };
     return {
       id: f.id,
       userId: f.userId,
@@ -526,6 +536,8 @@ export async function datosCompletosDeRetirada(
     if (!datosCompletosVisibles(fila.status as EstadoRetirada, cuentaBorrada)) {
       return { estado: "rechazado", motivo: "NO_DISPONIBLE" };
     }
+    // PDC: sin `datosPago` solo queda una cuenta borrada, y para ella ya se respondió NO_DISPONIBLE.
+    if (fila.datosPago === null) return { estado: "rechazado", motivo: "NO_DISPONIBLE" };
     const datos = leerDestino(fila.datosPago);
     if (!datos) return { estado: "rechazado", motivo: "ILEGIBLE" };
 

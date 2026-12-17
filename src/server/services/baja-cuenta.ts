@@ -372,6 +372,13 @@ export async function borrarCuenta(db: PrismaClient, entrada: EntradaBaja): Prom
       //      persona puede volver a registrarse y verificarse con él.
       await tx.documentoHuella.updateMany({ where: { userId }, data: { huellaViva: null } });
 
+      // 10c. PDC: sus RETIRADAS pierden `datosPago` (a qué cuenta se pagó y a nombre de quién, cifrado).
+      //      TODAS: con una en curso no se llega aquí (paso 4). Se quedan el importe, la moneda, las
+      //      fechas, el estado y la `pista`; el ledger no se toca, así que la reconciliación sigue
+      //      cuadrando. La huella del IBAN (`IbanHuella`) se conserva: sigue bloqueando hasta que el
+      //      equipo la desligue.
+      await tx.withdrawal.updateMany({ where: { userId }, data: { datosPago: null } });
+
       // 11. La fila: datos personales fuera (ver `baja-inventario`, columna a columna).
       await tx.user.update({
         where: { id: userId },

@@ -459,6 +459,63 @@ describe("3 · dinero", () => {
     expect(await prisma.paymentMethod.count({ where: { userId: ana } })).toBe(1);
   });
 
+  it("PDC: sus cobros pierden destino y titular; las huellas se quedan y el IBAN sigue bloqueado", async () => {
+    const ana = await persona("ana_pagada");
+    const saldos = await conSaldos(ana);
+    const w = await pedirCobro(ana);
+    if (!w.ok || !w.retiradaId) throw new Error("fixture");
+    // El equipo la paga (ya debitada al pedirla): un cobro TERMINADO, que no impide borrar.
+    await prisma.withdrawal.update({
+      where: { id: w.retiradaId },
+      data: { status: "PAID", procesadaEn: AHORA, referenciaPago: "REF-1" },
+    });
+    const antes = await prisma.withdrawal.findUniqueOrThrow({ where: { id: w.retiradaId } });
+    expect(antes.datosPago).not.toBeNull();
+    const ibanes = await prisma.ibanHuella.findMany({ select: { huella: true, userId: true } });
+    expect(ibanes).toHaveLength(1);
+
+    const r = await borrar(ana, {
+      renuncia: { ...saldos, monederoCents: saldos.monederoCents - RETIRADA_MINIMA_CENTS },
+    });
+    expect(r.ok).toBe(true);
+
+    // Ni una retirada de la cuenta con `datosPago` (el destino y el titular van ahí, cifrados).
+    expect(
+      await prisma.withdrawal.count({ where: { userId: ana, datosPago: { not: null } } }),
+    ).toBe(0);
+    const despues = await prisma.withdrawal.findUniqueOrThrow({ where: { id: w.retiradaId } });
+    expect(despues).toMatchObject({
+      datosPago: null,
+      amountCents: antes.amountCents,
+      currency: antes.currency,
+      status: "PAID",
+      pista: antes.pista,
+      createdAt: antes.createdAt,
+      procesadaEn: antes.procesadaEn,
+      referenciaPago: "REF-1",
+    });
+    // La huella del IBAN sigue ahí, ligada a la cuenta borrada.
+    expect(await prisma.ibanHuella.findMany({ select: { huella: true, userId: true } })).toEqual(
+      ibanes,
+    );
+    // Los libros siguen cuadrando.
+    await reconciliarSaldos(prisma, { ahora: AHORA });
+    expect(await prisma.descuadreSaldo.count()).toBe(0);
+
+    // Con otra cuenta, el mismo IBAN sigue bloqueado hasta que el equipo lo desligue.
+    const nueva = await persona("ana_vuelve", "ana.vuelve@baja.test");
+    expect(
+      await guardarMetodoPago(prisma, {
+        userId: nueva,
+        cuenta: cuentaDeIban({
+          metodo: "BANK",
+          iban: "ES9121000418450200051332",
+          titular: "Marta Ruiz",
+        }),
+      }),
+    ).toEqual({ ok: false, rechazo: "IBAN_EN_OTRA_CUENTA" });
+  });
+
   it("borrado contra retirada a la vez: o se cobra y no se borra, o se borra y no se cobra", async () => {
     for (let i = 0; i < 4; i++) {
       const ana = await persona(`ana_carrera${i}`);

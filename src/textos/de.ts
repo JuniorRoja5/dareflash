@@ -560,12 +560,16 @@ export const de = conMarcasConocidas({
     seBorraTitulo: "Was gelöscht wird",
     seBorra_perfil: "Dein Profil: Name, Foto, Bio, Links und dein @Benutzername.",
     seBorra_videos: "Deine Videos, deine Kommentare und deine Likes.",
-    seBorra_banco: "Das Bankkonto, das du für Auszahlungen gespeichert hast.",
+    seBorra_banco:
+      "Das Bankkonto, das du für Auszahlungen gespeichert hast, und bei deinen Auszahlungen, auf welches Konto und an wen sie gingen.",
     seBorra_acceso: "Deine E-Mail, dein Passwort und alle deine offenen Sitzungen.",
     seQuedaTitulo: "Was bleibt, ohne deinen Namen",
     seQueda_retos: "Dein Platz in bereits beendeten Challenges, als „Gelöschtes Konto“.",
     seQueda_votos: "Die Stimmen, die du abgegeben hast; sie zählen weiter, ohne deinen Namen.",
-    seQueda_dinero: "Die Geldbewegungen, weil wir sie gesetzlich aufbewahren müssen.",
+    seQueda_dinero:
+      "Die Geldbewegungen und deine Auszahlungen (Betrag, Datum, Status und die letzten Ziffern des Kontos), weil wir sie gesetzlich aufbewahren müssen.",
+    seQueda_huellas:
+      "Ein verschlüsselter Fingerabdruck deines Ausweises und deines Bankkontos, aus dem sie sich nicht wiederherstellen lassen und der verhindert, dass damit zweimal kassiert wird. Mit deinem Ausweis kannst du dich wieder verifizieren; das Bankkonto lässt sich erst in einem anderen Konto nutzen, wenn das Team es freigibt.",
     saldoTitulo: "Dein Guthaben",
     saldoTexto: "Wenn du dein Konto löschst, verlierst du, was dir noch bleibt: {saldo}.",
     renuncio: "Ich verzichte auf {saldo}. Mir ist klar, dass ich es nicht zurückbekomme.",

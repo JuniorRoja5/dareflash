@@ -62,6 +62,9 @@ async function retiradasEnCursoA(db: Db, userId: string, huella: string): Promis
     select: { datosPago: true },
   });
   return filas.filter((w) => {
+    // PDC: sin datos (los de una cuenta borrada) no va a ningún IBAN. Una borrada no tiene cobros en
+    // curso (el borrado se niega con uno), así que aquí no debería llegar ninguna.
+    if (w.datosPago === null) return false;
     try {
       const d = leerDatosCobro(descifrarDatoDePago(w.datosPago));
       // Ilegible: «en curso», como el que no descifra. Con TODAS sus huellas (PRS): la ligada puede

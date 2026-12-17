@@ -1147,8 +1147,10 @@ model Withdrawal {
   status      String @default("PENDING") // union en constants (WalletStatusSchema)
   metodo      String // BANK, el unico (union en constants); CHECK `Withdrawal_metodo_catalogo` (PCK)
 
-  /// PII financiera CIFRADA. Formato versionado (`v1:iv:tag:dato`) para poder rotar.
-  datosPago   String  @db.Text
+  /// PII financiera CIFRADA. Formato versionado (`v1:iv:tag:dato`) para poder rotar. NULL = la cuenta
+  /// se borró (PDC): a dónde se pagó y a nombre de quién se van con ella; se quedan el importe, la
+  /// moneda, las fechas, el estado y la `pista`. Solo el borrado de la cuenta la pone a NULL.
+  datosPago   String? @db.Text
   /// Lo NO sensible, para listar sin descifrar: los ultimos caracteres del destino.
   pista       String  @db.VarChar(16)
   /// La copia de país, moneda de cobro y tipo de cuenta de Wise del método al pedirla (PCI), para

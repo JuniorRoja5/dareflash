@@ -65,7 +65,8 @@ export interface Exportacion {
 const ILEGIBLE = "(no se ha podido descifrar)";
 
 /** El destino descifrado (las dos formas, `leerDatosCobro`), o `null` si no se puede leer. */
-function leerDestino(datosPago: string): DatosCobro | null {
+function leerDestino(datosPago: string | null): DatosCobro | null {
+  if (datosPago === null) return null;
   try {
     return leerDatosCobro(descifrarDatoDePago(datosPago));
   } catch {
@@ -107,6 +108,8 @@ export async function exportarRetiradas(
       metodo: true,
       datosPago: true,
       pista: true,
+      paisCobro: true,
+      monedaCobro: true,
       createdAt: true,
       procesadaEn: true,
       motivoRechazo: true,
@@ -153,8 +156,9 @@ export async function exportarRetiradas(
         centimosAImporte(f.amountCents),
         f.currency,
         f.metodo,
-        donde?.pais ?? null,
-        donde?.moneda ?? null,
+        // PDC: de una cuenta borrada ya no hay `datosPago`; el país y la moneda siguen en sus copias.
+        donde?.pais ?? f.paisCobro,
+        donde?.moneda ?? f.monedaCobro,
         // La pista no necesita descifrar nada: es la columna que ya lo guarda.
         `····${f.pista}`,
         // El titular, solo si la cuenta existe. De una borrada no sale ni el nombre escrito.

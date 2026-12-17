@@ -188,7 +188,7 @@ describe("un IBAN de antes de Wise", () => {
     expect(r.ok).toBe(true);
     const despues = await prisma.withdrawal.findUniqueOrThrow({ where: { id: antes.id } });
     expect(despues.datosPago).toBe(copia);
-    expect(JSON.parse(descifrarDatoDePago(despues.datosPago))).toEqual(JSON.parse(V1));
+    expect(JSON.parse(descifrarDatoDePago(despues.datosPago!))).toEqual(JSON.parse(V1));
     expect(despues).toMatchObject({ monedaCobro: null, paisCobro: null, status: "PENDING" });
   });
 });

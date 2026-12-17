@@ -294,11 +294,13 @@ export const INVENTARIO: Record<string, TablaInventario> = {
 
   Withdrawal: {
     filas:
-      "se CONSERVAN las terminadas (con una en curso no se puede borrar): son la prueba de un pago hecho",
+      "se CONSERVAN las terminadas (con una en curso no se puede borrar), SIN `datosPago` (destino y titular): importe, moneda, fechas, estado y pista son la prueba de un pago hecho",
     columnas: {
       userId: conserva(CONTABLE),
-      datosPago: conserva(
-        "a dónde se pagó (cifrado): obligación contable y de prevención de blanqueo sobre un pago hecho",
+      // PDC (16 dic): a dónde se pagó y el titular (los dos dentro de este cifrado) se BORRAN con la
+      // cuenta. La prueba contable del pago es el resto de la fila y su ledger.
+      datosPago: borra(
+        "el valor (NULL): la cuenta de destino y su titular, cifrados, se van con la cuenta",
       ),
       pista: conserva("los últimos caracteres del destino, con la retirada"),
       // PCI: el país del banco, la moneda en que se recibió y el tipo de cuenta de Wise; parte de «a

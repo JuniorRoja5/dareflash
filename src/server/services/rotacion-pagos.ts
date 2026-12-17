@@ -83,12 +83,13 @@ const TABLAS: Record<TablaRotada, DefTabla> = {
     leer: async (db, desde, lote) =>
       (
         await db.withdrawal.findMany({
-          where: desdeId(desde),
+          // PDC: la de una cuenta borrada ya no tiene nada cifrado que rotar.
+          where: { ...desdeId(desde), datosPago: { not: null } },
           orderBy: { id: "asc" },
           take: lote,
           select: { id: true, datosPago: true },
         })
-      ).map((f) => ({ id: f.id, cifrado: f.datosPago })),
+      ).flatMap((f) => (f.datosPago === null ? [] : [{ id: f.id, cifrado: f.datosPago }])),
     // SQL directo: un `update` de Prisma movería `updatedAt`, y la retirada no ha cambiado.
     escribir: (db, id, viejo, nuevo) =>
       db.$executeRaw`UPDATE \`Withdrawal\` SET \`datosPago\` = ${nuevo}

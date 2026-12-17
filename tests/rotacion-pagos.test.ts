@@ -242,7 +242,7 @@ async function foto() {
 /** ¿Lo abre todo la clave actual del `env` de ahora? Lanza si algo no. */
 async function todoLegible() {
   const f = await foto();
-  for (const x of [...f.pm, ...f.w]) JSON.parse(descifrarDatoDePago(x.datosPago));
+  for (const x of [...f.pm, ...f.w]) if (x.datosPago) JSON.parse(descifrarDatoDePago(x.datosPago));
   for (const x of f.u)
     if (x.nombreVerificadoCifrado) descifrarNombreVerificado(x.nombreVerificadoCifrado);
   return f;
@@ -423,6 +423,19 @@ describe("2 · el script", () => {
     expect(r.PaymentMethod.cambiadas).toBe(1);
     const m = await prisma.paymentMethod.findUniqueOrThrow({ where: { id: metodos[0]! } });
     expect(m.datosPago).toBe(deLaApp);
+  });
+
+  it("PDC: una retirada SIN datos (de una cuenta borrada) no se revisa ni rompe la pasada", async () => {
+    const w = await prisma.withdrawal.findFirstOrThrow({ select: { id: true } });
+    await prisma.withdrawal.update({ where: { id: w.id }, data: { datosPago: null } });
+    H.env = ROTANDO;
+    const r = await rotar("REAL");
+    expect(r.Withdrawal).toMatchObject({ revisadas: 0, conAnterior: 0, ilegibles: 0 });
+    expect(r.PaymentMethod).toMatchObject({ revisadas: 2, conAnterior: 2 });
+    expect(quedanConAnterior(await rotar("COMPROBAR"))).toBe(0);
+    expect(
+      (await prisma.withdrawal.findUniqueOrThrow({ where: { id: w.id } })).datosPago,
+    ).toBeNull();
   });
 
   it("un dato ILEGIBLE se cuenta por su id, no para a los demás, y no cuenta como pendiente", async () => {

@@ -84,6 +84,17 @@ describe("el inventario de datos", () => {
     expect(sobran, "columnas del inventario que el esquema ya no tiene").toEqual([]);
   });
 
+  it("PDC: las retiradas pierden destino y titular; las huellas se conservan", () => {
+    // El destino y el titular de un cobro viven los dos dentro de `datosPago` (cifrado).
+    expect(INVENTARIO.Withdrawal!.columnas.datosPago!.trato).toBe("BORRA");
+    expect(INVENTARIO.Withdrawal!.columnas.pista!.trato).toBe("CONSERVA");
+    expect(INVENTARIO.Withdrawal!.columnas.amountCents!.trato).toBe("NO_PERSONAL");
+    // La del IBAN sigue bloqueando hasta que el equipo la desligue; la del documento, como antifraude.
+    expect(INVENTARIO.IbanHuella!.columnas.huella!.trato).toBe("CONSERVA");
+    expect(INVENTARIO.DocumentoHuella!.columnas.huella!.trato).toBe("CONSERVA");
+    expect(INVENTARIO.DocumentoHuella!.columnas.huellaViva!.trato).toBe("ANONIMIZA");
+  });
+
   it("cada CONSERVA dice por qué, y cada BORRA/ANONIMIZA dice cómo", () => {
     const mudos: string[] = [];
     for (const [modelo, t] of Object.entries(INVENTARIO)) {

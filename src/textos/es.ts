@@ -688,12 +688,16 @@ export const es = conMarcasConocidas({
     seBorraTitulo: "Lo que se borra",
     seBorra_perfil: "Tu perfil: nombre, foto, biografía, enlaces y tu @usuario.",
     seBorra_videos: "Tus vídeos, tus comentarios y tus me gusta.",
-    seBorra_banco: "La cuenta bancaria que guardaste para cobrar.",
+    seBorra_banco:
+      "La cuenta bancaria que guardaste para cobrar, y en tus cobros, a qué cuenta se pagaron y a nombre de quién.",
     seBorra_acceso: "Tu correo, tu contraseña y todas tus sesiones abiertas.",
     seQuedaTitulo: "Lo que se queda, sin tu nombre",
     seQueda_retos: "Tu puesto en los retos ya cerrados, como «Cuenta eliminada».",
     seQueda_votos: "Los votos que diste, que siguen contando sin llevar tu nombre.",
-    seQueda_dinero: "Los movimientos de dinero, porque la ley nos obliga a guardarlos.",
+    seQueda_dinero:
+      "Los movimientos de dinero y tus cobros (importe, fecha, estado y los últimos números de la cuenta), porque la ley nos obliga a guardarlos.",
+    seQueda_huellas:
+      "Una huella cifrada de tu documento de identidad y de tu cuenta bancaria, que no permite recuperarlos y evita que se usen para cobrar dos veces. Podrás volver a verificarte con tu documento; la cuenta bancaria no se podrá usar en otra cuenta hasta que el equipo la libere.",
     saldoTitulo: "Tu saldo",
     saldoTexto: "Al borrar la cuenta pierdes lo que te queda: {saldo}.",
     renuncio: "Renuncio a {saldo}. Sé que no lo podré recuperar.",

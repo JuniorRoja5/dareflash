@@ -242,7 +242,20 @@ export default async function Pagina({
                   <dt className="shrink-0 text-text-dim">Método</dt>
                   <dd className="text-text">{nombreDeMetodo(r)}</dd>
                 </div>
-                {r.destino.tipo === "error" ? (
+                {r.destino.tipo === "borrado" ? (
+                  <div className="mt-1 flex gap-2" data-cuenta-borrada-datos>
+                    <dt className="shrink-0 text-text-dim">Cuenta</dt>
+                    <dd className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="text-text">
+                        {r.destino.pais ?? "sin país"} · {r.destino.moneda ?? "sin moneda"} ·{" "}
+                        <span className="font-mono">····{r.destino.pista}</span>
+                      </span>
+                      <span className="text-2xs text-text-dim">
+                        Datos bancarios borrados con la cuenta.
+                      </span>
+                    </dd>
+                  </div>
+                ) : r.destino.tipo === "error" ? (
                   <div className="mt-1 flex gap-2">
                     <dt className="shrink-0 text-text-dim">Cuenta</dt>
                     <dd className="text-alarm">

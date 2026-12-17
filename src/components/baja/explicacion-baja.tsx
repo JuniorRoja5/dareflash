@@ -28,6 +28,7 @@ export async function ExplicacionBaja({ children }: { children?: ReactNode }) {
           <li>{t("seQueda_retos")}</li>
           <li>{t("seQueda_votos")}</li>
           <li>{t("seQueda_dinero")}</li>
+          <li>{t("seQueda_huellas")}</li>
         </ul>
       </section>
       {children}

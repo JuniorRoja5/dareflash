@@ -228,6 +228,23 @@ describe("el CSV de retiradas", () => {
     expect(csv).toContain("····1332");
   });
 
+  it("PDC: sin `datosPago` (la baja lo borra), país y moneda de sus copias, y sin «ilegible»", async () => {
+    await unaRetiradaMx();
+    await prisma.user.update({
+      where: { id: duenyo },
+      data: { deletedAt: new Date(), username: "del_csvsindatos", displayName: null, email: null },
+    });
+    await prisma.withdrawal.update({ where: { id: "w-mx" }, data: { datosPago: null } });
+    const csv = await (await pedir({ tipo: "retiradas" })).text();
+    const fila = csv
+      .trim()
+      .split("\r\n")
+      .find((l) => l.startsWith("w-mx,"));
+    expect(fila).toContain(",MX,MXN,····9719,,");
+    expect(csv).not.toContain("no se ha podido descifrar");
+    expect(csv).not.toContain("Marta Ruiz");
+  });
+
   it("y el escapado aguanta una coma y una comilla en el nombre", async () => {
     await unaRetirada();
     const csv = await (await pedir({ tipo: "retiradas" })).text();

@@ -262,6 +262,26 @@ describe("el HTML de la lista (el diente)", () => {
     expect(h, "el sello de la baja se ve").not.toContain("del_pqa1iban");
     expect(h).toContain("Cuenta eliminada");
   });
+
+  it("PDC: borrada de verdad (sin `datosPago`): país, moneda y pista de sus copias, y lo dice", async () => {
+    const id = await pedir();
+    await mover(id, "REJECTED");
+    await borrarCuenta();
+    await prisma.withdrawal.update({ where: { id }, data: { datosPago: null } });
+
+    const [fila] = (await listarRetiradas(prisma)).items;
+    expect(fila!.destino).toEqual({ tipo: "borrado", pais: "ES", moneda: "EUR", pista: "1332" });
+    expect(fila!.datosCompletosDisponibles).toBe(false);
+    expect(await datosCompletosDeRetirada(prisma, { actorId: adminId, retiradaId: id })).toEqual({
+      estado: "rechazado",
+      motivo: "NO_DISPONIBLE",
+    });
+
+    const h = await html();
+    expect(h).toContain("Datos bancarios borrados con la cuenta.");
+    expect(h).not.toContain("No se ha podido descifrar");
+    expect(h).toContain("····1332");
+  });
 });
 
 describe("pedir los datos completos", () => {
