@@ -1576,6 +1576,13 @@ export const es = conMarcasConocidas({
   },
   /** /empresa: el Resumen (servidor). */
   empresaResumen: {
+    /** Una cuenta de PARTICIPANTE en /empresa (PQA-2): qué es, y cómo se registra una empresa. Nunca
+     *  se convierte una cuenta en otra. */
+    participanteTitulo: "Esta cuenta es de participante",
+    participanteTexto:
+      "El portal de empresa es para cuentas de empresa. Una empresa se registra con una cuenta aparte, con otro correo: esta cuenta no se convierte en una de empresa y sigue siendo tuya para participar.",
+    participanteBoton: "Cerrar sesión y registrar una empresa",
+    participanteVolver: "Seguir con mi cuenta",
     tituloSinVerificar: "Tu empresa",
     estado: "Estado",
     creditos: "Créditos de publicidad",

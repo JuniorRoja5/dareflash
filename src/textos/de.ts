@@ -1329,6 +1329,13 @@ export const de = conMarcasConocidas({
     cta: "Zu meinem Konto",
   },
   empresaResumen: {
+    /** Una cuenta de PARTICIPANTE en /empresa (PQA-2): qué es, y cómo se registra una empresa. Nunca
+     *  se convierte una cuenta en otra. */
+    participanteTitulo: "Das ist ein Teilnehmerkonto",
+    participanteTexto:
+      "Das Unternehmensportal ist für Unternehmenskonten. Ein Unternehmen registriert sich mit einem eigenen Konto und einer anderen E-Mail-Adresse: Dieses Konto wird nicht in ein Unternehmenskonto umgewandelt und bleibt dir zum Mitmachen.",
+    participanteBoton: "Abmelden und ein Unternehmen registrieren",
+    participanteVolver: "Mit meinem Konto weitermachen",
     tituloSinVerificar: "Dein Unternehmen",
     estado: "Status",
     creditos: "Werbe-Credits",

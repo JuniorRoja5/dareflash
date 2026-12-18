@@ -1300,6 +1300,13 @@ export const en = conMarcasConocidas({
     cta: "Go to my account",
   },
   empresaResumen: {
+    /** Una cuenta de PARTICIPANTE en /empresa (PQA-2): qué es, y cómo se registra una empresa. Nunca
+     *  se convierte una cuenta en otra. */
+    participanteTitulo: "This is a participant account",
+    participanteTexto:
+      "The business portal is for business accounts. A business signs up with a separate account and a different email: this account isn't turned into a business one, and it stays yours for taking part.",
+    participanteBoton: "Log out and register a business",
+    participanteVolver: "Keep using my account",
     tituloSinVerificar: "Your business",
     estado: "Status",
     creditos: "Ad credits",

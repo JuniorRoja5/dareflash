@@ -7,7 +7,8 @@ import type { AmbitoEmpresa } from "@/server/auth/empresa-actual";
 /**
  * EL ÁMBITO DE UNA PÁGINA DEL PORTAL, resuelto igual en todas. Sale del CHOKEPOINT
  * (`requireEmpresa`) —nunca de la URL— y traduce sus dos negativas a lo que cada pantalla hace:
- *  - sin empresa: es alguien que acaba de llegar -> al alta;
+ *  - sin empresa -> al alta. Una cuenta de PARTICIPANTE ya no llega aquí: el layout le explica que
+ *    su cuenta no es de empresa (PQA-2); esto queda para una caché `esCuentaEmpresa` desfasada;
  *  - correo sin confirmar: no es un error, es lo que le falta -> la pantalla lo CUENTA (`null`).
  *
  * La página de Resumen (`/empresa`) lo resolvía en línea; con dos páginas más, una tercera copia del

@@ -26,7 +26,14 @@ export interface FrasesSalir {
   ocupado: string;
 }
 
-export function useCerrarSesion(frases: FrasesSalir): {
+/**
+ * `destino`: adónde lleva al cerrar. `/` por defecto; el aviso de «esta cuenta es de participante» del
+ * portal lleva al alta de empresa (PQA-2), que tiene que abrirse YA sin sesión.
+ */
+export function useCerrarSesion(
+  frases: FrasesSalir,
+  destino = "/",
+): {
   salir: () => Promise<void>;
   cargando: boolean;
   error: string;
@@ -61,7 +68,7 @@ export function useCerrarSesion(frases: FrasesSalir): {
         return;
       }
     }
-    navegarDuro("/");
+    navegarDuro(destino);
   }
 
   return { salir, cargando, error };

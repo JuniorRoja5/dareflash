@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { TextosProvider } from "@/components/textos-provider";
 import { textosClienteDeLaPeticion } from "@/textos/servidor";
 
+import { CuentaDeParticipante } from "./cuenta-de-participante";
 import { NavPortal } from "./nav-portal";
 import { protegerPortal } from "./portal-guard";
 
@@ -22,6 +23,20 @@ import { protegerPortal } from "./portal-guard";
  */
 export default async function LayoutPortal({ children }: { children: ReactNode }) {
   await protegerPortal();
+  // UNA CUENTA DE PARTICIPANTE no tiene portal (PQA-2): se le dice qué es y cómo se registra una
+  // empresa, en TODO el subárbol y antes de mirar el correo (sin esto, /empresa la mandaba al alta sin
+  // explicar nada, y /empresa/retos le pedía confirmar el correo de un portal que no es suyo).
+  // `esCuentaEmpresa` es la caché de «tiene fila en Empresa» (migración `portal_empresa`), leída en la
+  // misma consulta de la sesión: no cuesta una consulta más.
+  const { getCurrentUser } = await import("@/server/auth/current-user");
+  const sesion = await getCurrentUser();
+  if (sesion && !sesion.esCuentaEmpresa) {
+    return (
+      <div className="mx-auto w-full max-w-6xl px-4 py-8 lg:px-8 lg:py-12">
+        <CuentaDeParticipante />
+      </div>
+    );
+  }
   // La navegación es una isla cliente: recibe SOLO su espacio (P5b2b). Las páginas ponen los suyos.
   const textosNav = await textosClienteDeLaPeticion(["portal"] as const);
   return (
