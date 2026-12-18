@@ -7,6 +7,7 @@ import { useTextos } from "@/components/textos-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
+import { esHandleReservado } from "@/config/constants";
 import { mensajeDe, obtenerCsrfToken, patchJsonCsrf } from "@/lib/cliente-http";
 
 import {
@@ -95,6 +96,14 @@ export function FormularioEditarPerfil({
     setErrorNombre(undefined);
     if (!usernameEsValido(username)) {
       setErrorUsername(t("errorUsuario"));
+      return;
+    }
+    // Un handle reservado lo rechaza el servidor con un VALIDATION genérico, sin campo: el formulario
+    // lo pintaba bajo «Nombre visible», que no tiene nada mal. Se mira aquí, con la MISMA regla
+    // (`esHandleReservado`), para decirlo bajo el campo que hay que cambiar. El servidor sigue siendo
+    // la barrera.
+    if (esHandleReservado(username)) {
+      setErrorUsername(t("usuarioNoDisponible"));
       return;
     }
     setErrorUsername(undefined);

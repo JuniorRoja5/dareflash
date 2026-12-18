@@ -142,7 +142,13 @@ export function piezaDeLaCasa(
     espacio === "LOCAL"
       ? {
           titulo: t("casa_LOCAL_titulo"),
-          texto: t("casa_LOCAL_texto", { n: CREDITOS_POR_DIA.CIUDAD }),
+          // La MISMA frase del precio que el alta y el portal (`creditoDia`): ciudad y mundo. `global` va
+          // sin separador de miles porque aquí no se sabe el idioma; si la tarifa llegara a 1000, el test
+          // que compara esta frase con `creditoDia` en cada idioma se pone rojo.
+          texto: t("casa_LOCAL_texto", {
+            n: CREDITOS_POR_DIA.CIUDAD,
+            global: String(CREDITOS_POR_DIA.GLOBAL),
+          }),
           cta: t("casa_LOCAL_cta"),
         }
       : {

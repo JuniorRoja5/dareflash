@@ -132,8 +132,9 @@ export const en = conMarcasConocidas({
     ctaCampana: "Visit",
     casa_LOCAL_titulo: "Got a business in your city?",
     casa_LOCAL_texto: {
-      one: "Advertise here and people in your area will see you. From {n} ad credit a day.",
-      other: "Advertise here and people in your area will see you. From {n} ad credits a day.",
+      one: "A campaign day costs {n} credit in one city and {global} worldwide, and it's charged for each day it runs.",
+      other:
+        "A campaign day costs {n} credits in one city and {global} worldwide, and it's charged for each day it runs.",
     },
     casa_LOCAL_cta: "Advertise here",
     casa_GLOBAL_titulo: "Reach people all over the country",
@@ -584,6 +585,10 @@ export const en = conMarcasConocidas({
     confirmarTitulo: "Confirm it",
     palabraEtiqueta: "Type {palabra} to confirm",
     claveEtiqueta: "Your password",
+    /** Bajo su campo (PQA-2): qué falla, la contraseña o la palabra. La de la palabra es la MISMA
+     *  frase que la API (`api.bajaRechazo_PALABRA_NO_VALIDA`); un test exige que coincidan. */
+    faltaClave: "Enter your password.",
+    palabraNoValida: "Type the word exactly as shown to confirm.",
     boton: "Delete my account for good",
     borrando: "Deleting…",
     sinClaveTexto:
@@ -1438,7 +1443,7 @@ export const en = conMarcasConocidas({
     estado_FINALIZADA: "Finished",
     estado_PAUSADA: "Paused",
     estado_EN_REVISION: "Under review",
-    estado_TERMINADA: "Ended",
+    estado_TERMINADA: "Finished early",
     estado_RETIRADA: "Removed",
     relato_BORRADOR: "It doesn't take up any days yet. Activate or schedule it whenever you like.",
     relato_PROGRAMADA: "Its days are booked and it starts showing on the date set.",
@@ -1448,7 +1453,7 @@ export const en = conMarcasConocidas({
       "It's paused. Its upcoming days were freed up for other campaigns; you can resume it.",
     relato_EN_REVISION:
       "We've paused it while we review some reports. Its upcoming days were freed up and you're not being charged anything. We'll write to you once we've decided.",
-    relato_TERMINADA: "You ended it early. Its upcoming days were freed up.",
+    relato_TERMINADA: "You finished it early. Its upcoming days were freed up.",
     relato_RETIRADA: "We've removed it and it's no longer showing.",
     tituloFicha: "Campaign",
     motivoRetirada: "{motivo} If you think it's a mistake, reply to the email we sent you.",
@@ -1539,6 +1544,8 @@ export const en = conMarcasConocidas({
     texto: "Text",
     destino: "Link when tapped",
     imagen: "Image",
+    elegirArchivo: "Choose image",
+    sinArchivo: "No file chosen",
     imagenAyuda: "PNG, JPG or WebP. Vertical works best: the feed is viewed on phones.",
     costeConComprometido:
       "{resaltado:{coste} credits} in total · {tarifa} a day · you have {disponible} of {saldo} left ({comprometido} already committed)",
@@ -1561,12 +1568,12 @@ export const en = conMarcasConocidas({
     accion_ACTIVAR: "Activate",
     accion_PAUSAR: "Pause",
     accion_REANUDAR: "Resume",
-    accion_TERMINAR: "End now",
+    accion_TERMINAR: "Finish now",
     accion_BORRAR: "Delete draft",
     programar: "Schedule",
     unMomento: "One moment…",
     confirmar_TERMINAR:
-      "End the campaign now? Its upcoming days will be freed up for other campaigns and it can't be resumed.",
+      "Finish the campaign now? Its upcoming days will be freed up for other campaigns and it can't be resumed.",
     confirmar_BORRAR: "Delete this draft? This can't be undone.",
     errorHacer: "We couldn't do that. Try again.",
     sinConexion: "We couldn't connect. Check your connection and try again.",
@@ -1756,6 +1763,8 @@ export const en = conMarcasConocidas({
     cierra: "Closes",
     tuMarca: "Your brand",
     logo: "Logo (optional)",
+    elegirArchivo: "Choose image",
+    sinArchivo: "No file chosen",
     logoAyuda: "PNG, JPG or WebP. It'll appear next to “Sponsored by” with your business name.",
     enviando: "Sending…",
     enviar: "Send proposal",
@@ -1832,6 +1841,7 @@ export const en = conMarcasConocidas({
       "Your username must be 3–30 characters: lowercase letters, numbers, dots or underscores.",
     sesionCaducadaGuardar: "Your session has expired. Log in again to save.",
     usuarioOcupado: "That username is already taken.",
+    usuarioNoDisponible: "That username isn't available.",
     demasiadasVeces: "You've saved many times in a row. Wait a moment.",
     errorGuardar: "We couldn't save the name. Try again.",
     sinSesionGuardar: "Log in to save your changes.",
@@ -2071,7 +2081,7 @@ export const en = conMarcasConocidas({
     publicidadEnRevision:
       "We're reviewing it because of some reports. You'll be able to resume it once we're done.",
     publicidadReanudarFueraDePlazo: "It can start again between {desde} and {dias} days from now.",
-    publicidadNoSePuedeTerminar: "That campaign can no longer be ended.",
+    publicidadNoSePuedeTerminar: "That campaign can no longer be finished.",
     imagenDemasiadoGrande: "The image is over the maximum allowed size.",
     imagenVacia: "The file is empty.",
     imagenIlegible: "We couldn't read the image. Is it damaged?",

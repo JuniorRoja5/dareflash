@@ -134,8 +134,9 @@ export const de = conMarcasConocidas({
     ctaCampana: "Besuchen",
     casa_LOCAL_titulo: "Hast du ein Unternehmen in deiner Stadt?",
     casa_LOCAL_texto: {
-      one: "Wirb hier und erreiche die Leute in deiner Gegend. Ab {n} Werbe-Credit pro Tag.",
-      other: "Wirb hier und erreiche die Leute in deiner Gegend. Ab {n} Werbe-Credits pro Tag.",
+      one: "Ein Kampagnentag kostet {n} Credit in einer Stadt und {global} weltweit und wird für jeden Tag abgebucht, an dem die Kampagne läuft.",
+      other:
+        "Ein Kampagnentag kostet {n} Credits in einer Stadt und {global} weltweit und wird für jeden Tag abgebucht, an dem die Kampagne läuft.",
     },
     casa_LOCAL_cta: "Hier werben",
     casa_GLOBAL_titulo: "Erreiche Leute im ganzen Land",
@@ -592,6 +593,10 @@ export const de = conMarcasConocidas({
     confirmarTitulo: "Bestätige es",
     palabraEtiqueta: "Gib {palabra} ein, um zu bestätigen",
     claveEtiqueta: "Dein Passwort",
+    /** Bajo su campo (PQA-2): qué falla, la contraseña o la palabra. La de la palabra es la MISMA
+     *  frase que la API (`api.bajaRechazo_PALABRA_NO_VALIDA`); un test exige que coincidan. */
+    faltaClave: "Gib dein Passwort ein.",
+    palabraNoValida: "Gib das Wort genau so ein, wie es angezeigt wird, um zu bestätigen.",
     boton: "Mein Konto endgültig löschen",
     borrando: "Wird gelöscht…",
     sinClaveTexto:
@@ -1465,10 +1470,10 @@ export const de = conMarcasConocidas({
     estado_BORRADOR: "Entwurf",
     estado_PROGRAMADA: "Geplant",
     estado_ACTIVA: "Aktiv",
-    estado_FINALIZADA: "Abgelaufen",
+    estado_FINALIZADA: "Beendet",
     estado_PAUSADA: "Pausiert",
     estado_EN_REVISION: "In Prüfung",
-    estado_TERMINADA: "Beendet",
+    estado_TERMINADA: "Vorzeitig beendet",
     estado_RETIRADA: "Entfernt",
     relato_BORRADOR: "Belegt noch keine Tage. Aktiviere oder plane sie, wann du willst.",
     relato_PROGRAMADA: "Ihre Tage sind reserviert, und sie startet am angegebenen Datum.",
@@ -1573,6 +1578,8 @@ export const de = conMarcasConocidas({
     texto: "Text",
     destino: "Link beim Antippen",
     imagen: "Bild",
+    elegirArchivo: "Bild auswählen",
+    sinArchivo: "Keine Datei ausgewählt",
     imagenAyuda: "PNG, JPG oder WebP. Am besten hochkant: Der Feed wird auf dem Handy angesehen.",
     costeConComprometido:
       "{resaltado:{coste} Credits} insgesamt · {tarifa} pro Tag · dir bleiben {disponible} von {saldo} ({comprometido} schon verplant)",
@@ -1796,6 +1803,8 @@ export const de = conMarcasConocidas({
     cierra: "Ende",
     tuMarca: "Deine Marke",
     logo: "Logo (optional)",
+    elegirArchivo: "Bild auswählen",
+    sinArchivo: "Keine Datei ausgewählt",
     logoAyuda:
       "PNG, JPG oder WebP. Erscheint neben „Gesponsert von“ mit dem Namen deines Unternehmens.",
     enviando: "Wird gesendet…",
@@ -1876,6 +1885,7 @@ export const de = conMarcasConocidas({
       "Der Nutzername muss 3–30 Zeichen haben: Kleinbuchstaben, Zahlen, Punkt oder Unterstrich.",
     sesionCaducadaGuardar: "Deine Sitzung ist abgelaufen. Melde dich wieder an, um zu speichern.",
     usuarioOcupado: "Dieser Nutzername ist schon vergeben.",
+    usuarioNoDisponible: "Dieser Nutzername ist nicht verfügbar.",
     demasiadasVeces: "Du hast sehr oft hintereinander gespeichert. Warte kurz.",
     errorGuardar: "Der Name konnte nicht gespeichert werden. Versuch es noch mal.",
     sinSesionGuardar: "Melde dich an, um die Änderungen zu speichern.",

@@ -564,7 +564,7 @@ describe("las acciones de la campaña", () => {
     expect(caja().outerHTML).toMatchSnapshot("activa");
     await act(async () => {
       fireEvent.click(
-        [...caja().querySelectorAll("button")].find((b) => b.textContent === "Terminar ya")!,
+        [...caja().querySelectorAll("button")].find((b) => b.textContent === "Finalizar ya")!,
       );
     });
     H.campana = campana();

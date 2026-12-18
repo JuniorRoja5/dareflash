@@ -2918,7 +2918,7 @@ export const ETIQUETA_ESTADO_PUBLICIDAD: Record<EstadoVisiblePublicidad, string>
   FINALIZADA: "Finalizada",
   PAUSADA: "Pausada",
   EN_REVISION: "En revisión",
-  TERMINADA: "Terminada",
+  TERMINADA: "Finalizada antes de tiempo",
   RETIRADA: "Retirada",
 };
 

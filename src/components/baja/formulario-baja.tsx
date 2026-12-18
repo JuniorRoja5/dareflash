@@ -8,6 +8,7 @@ import { useNavegarDuro } from "@/components/enlace";
 import { useTextos } from "@/components/textos-provider";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
+import { esPalabraDeBorrar } from "@/lib/baja-palabra";
 import { codigoDe, mensajeDe, postJson, postJsonCsrf } from "@/lib/cliente-http";
 
 /** Lo que se pierde, en cifras: la página lo enseña y la ruta lo compara con el saldo de AHORA. */
@@ -47,10 +48,21 @@ export function FormularioBaja({
   const [renuncio, setRenuncio] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
+  // QUÉ falla, bajo SU campo (PQA-2, hallazgo 53): antes todo salía en una línea bajo el botón, y una
+  // contraseña vacía decía «Datos inválidos.» sin decir cuál.
+  const [errorClave, setErrorClave] = useState<string | undefined>(undefined);
+  const [errorPalabra, setErrorPalabra] = useState<string | undefined>(undefined);
 
   async function onSubmit(e: FormEvent): Promise<void> {
     e.preventDefault();
     setError("");
+    // Lo que se sabe sin preguntar al servidor, los dos a la vez: el servidor mira primero la
+    // contraseña y, con las dos mal, solo contaba esa. La regla de la palabra es la suya (`lib`).
+    const faltaClave = modo.tipo === "clave" && clave === "";
+    const palabraMal = !esPalabraDeBorrar(palabra);
+    setErrorClave(faltaClave ? t("faltaClave") : undefined);
+    setErrorPalabra(palabraMal ? t("palabraNoValida") : undefined);
+    if (faltaClave || palabraMal) return;
     setEnviando(true);
     const cuerpo = { palabra, renuncia: renuncio ? renuncia : null };
     try {
@@ -62,10 +74,13 @@ export function FormularioBaja({
         navegarDuro("/cuenta-borrada");
         return;
       }
+      const codigo = codigoDe(r.data);
       if (r.status === 429) setError(t("demasiados"));
       else if (r.status === 503) setError(t("ocupado"));
+      else if (codigo === "INVALID_CREDENTIALS") setErrorClave(mensajeDe(r.data) || t("reintenta"));
+      else if (codigo === "PALABRA_NO_VALIDA") setErrorPalabra(t("palabraNoValida"));
       else setError(mensajeDe(r.data) || t("reintenta"));
-      if (codigoDe(r.data) === "SALDO_CAMBIADO") {
+      if (codigo === "SALDO_CAMBIADO") {
         // Las cifras nuevas las trae el servidor: la casilla vuelve a estar sin marcar.
         setRenuncio(false);
         router.refresh();
@@ -102,8 +117,12 @@ export function FormularioBaja({
           autoComplete="current-password"
           required
           value={clave}
-          onChange={(e) => setClave(e.target.value)}
+          onChange={(e) => {
+            setClave(e.target.value);
+            if (errorClave) setErrorClave(undefined);
+          }}
           disabled={enviando}
+          error={errorClave}
         />
       ) : null}
       <Campo
@@ -114,8 +133,12 @@ export function FormularioBaja({
         spellCheck={false}
         required
         value={palabra}
-        onChange={(e) => setPalabra(e.target.value)}
+        onChange={(e) => {
+          setPalabra(e.target.value);
+          if (errorPalabra) setErrorPalabra(undefined);
+        }}
         disabled={enviando}
+        error={errorPalabra}
       />
       {error ? (
         <p role="alert" className="text-sm text-alarm">

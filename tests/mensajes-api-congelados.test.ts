@@ -161,6 +161,9 @@ const CORRECCIONES_SOPORTE_12_DIC: readonly (readonly [string, string])[] = [
   ],
   ["Escríbenos y te decimos", "Escríbenos a {soporte} y te decimos"],
   ["Escríbenos y lo vemos", "Escríbenos a {soporte} y lo vemos"],
+  // PQA-2 (hallazgo 31): una campaña acabada se dice con UN término; el botón es «Finalizar ya», y el
+  // rechazo de ese botón lo nombra igual.
+  ["Esa campaña ya no se puede terminar.", "Esa campaña ya no se puede finalizar."],
 ];
 
 /** Lo que se BORRÓ a propósito: `GET /api/retiradas` (decisión de Junior, 26 nov). */
@@ -260,9 +263,11 @@ const FRASES_REESCRITAS: Record<string, readonly string[]> = {
   "Hemos revisado «{…}» y no lo hemos podido aprobar. {…}": [
     "Hemos revisado «{titulo}» y no lo hemos podido aprobar.",
   ],
+  // PQA-2 (hallazgo 30): el precio del anuncio de la casa es la MISMA frase que el alta y el portal
+  // (`negocio.creditoDia`), con la ciudad y el mundo; antes decía otra cosa («Desde 1 crédito…»).
   "Anúnciate aquí y te verá la gente de tu zona. Desde {…} {…} de publicidad al día.": [
-    "Anúnciate aquí y te verá la gente de tu zona. Desde {n} crédito de publicidad al día.",
-    "Anúnciate aquí y te verá la gente de tu zona. Desde {n} créditos de publicidad al día.",
+    "Un día de campaña cuesta {n} crédito en una ciudad y {global} en todo el mundo, y se descuenta cada día que se muestra.",
+    "Un día de campaña cuesta {n} créditos en una ciudad y {global} en todo el mundo, y se descuenta cada día que se muestra.",
   ],
 };
 

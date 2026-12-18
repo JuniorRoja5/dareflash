@@ -151,10 +151,12 @@ export const es = conMarcasConocidas({
     etiqueta_casa: "De {marca}",
     ctaCampana: "Visitar",
     casa_LOCAL_titulo: "¿Tienes un negocio en tu ciudad?",
+    // El precio es la MISMA frase que el alta y el portal (`negocio.creditoDia`, PQA-2): un test exige
+    // que digan exactamente lo mismo, en cada idioma.
     casa_LOCAL_texto: {
-      one: "Anúnciate aquí y te verá la gente de tu zona. Desde {n} crédito de publicidad al día.",
+      one: "Un día de campaña cuesta {n} crédito en una ciudad y {global} en todo el mundo, y se descuenta cada día que se muestra.",
       other:
-        "Anúnciate aquí y te verá la gente de tu zona. Desde {n} créditos de publicidad al día.",
+        "Un día de campaña cuesta {n} créditos en una ciudad y {global} en todo el mundo, y se descuenta cada día que se muestra.",
     },
     casa_LOCAL_cta: "Anúnciate aquí",
     casa_GLOBAL_titulo: "Llega a gente de todo el país",
@@ -727,6 +729,10 @@ export const es = conMarcasConocidas({
     confirmarTitulo: "Confírmalo",
     palabraEtiqueta: "Escribe {palabra} para confirmar",
     claveEtiqueta: "Tu contraseña",
+    /** Bajo su campo (PQA-2): qué falla, la contraseña o la palabra. La de la palabra es la MISMA
+     *  frase que la API (`api.bajaRechazo_PALABRA_NO_VALIDA`); un test exige que coincidan. */
+    faltaClave: "Escribe tu contraseña.",
+    palabraNoValida: "Escribe la palabra tal y como aparece para confirmar.",
     boton: "Borrar mi cuenta para siempre",
     borrando: "Borrando…",
     sinClaveTexto:
@@ -1741,7 +1747,7 @@ export const es = conMarcasConocidas({
     estado_FINALIZADA: "Finalizada",
     estado_PAUSADA: "Pausada",
     estado_EN_REVISION: "En revisión",
-    estado_TERMINADA: "Terminada",
+    estado_TERMINADA: "Finalizada antes de tiempo",
     estado_RETIRADA: "Retirada",
     /** Qué significa cada estado, contado a la empresa (solo lo pinta el portal). */
     relato_BORRADOR: "Todavía no ocupa ningún día. Actívala o prográmala cuando quieras.",
@@ -1752,7 +1758,7 @@ export const es = conMarcasConocidas({
       "Está pausada. Sus días por venir quedaron libres para otras campañas; puedes reanudarla.",
     relato_EN_REVISION:
       "La hemos pausado mientras revisamos unas denuncias. Sus días por venir quedaron libres y no se te descuenta nada. Te escribiremos cuando lo hayamos decidido.",
-    relato_TERMINADA: "La terminaste antes de tiempo. Sus días por venir quedaron libres.",
+    relato_TERMINADA: "La finalizaste antes de tiempo. Sus días por venir quedaron libres.",
     relato_RETIRADA: "La hemos retirado y ya no se muestra.",
     tituloFicha: "Campaña",
     /** El motivo viene del servidor, ya en humano (P5b3); aquí, lo que se le añade. */
@@ -1851,6 +1857,8 @@ export const es = conMarcasConocidas({
     texto: "Texto",
     destino: "Enlace al pulsar",
     imagen: "Imagen",
+    elegirArchivo: "Elegir imagen",
+    sinArchivo: "Ningún archivo elegido",
     imagenAyuda: "PNG, JPG o WebP. Mejor en vertical: el feed se ve en el móvil.",
     /** La barra del coste: UNA frase con su cifra resaltada dentro. */
     costeConComprometido:
@@ -1876,12 +1884,12 @@ export const es = conMarcasConocidas({
     accion_ACTIVAR: "Activar",
     accion_PAUSAR: "Pausar",
     accion_REANUDAR: "Reanudar",
-    accion_TERMINAR: "Terminar ya",
+    accion_TERMINAR: "Finalizar ya",
     accion_BORRAR: "Borrar borrador",
     programar: "Programar",
     unMomento: "Un momento…",
     confirmar_TERMINAR:
-      "¿Terminar la campaña ya? Sus días por venir quedarán libres para otras campañas y no se puede reanudar.",
+      "¿Finalizar la campaña ya? Sus días por venir quedarán libres para otras campañas y no se puede reanudar.",
     confirmar_BORRAR: "¿Borrar este borrador? No se puede deshacer.",
     errorHacer: "No hemos podido hacerlo. Inténtalo otra vez.",
     sinConexion: "No hemos podido conectar. Revisa tu conexión e inténtalo de nuevo.",
@@ -2093,6 +2101,8 @@ export const es = conMarcasConocidas({
     cierra: "Cierra",
     tuMarca: "Tu marca",
     logo: "Logo (opcional)",
+    elegirArchivo: "Elegir imagen",
+    sinArchivo: "Ningún archivo elegido",
     logoAyuda: "PNG, JPG o WebP. Saldrá junto a «Patrocinado por» con el nombre de tu empresa.",
     enviando: "Enviando…",
     enviar: "Enviar propuesta",
@@ -2180,6 +2190,7 @@ export const es = conMarcasConocidas({
       "El nombre de usuario debe tener 3-30 caracteres: minúsculas, números, punto o guion bajo.",
     sesionCaducadaGuardar: "Tu sesión ha caducado. Vuelve a iniciar sesión para guardar.",
     usuarioOcupado: "Ese nombre de usuario ya está en uso.",
+    usuarioNoDisponible: "Ese nombre de usuario no está disponible.",
     demasiadasVeces: "Has guardado muchas veces seguidas. Espera un momento.",
     errorGuardar: "No hemos podido guardar el nombre. Inténtalo de nuevo.",
     sinSesionGuardar: "Inicia sesión para guardar los cambios.",
@@ -2433,7 +2444,7 @@ export const es = conMarcasConocidas({
       "La estamos revisando por unas denuncias. Podrás reanudarla cuando terminemos.",
     publicidadReanudarFueraDePlazo:
       "Puede volver a empezar entre el {desde} y dentro de {dias} días.",
-    publicidadNoSePuedeTerminar: "Esa campaña ya no se puede terminar.",
+    publicidadNoSePuedeTerminar: "Esa campaña ya no se puede finalizar.",
     imagenDemasiadoGrande: "La imagen supera el tamaño máximo permitido.",
     imagenVacia: "El fichero está vacío.",
     imagenIlegible: "No se pudo leer la imagen. ¿Está dañada?",

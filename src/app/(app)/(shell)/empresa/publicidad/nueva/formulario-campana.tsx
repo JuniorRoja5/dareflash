@@ -8,6 +8,7 @@ import { type FormEvent, useState } from "react";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { BarraEnviar, BloqueFormulario } from "@/components/ui/formulario";
+import { SelectorArchivo } from "@/components/ui/selector-archivo";
 import { useFormato } from "@/components/formato-provider";
 import { useTextos, useTextosRicos } from "@/components/textos-provider";
 import { formatearNumero } from "@/lib/formato";
@@ -339,12 +340,12 @@ export function FormularioCampana(props: PropsFormularioCampana) {
           <label htmlFor="imagen" className={ETIQUETA}>
             {t("imagen")}
           </label>
-          <input
+          <SelectorArchivo
             id="imagen"
-            type="file"
             accept="image/png,image/jpeg,image/webp"
-            className="block w-full text-sm text-text-dim file:mr-3 file:min-h-[44px] file:rounded-sm file:border file:border-line file:bg-surface file:px-4 file:text-sm file:text-text"
-            onChange={(e) => setImagen(e.target.files?.[0] ?? null)}
+            textoBoton={t("elegirArchivo")}
+            textoSinArchivo={t("sinArchivo")}
+            alElegir={setImagen}
           />
           <p className="mt-1.5 text-2xs text-text-dim">{t("imagenAyuda")}</p>
         </div>

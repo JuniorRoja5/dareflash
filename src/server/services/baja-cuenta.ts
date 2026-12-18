@@ -39,8 +39,9 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import { DEFAULT_CURRENCY, PALABRAS_BORRAR_CUENTA, RAZON_BAJA_CUENTA } from "@/config/constants";
+import { DEFAULT_CURRENCY, RAZON_BAJA_CUENTA } from "@/config/constants";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { esPalabraDeBorrar } from "@/lib/baja-palabra";
 import { ESTADOS_RETIRADA_EN_CURSO } from "@/lib/retirada";
 import { generarCodigoReferido } from "@/server/auth/codigo-referido";
 import { revokeAllUserSessions } from "@/server/auth/session";
@@ -120,11 +121,8 @@ class RechazoDentro extends Error {
   }
 }
 
-/** ¿Escribió la palabra? Sin distinguir mayúsculas ni los espacios de los lados. */
-export function esPalabraDeBorrar(texto: string): boolean {
-  const t = texto.trim().toLocaleUpperCase("de");
-  return (PALABRAS_BORRAR_CUENTA as readonly string[]).includes(t);
-}
+/** ¿Escribió la palabra? Vive en `lib` porque el formulario la comprueba con la misma regla. */
+export { esPalabraDeBorrar };
 
 /** El handle de una cuenta borrada: neutro, válido (`^[a-z0-9._]{3,30}$`) y sin nada de la persona. */
 function handleDeBaja(): string {
