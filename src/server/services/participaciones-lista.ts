@@ -98,7 +98,13 @@ export interface ParticipacionVista extends ParticipacionBase {
 }
 
 /** Estado de MI participación en el reto (para el dueño): visible / procesando / fallida / retirada. */
-export type EstadoMiParticipacion = "publicada" | "procesando" | "fallida" | "retirada";
+/**
+ * `retirada-moderacion` (PQA-2) va aparte de `retirada`: es la única que VETA volver a participar, y la
+ * ficha del reto lo dice arriba en vez de ofrecer «Participar» (que el servidor rechazaría). Se lee del
+ * motivo explícito, como el veto (`iniciarParticipacion`), nunca del estado del vídeo.
+ */
+export type EstadoMiParticipacion =
+  "publicada" | "procesando" | "fallida" | "retirada" | "retirada-moderacion";
 
 export interface MiParticipacion {
   submissionId: string;
@@ -315,17 +321,19 @@ export async function miParticipacion(
 ): Promise<MiParticipacion | null> {
   const sub = await db.submission.findUnique({
     where: { challengeId_userId: { challengeId, userId } },
-    select: { id: true, video: { select: { id: true, status: true } } },
+    select: { id: true, retiradaMotivo: true, video: { select: { id: true, status: true } } },
   });
   if (!sub) return null;
   const estado: EstadoMiParticipacion =
-    sub.video.status === "PUBLISHED"
-      ? "publicada"
-      : sub.video.status === "PENDING"
-        ? "procesando"
-        : sub.video.status === "FAILED"
-          ? "fallida"
-          : "retirada"; // REMOVED / REJECTED
+    sub.retiradaMotivo === "MODERACION"
+      ? "retirada-moderacion"
+      : sub.video.status === "PUBLISHED"
+        ? "publicada"
+        : sub.video.status === "PENDING"
+          ? "procesando"
+          : sub.video.status === "FAILED"
+            ? "fallida"
+            : "retirada"; // REMOVED / REJECTED
   return { submissionId: sub.id, videoId: sub.video.id, estado };
 }
 

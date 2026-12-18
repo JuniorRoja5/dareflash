@@ -332,7 +332,9 @@ export const de = conMarcasConocidas({
   reto: {
     miEstadoProcesando: "Dein Video wird verarbeitet; es erscheint, sobald es fertig ist.",
     miEstadoFallida:
-      "Dein Video konnte nicht verarbeitet werden. Tippe auf Ersetzen, um es noch mal zu versuchen.",
+      "Dein Video konnte nicht verarbeitet werden. Tippe auf Mitmachen, um es noch mal zu versuchen.",
+    retiradaModeracion:
+      "Die Moderation hat deinen Beitrag in dieser Challenge entfernt, und du kannst nicht mehr mitmachen. Wenn du das für einen Fehler hältst, schreib uns an {soporte}.",
     ganadores: "Gewinner",
     nGanadores: { one: "{n} Gewinner", other: "{n} Gewinner" },
     cerradoEl: "Beendet am {fecha}",
@@ -352,6 +354,8 @@ export const de = conMarcasConocidas({
     nivelInsuficiente: "Level zu niedrig",
     hazteVip: "Werde VIP, um mitzumachen",
     reemplazar: "Mein Video ersetzen",
+    avisoReemplazo:
+      "Du hast schon ein Video in dieser Challenge. Wenn du ein neues hochlädst, ersetzt es das alte, und seine Stimmen gehen auf null.",
     participar: "Mitmachen",
     soloVip: "Diese Challenge ist exklusiv für VIP Mythic.",
   },

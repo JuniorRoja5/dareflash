@@ -34,6 +34,7 @@ export function BotonParticipar({
   yaParticipa = false,
   avisoNivel = null,
   vetoVip = false,
+  vetoModeracion = false,
   frasesIdentidad = null,
 }: {
   challengeId: string;
@@ -47,7 +48,10 @@ export function BotonParticipar({
    * el segundo es sencillamente falso — y en el botón que existe para que la gente participe.
    */
   fase?: FaseReto;
-  /** Si el usuario ya tiene una participación publicada, el CTA pasa a "Reemplazar" (conecta con 2b). */
+  /**
+   * Si ya tiene una participación VIVA (publicada o procesándose), el CTA pasa a "Reemplazar" y avisa
+   * de que sustituye a la anterior (PQA-2): antes, con el vídeo aún procesándose, decía «Participar».
+   */
   yaParticipa?: boolean;
   /**
    * Copy del veto por NIVEL, ya resuelto en el servidor con la regla compartida, o `null` si entra.
@@ -60,6 +64,11 @@ export function BotonParticipar({
    * chokepoint (`esVipActivo`); aquí llega decidido, como el de nivel.
    */
   vetoVip?: boolean;
+  /**
+   * Moderación retiró su participación en este reto (PQA-2): no puede volver, así que no hay botón. El
+   * porqué lo dice la ficha ARRIBA del todo; aquí, nada que pulsar para que el servidor lo rechace.
+   */
+  vetoModeracion?: boolean;
   /**
    * LA PUERTA DE IDENTIDAD AL ENTRAR A PARTICIPAR (PV3). Con la puerta ENCENDIDA, el servidor manda
    * las frases de la API (y entonces, al pulsar, se pregunta a `GET /api/verificacion/estado` ANTES de
@@ -95,6 +104,8 @@ export function BotonParticipar({
     if (motivo) setPuerta(motivo);
     else setAbierto(true);
   };
+
+  if (vetoModeracion) return null;
 
   if (!activo) {
     return (
@@ -181,6 +192,11 @@ export function BotonParticipar({
       >
         {yaParticipa ? t("reemplazar") : t("participar")}
       </Boton>
+      {yaParticipa ? (
+        <p data-aviso-reemplazo className="mt-2 text-sm text-text-dim">
+          {t("avisoReemplazo")}
+        </p>
+      ) : null}
       {abierto ? (
         <ModalSubida
           challengeId={challengeId}

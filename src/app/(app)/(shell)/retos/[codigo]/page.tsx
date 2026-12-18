@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { redirigirPermanente } from "@/server/redirigir";
 
 import { Enlace } from "@/components/enlace";
+import { TextoConSoporte } from "@/components/soporte";
 import { Marcador } from "@/components/ui/marcador";
 import { PildoraCategoria } from "@/components/ui/pildora";
 import { soloMirar } from "@/lib/solo-mirar";
@@ -160,6 +161,9 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
     };
   });
   const miEstado = mi ? COPY_MI_ESTADO[mi.estado] : undefined;
+  // EL VETO DE MODERACIÓN (PQA-2): se dice ARRIBA, antes que nada, y no se ofrece «Participar». Antes el
+  // botón seguía ahí, la persona elegía un vídeo y el servidor la rechazaba al final.
+  const vetoModeracion = mi?.estado === "retirada-moderacion";
 
   // CERRADO (PQA): cuándo cerró, en el sitio de la cuenta atrás, y quién ganó. Antes el marcador se
   // quedaba en «··:··:··» y la ficha no decía quién se llevó el premio. La fecha es la del cierre
@@ -199,6 +203,15 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
   return (
     <TextosProvider textos={textosFicha}>
       <div className="mx-auto w-full max-w-7xl px-4 py-5 lg:px-8 lg:py-12">
+        {vetoModeracion ? (
+          <p
+            role="status"
+            data-retirada-moderacion
+            className="mb-5 rounded-sm border border-alarm/40 bg-alarm/10 px-4 py-3 text-sm text-text lg:mb-8"
+          >
+            <TextoConSoporte texto={t("retiradaModeracion")} caso="GENERAL" />
+          </p>
+        ) : null}
         {/* En móvil la ficha y las participaciones se aprietan: la ficha ocupaba la pantalla entera y
           empujaba las participaciones fuera de vista. En lg todo se queda como estaba. */}
         <div className="grid gap-5 lg:grid-cols-3 lg:items-start lg:gap-8">
@@ -326,7 +339,8 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
               ) : null}
 
               {/* Participar: invitado -> login; logueado -> modal de subida con el challengeId. Si ya
-                participó (publicada), el CTA pasa a "Reemplazar". */}
+                participó (publicada o procesándose), el CTA pasa a "Reemplazar" y avisa. Con el veto
+                de moderación no hay botón: lo dice el aviso de arriba. */}
               <div className="mt-5 lg:mt-8">
                 {/* QUIEN SOLO MIRA (cuenta de empresa, `soloMirar`): en el sitio del botón, la razón.
                   No un botón desactivado: "Participar" es la acción de `--df-action` de esta pantalla,
@@ -345,9 +359,13 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
                     /* POR QUÉ no está activo: un reto que aún no ha abierto NO está "cerrado", y el
                      botón lo decía igual. La fase sale de la misma regla que `activo`. */
                     fase={cuenta.fase}
-                    yaParticipa={mi?.estado === "publicada"}
+                    /* Con una participación VIVA —publicada o aún procesándose— subir otro vídeo la
+                     REEMPLAZA (`iniciarParticipacion`, modo «reemplazo»), y el botón lo dice. Una
+                     fallida no: su hueco se libera y es una participación nueva. */
+                    yaParticipa={mi?.estado === "publicada" || mi?.estado === "procesando"}
                     avisoNivel={avisoNivel}
                     vetoVip={vetoVip}
+                    vetoModeracion={vetoModeracion}
                     frasesIdentidad={frasesIdentidad}
                   />
                 )}

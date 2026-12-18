@@ -327,7 +327,9 @@ export const en = conMarcasConocidas({
   },
   reto: {
     miEstadoProcesando: "Your video is processing; it'll appear once it's ready.",
-    miEstadoFallida: "We couldn't process your video. Tap Replace to try again.",
+    miEstadoFallida: "We couldn't process your video. Tap Join to try again.",
+    retiradaModeracion:
+      "Moderation removed your entry in this challenge and you can't enter it again. If you think this is a mistake, write to us at {soporte}.",
     ganadores: "Winners",
     nGanadores: { one: "{n} winner", other: "{n} winners" },
     cerradoEl: "Closed on {fecha}",
@@ -346,6 +348,8 @@ export const en = conMarcasConocidas({
     nivelInsuficiente: "Level too low",
     hazteVip: "Go VIP to join",
     reemplazar: "Replace my video",
+    avisoReemplazo:
+      "You already have a video in this challenge. If you upload another, it replaces the previous one and its votes go back to zero.",
     participar: "Join",
     soloVip: "This challenge is exclusive to VIP Mythic.",
   },

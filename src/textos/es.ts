@@ -424,7 +424,11 @@ export const es = conMarcasConocidas({
   /** La ficha de un reto (`/retos/{codigo}-{slug}`): lo que pinta el servidor. */
   reto: {
     miEstadoProcesando: "Tu vídeo se está procesando; aparecerá cuando esté listo.",
-    miEstadoFallida: "Tu vídeo no se pudo procesar. Pulsa Reemplazar para volver a intentarlo.",
+    // El botón de una fallida dice «Participar» (su hueco se libera): la frase nombra ese botón.
+    miEstadoFallida: "Tu vídeo no se pudo procesar. Pulsa Participar para volver a intentarlo.",
+    // PQA-2: arriba de la ficha cuando moderación retiró tu participación (y no hay botón).
+    retiradaModeracion:
+      "Moderación retiró tu participación en este reto y no puedes volver a participar. Si crees que es un error, escríbenos a {soporte}.",
     ganadores: "Ganadores",
     nGanadores: { one: "{n} ganador", other: "{n} ganadores" },
     // PQA: un reto cerrado dice cuándo cerró (en el sitio de la cuenta atrás) y quién ganó.
@@ -450,6 +454,9 @@ export const es = conMarcasConocidas({
     /** El de un reto exclusivo cuando quien mira no es VIP. Lleva a /vip, que es donde se arregla. */
     hazteVip: "Hazte VIP para participar",
     reemplazar: "Reemplazar mi vídeo",
+    // PQA-2: debajo de «Reemplazar mi vídeo». El reemplazo deja los votos a cero (son del vídeo visto).
+    avisoReemplazo:
+      "Ya tienes un vídeo en este reto. Si subes otro, sustituye al anterior y sus votos vuelven a cero.",
     participar: "Participar",
     soloVip: "Este reto es exclusivo de VIP Mythic.",
   },

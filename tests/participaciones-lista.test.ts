@@ -127,6 +127,24 @@ describe("miParticipacion", () => {
     const sinParticipar = await crearUsuario(prisma, { username: "nadie" });
     expect(await miParticipacion(prisma, challengeId, sinParticipar)).toBeNull();
   });
+
+  it("la retirada por MODERACIÓN tiene nombre propio (veta); la de su autor no (PQA-2)", async () => {
+    const mod = await participar({ videoStatus: "REMOVED", subStatus: "REMOVED" });
+    await prisma.submission.update({
+      where: { id: mod.submissionId },
+      data: { retiradaMotivo: "MODERACION", retiradaEn: new Date() },
+    });
+    expect((await miParticipacion(prisma, challengeId, mod.userId))?.estado).toBe(
+      "retirada-moderacion",
+    );
+
+    const dueno = await participar({ videoStatus: "REMOVED", subStatus: "REMOVED" });
+    await prisma.submission.update({
+      where: { id: dueno.submissionId },
+      data: { retiradaMotivo: "DUENO", retiradaEn: new Date() },
+    });
+    expect((await miParticipacion(prisma, challengeId, dueno.userId))?.estado).toBe("retirada");
+  });
 });
 
 /**
