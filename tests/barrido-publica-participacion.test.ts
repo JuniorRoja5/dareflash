@@ -12,8 +12,13 @@
  *  4. Censo: ninguna escritura de `status: "PUBLISHED"` en `Video` fuera de `aplicarTransicion`, y
  *     `aplicarTransicion` llama a `publicarParticipacionSiProcede`.
  *
+ * UNA EXCEPCIÓN DECLARADA (PQA-2): `restaurarParticipacion` devuelve a PUBLISHED un vídeo que moderación
+ * retiró. No saca nada de PENDING —parte de REMOVED, y solo de uno que ya se publicó una vez (con
+ * duración)—, así que no compite con `aplicarTransicion`. Se fija que su `where` exija REMOVED.
+ *
  * Para romperlo: quitar la llamada de `aplicarTransicion` (rojos 1, 2 y 4); escribir
- * `status: "PUBLISHED"` en un `video.update` de otro fichero (rojo 4).
+ * `status: "PUBLISHED"` en un `video.update` de otro fichero (rojo 4); quitar el `status: "REMOVED"`
+ * del `where` de restaurar (rojo 4).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -169,6 +174,11 @@ const PUNTO_UNICO = {
   fichero: "src/server/services/video-confirmacion.ts",
   funcion: "aplicarTransicion",
 };
+/** La única otra escritura permitida: restaurar una retirada de moderación (parte de REMOVED). */
+const RESTAURAR = {
+  fichero: "src/server/services/participacion-restaurar.ts",
+  funcion: "restaurarParticipacion",
+};
 const OPERACIONES = new Set(["update", "updateMany", "upsert", "create", "createMany"]);
 
 function ficheros(dir: string): string[] {
@@ -213,8 +223,8 @@ function funcionDe(n: ts.Node): string {
 }
 
 /** Las escrituras de `status: "PUBLISHED"` en Video: `<x>.video.<op>(…)` y SQL crudo, con su sitio. */
-function escriturasPublicado(): { fichero: string; funcion: string }[] {
-  const res: { fichero: string; funcion: string }[] = [];
+function escriturasPublicado(): { fichero: string; funcion: string; donde: string }[] {
+  const res: { fichero: string; funcion: string; donde: string }[] = [];
   for (const abs of ficheros(RAIZ)) {
     const fichero = path.relative(process.cwd(), abs).replaceAll("\\", "/");
     const sf = ts.createSourceFile(abs, readFileSync(abs, "utf8"), ts.ScriptTarget.Latest, true);
@@ -231,9 +241,13 @@ function escriturasPublicado(): { fichero: string; funcion: string }[] {
         // en una variable de la misma función (como en `aplicarTransicion`): se resuelve su declaración.
         const arg = n.arguments[0];
         const escritos: string[] = [];
+        let donde = "";
         if (arg && ts.isObjectLiteralExpression(arg)) {
           for (const prop of arg.properties) {
             const nombre = prop.name?.getText(sf);
+            if (nombre === "where" && ts.isPropertyAssignment(prop)) {
+              donde = prop.initializer.getText(sf);
+            }
             if (nombre !== "data" && nombre !== "create" && nombre !== "update") continue;
             const valor = ts.isPropertyAssignment(prop)
               ? prop.initializer
@@ -248,7 +262,7 @@ function escriturasPublicado(): { fichero: string; funcion: string }[] {
           // Un argumento que no es un literal (una variable entera): se mira su declaración.
           escritos.push(ts.isIdentifier(arg) ? declaracionDe(arg.text, n, sf) : arg.getText(sf));
         }
-        if (escritos.some(asignaPublicado)) res.push({ fichero, funcion: funcionDe(n) });
+        if (escritos.some(asignaPublicado)) res.push({ fichero, funcion: funcionDe(n), donde });
       }
       if (
         ts.isNoSubstitutionTemplateLiteral(n) ||
@@ -257,7 +271,7 @@ function escriturasPublicado(): { fichero: string; funcion: string }[] {
       ) {
         const t = n.getText(sf);
         if (/UPDATE\s+`?Video`?\s+SET[\s\S]*PUBLISHED/i.test(t)) {
-          res.push({ fichero, funcion: funcionDe(n) });
+          res.push({ fichero, funcion: funcionDe(n), donde: "" });
         }
       }
       ts.forEachChild(n, visitar);
@@ -271,15 +285,27 @@ describe("un solo punto publica un vídeo, y publica su participación", () => {
   const escrituras = escriturasPublicado();
 
   it("el detector ve la escritura de `aplicarTransicion` (control: no mira al vacío)", () => {
-    expect(escrituras).toContainEqual(PUNTO_UNICO);
+    expect(escrituras.map(({ fichero, funcion }) => ({ fichero, funcion }))).toContainEqual(
+      PUNTO_UNICO,
+    );
   });
 
   it("ninguna otra escritura pone un Video en PUBLISHED", () => {
+    const es = (e: { fichero: string; funcion: string }, x: typeof PUNTO_UNICO) =>
+      e.fichero === x.fichero && e.funcion === x.funcion;
     expect(
-      escrituras.filter(
-        (e) => e.fichero !== PUNTO_UNICO.fichero || e.funcion !== PUNTO_UNICO.funcion,
-      ),
+      escrituras
+        .filter((e) => !es(e, PUNTO_UNICO) && !es(e, RESTAURAR))
+        .map(({ fichero, funcion }) => ({ fichero, funcion })),
     ).toEqual([]);
+  });
+
+  it("la excepción (restaurar) solo parte de REMOVED: no saca ningún vídeo de PENDING", () => {
+    const deRestaurar = escrituras.filter(
+      (e) => e.fichero === RESTAURAR.fichero && e.funcion === RESTAURAR.funcion,
+    );
+    expect(deRestaurar.length, "el detector ya no ve la escritura de restaurar").toBeGreaterThan(0);
+    for (const e of deRestaurar) expect(e.donde).toMatch(/\bstatus\s*:\s*["']REMOVED["']/);
   });
 
   it("`aplicarTransicion` publica la participación", () => {

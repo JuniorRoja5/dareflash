@@ -325,12 +325,14 @@ export default async function GestionRetoPage({ params }: { params: Promise<{ id
         </h2>
         <p className="mb-3 text-sm text-text-dim">
           Retirar una participación la quita del reto, del feed y del perfil de su autor. El vídeo
-          se conserva.
+          se conserva. Después, «Restaurar» la devuelve con sus votos (solo con el reto abierto) y
+          «Desbloquear» la borra para que pueda subir otro vídeo.
         </p>
         <ParticipacionesPanel
           challengeId={reto.id}
           participaciones={participaciones}
           cursorInicial={pagina.nextCursor}
+          retoAbierto={esteAbierto > 0}
         />
       </section>
     </div>

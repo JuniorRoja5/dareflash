@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { ModalReproductor } from "@/components/ui/modal-reproductor";
 import type { ReportReason } from "@/config/constants";
-import { getJson, postJsonCsrf } from "@/lib/cliente-http";
+import { getJson, mensajeDe, postJsonCsrf } from "@/lib/cliente-http";
 import { nombreAutorPanel } from "@/lib/cuenta-eliminada";
 import type { EleccionRetirada } from "@/lib/motivo-retirada";
 import type { EstadoParticipacionAdmin } from "@/server/services/participaciones-lista";
@@ -92,10 +92,13 @@ export function ParticipacionesPanel({
   challengeId,
   participaciones,
   cursorInicial,
+  retoAbierto,
 }: {
   challengeId: string;
   participaciones: ParticipacionPanelUI[];
   cursorInicial: string | null;
+  /** Restaurar solo se ofrece con el reto abierto (el servidor lo vuelve a mirar, en su transacción). */
+  retoAbierto: boolean;
 }) {
   const [items, setItems] = useState<ParticipacionPanelUI[]>(participaciones);
   const [cursor, setCursor] = useState<string | null>(cursorInicial);
@@ -145,6 +148,18 @@ export function ParticipacionesPanel({
     router.refresh();
   }
 
+  /** Restaurar la devuelve al reto tal como estaba, con sus votos: vuelve a ser visible y reproducible. */
+  function marcarRestaurada(submissionId: string): void {
+    setItems((previos) =>
+      previos.map((p) =>
+        p.submissionId === submissionId
+          ? { ...p, estado: "visible", reproducible: true, bloqueadaPorModeracion: false }
+          : p,
+      ),
+    );
+    router.refresh();
+  }
+
   /** Desbloquear BORRA la participación (deja subir otro vídeo): la fila sale de la lista. */
   function quitar(submissionId: string): void {
     setItems((previos) => previos.filter((p) => p.submissionId !== submissionId));
@@ -178,7 +193,9 @@ export function ParticipacionesPanel({
               <Fila
                 key={p.submissionId}
                 p={p}
+                retoAbierto={retoAbierto}
                 onRetirada={() => marcarRetirada(p.submissionId)}
+                onRestaurada={() => marcarRestaurada(p.submissionId)}
                 onDesbloqueada={() => quitar(p.submissionId)}
               />
             ))}
@@ -209,11 +226,15 @@ export function ParticipacionesPanel({
 
 function Fila({
   p,
+  retoAbierto,
   onRetirada,
+  onRestaurada,
   onDesbloqueada,
 }: {
   p: ParticipacionPanelUI;
+  retoAbierto: boolean;
   onRetirada: () => void;
+  onRestaurada: () => void;
   onDesbloqueada: () => void;
 }) {
   const [abierto, setAbierto] = useState(false);
@@ -292,9 +313,15 @@ function Fila({
               onRetirada={onRetirada}
             />
           ) : p.bloqueadaPorModeracion ? (
-            // Retirada POR MODERACIÓN: hay un veto que levantar. Antes esto era un rótulo muerto
-            // ("Ya retirada") y una retirada equivocada dejaba al usuario fuera del reto para siempre.
-            <Desbloquear submissionId={p.submissionId} autor={autor} onHecho={onDesbloqueada} />
+            // Retirada POR MODERACIÓN: dos salidas que NO son la misma (PQA-2). Restaurar deshace la
+            // retirada (vuelve con sus votos); Desbloquear la borra para que pueda subir otro vídeo.
+            <AccionesRetirada
+              submissionId={p.submissionId}
+              autor={autor}
+              puedeRestaurar={retoAbierto && !p.cuentaEliminada}
+              onRestaurada={onRestaurada}
+              onDesbloqueada={onDesbloqueada}
+            />
           ) : (
             // Retirada por el DUEÑO: no hay veto, así que no hay nada que deshacer.
             <span className="text-2xs text-text-dim">La retiró su autor</span>
@@ -384,49 +411,65 @@ function IconoPlay() {
 }
 
 /**
- * DESBLOQUEAR (solo admin). El INVERSO de Retirar, que hasta ahora no existía: una retirada
- * equivocada dejaba al usuario fuera del reto para siempre y solo se arreglaba tocando la base de
- * datos a mano.
- *
- * NO republica el vídeo retirado —eso sería revertir la decisión de moderación, que es otra cosa— y
- * el copy lo dice, para que nadie pulse creyendo que restaura el contenido. Misma confirmación de dos
- * pasos que Retirar: también afecta a un usuario real.
+ * LAS DOS SALIDAS DE UNA RETIRADA DE MODERACIÓN (PQA-2), cada una con su confirmación, que dice en una
+ * frase qué hace —porque se parecen en el nombre y no en el efecto—:
+ *  · RESTAURAR deshace la retirada: la participación vuelve al reto con sus votos y se avisa al autor.
+ *    Solo con el reto abierto (cambiaría un resultado ya calculado) y con la cuenta del autor viva.
+ *  · DESBLOQUEAR la BORRA con sus votos y deja que su autor suba otro vídeo. Después no hay nada que
+ *    restaurar, y por eso la fila sale de la lista.
+ * Un rechazo del servidor (reto cerrado, autor suspendido, vídeo que ya no está en Bunny) se enseña
+ * tal cual en la fila.
  */
-function Desbloquear({
+function AccionesRetirada({
   submissionId,
   autor,
-  onHecho,
+  puedeRestaurar,
+  onRestaurada,
+  onDesbloqueada,
 }: {
   submissionId: string;
   autor: string;
-  onHecho: () => void;
+  puedeRestaurar: boolean;
+  onRestaurada: () => void;
+  onDesbloqueada: () => void;
 }) {
-  const [fase, setFase] = useState<"idle" | "confirmar" | "enviando" | "error">("idle");
+  const [fase, setFase] = useState<
+    "idle" | "confirmar-restaurar" | "confirmar-desbloquear" | "enviando"
+  >("idle");
+  const [error, setError] = useState<string | null>(null);
 
-  async function desbloquear(): Promise<void> {
+  async function enviar(accion: "restaurar" | "desbloquear"): Promise<void> {
     setFase("enviando");
+    setError(null);
     try {
-      const r = await postJsonCsrf(`/api/panel/participaciones/${submissionId}/desbloquear`, {});
+      const r = await postJsonCsrf(`/api/panel/participaciones/${submissionId}/${accion}`, {});
       if (r.ok) {
-        onHecho();
+        if (accion === "restaurar") onRestaurada();
+        else onDesbloqueada();
         return;
       }
-      setFase("error");
+      setError(mensajeDe(r.data) || "No se pudo completar la acción.");
     } catch {
-      setFase("error");
+      setError("No hemos podido conectar. Inténtalo de nuevo.");
     }
+    setFase("idle");
   }
 
-  if (fase === "confirmar") {
+  if (fase === "confirmar-restaurar" || fase === "confirmar-desbloquear") {
+    const restaurar = fase === "confirmar-restaurar";
     return (
-      <span className="flex items-center gap-2 text-2xs">
-        <span className="text-text-dim">¿Dejar que {autor} vuelva a participar?</span>
+      <span className="flex max-w-[34ch] flex-wrap items-center justify-end gap-2 text-2xs">
+        <span className="text-text-dim">
+          {restaurar
+            ? `Restaurar: la de ${autor} vuelve al reto con sus votos y se le avisa.`
+            : `Desbloquear: se borra con sus votos y ${autor} puede subir otro vídeo.`}
+        </span>
         <button
           type="button"
-          onClick={() => void desbloquear()}
+          onClick={() => void enviar(restaurar ? "restaurar" : "desbloquear")}
           className="min-h-[32px] rounded-sm border border-line px-2 font-medium text-text transition-colors hover:bg-raised"
         >
-          Sí, desbloquear
+          {restaurar ? "Sí, restaurar" : "Sí, desbloquear"}
         </button>
         <button
           type="button"
@@ -439,18 +482,34 @@ function Desbloquear({
     );
   }
 
+  const enviando = fase === "enviando";
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex flex-wrap items-center justify-end gap-2">
+      {puedeRestaurar ? (
+        <button
+          type="button"
+          onClick={() => setFase("confirmar-restaurar")}
+          disabled={enviando}
+          title="Deshace la retirada: vuelve al reto con sus votos."
+          className="min-h-[36px] rounded-sm border border-line px-3 text-sm font-medium text-text transition-colors duration-150 ease-mechanical hover:bg-raised disabled:opacity-40"
+        >
+          Restaurar
+        </button>
+      ) : null}
       <button
         type="button"
-        onClick={() => setFase("confirmar")}
-        disabled={fase === "enviando"}
-        title="Levanta el veto para que pueda subir otro vídeo. NO republica el que se retiró."
+        onClick={() => setFase("confirmar-desbloquear")}
+        disabled={enviando}
+        title="La borra con sus votos para que pueda subir otro vídeo. NO republica el que se retiró."
         className="min-h-[36px] rounded-sm border border-line px-3 text-sm font-medium text-text-dim transition-colors duration-150 ease-mechanical hover:bg-raised hover:text-text disabled:opacity-40"
       >
-        {fase === "enviando" ? "Desbloqueando…" : "Desbloquear"}
+        {enviando ? "Un momento…" : "Desbloquear"}
       </button>
-      {fase === "error" ? <span className="text-2xs text-alarm">No se pudo</span> : null}
+      {error ? (
+        <span role="alert" className="w-full text-right text-2xs text-alarm">
+          {error}
+        </span>
+      ) : null}
     </span>
   );
 }

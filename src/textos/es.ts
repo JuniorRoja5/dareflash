@@ -303,6 +303,8 @@ export const es = conMarcasConocidas({
     // PQA-2: con «Otro», el texto que escribió quien modera, tal cual (entre comillas: no es nuestra voz).
     participacionRetiradaNota:
       "Hemos retirado tu participación en «{reto}» por moderación. Motivo: «{nota}». Ya no puedes volver a participar en ese reto. Si crees que es un error, escríbenos a {soporte}.",
+    // PQA-2: moderación deshizo la retirada; el vídeo vuelve con sus votos.
+    participacionRestaurada: "Tu vídeo en «{reto}» vuelve a estar en el reto.",
     /**
      * Un aviso que no se sabe pintar (un `tipo` de otra versión, `datos` incompletos): antes se
      * omitía; ahora se dice que hay algo, sin inventar qué, y se anota en el log.
@@ -2778,6 +2780,7 @@ export const es = conMarcasConocidas({
     accion_VIDEO_OBJETO_INEXISTENTE: "Se dio por fallido: el archivo del vídeo ya no existía",
     accion_PUBLICIDAD_RETIRADA: "Retiró la campaña",
     accion_PUBLICIDAD_ABSUELTA: "Absolvió la campaña",
+    accion_PARTICIPACION_RESTAURADA: "Restauró la participación retirada",
     accion_WALLET_PRIZE_CREDIT: "Se acreditó un premio en el monedero",
     accion_WALLET_ADJUST: "Ajustó el saldo del monedero",
     accion_SALDO_RECALCULADO: "Recalculó el saldo desde sus movimientos",

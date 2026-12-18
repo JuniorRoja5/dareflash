@@ -28,4 +28,5 @@ export const ETIQUETA_TIPO: Record<TipoNotificacion, string> = {
   COBRO_DEVUELTO: "Cobro devuelto",
   COBRO_PAGADO: "Cobro pagado",
   PARTICIPACION_RETIRADA: "Participación retirada por moderación",
+  PARTICIPACION_RESTAURADA: "Participación restaurada por moderación",
 };

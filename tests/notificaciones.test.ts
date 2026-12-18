@@ -29,6 +29,7 @@ import {
   avisoTitularRevisado,
   avisoIbanDesligado,
   avisoCobroResuelto,
+  avisoParticipacionRestaurada,
   avisoParticipacionRetirada,
   avisoVerificacionRegistro,
   avisoTop20,
@@ -115,6 +116,10 @@ const UNO_DE_CADA: Aviso[] = [
     submissionId: "s1",
     reto: { titulo: "Reto", codigo: "abc123", slug: "reto" },
     motivo: "SPAM",
+  }),
+  avisoParticipacionRestaurada({
+    submissionId: "s1",
+    reto: { titulo: "Reto", codigo: "abc123", slug: "reto" },
   }),
 ];
 /** El texto de los anuncios vive en `Announcement`: se une por refId al pintar. */
@@ -227,6 +232,7 @@ describe("la unión de tipos", () => {
         "COBRO_DEVUELTO",
         "COBRO_PAGADO",
         "PARTICIPACION_RETIRADA",
+        "PARTICIPACION_RESTAURADA",
       ].sort(),
     );
     const inventado = { tipo: "COMENTARIO_RECIBIDO", refType: "ANUNCIO", refId: "x", datos: {} };

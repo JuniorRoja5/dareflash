@@ -235,6 +235,7 @@ export const en = conMarcasConocidas({
       "We removed your entry in “{reto}” after moderation ({motivo}), and you can't enter that challenge again. If you think this is a mistake, write to us at {soporte}.",
     participacionRetiradaNota:
       "We removed your entry in «{reto}» after moderation. Reason: «{nota}». You can't enter that challenge again. If you think this is a mistake, write to us at {soporte}.",
+    participacionRestaurada: "Your video in «{reto}» is back in the challenge.",
     generico: "You have a new notification.",
   },
   reinicioDiario: {
@@ -2385,6 +2386,7 @@ export const en = conMarcasConocidas({
     accion_VIDEO_OBJETO_INEXISTENTE: "Marked as failed: the video file no longer existed",
     accion_PUBLICIDAD_RETIRADA: "Withdrew the campaign",
     accion_PUBLICIDAD_ABSUELTA: "Cleared the campaign",
+    accion_PARTICIPACION_RESTAURADA: "Restored the removed entry",
     accion_WALLET_PRIZE_CREDIT: "A prize was credited to the wallet",
     accion_WALLET_ADJUST: "Adjusted the wallet balance",
     accion_SALDO_RECALCULADO: "Recalculated the balance from its transactions",

@@ -239,6 +239,13 @@ export const AvisoSchema = z.discriminatedUnion("tipo", [
       })
       .strict(),
   }),
+  // Moderación deshizo esa retirada (PQA-2 · Restaurar). Apunta a la misma PARTICIPACIÓN.
+  z.object({
+    tipo: z.literal("PARTICIPACION_RESTAURADA"),
+    refType: z.literal("SUBMISSION"),
+    refId: Id,
+    datos: z.object({ reto: RetoFoto }).strict(),
+  }),
 ]);
 export type Aviso = z.infer<typeof AvisoSchema>;
 
@@ -467,6 +474,19 @@ export function avisoParticipacionRetirada(input: {
   };
 }
 
+/** Moderación deshizo la retirada (PQA-2): el vídeo vuelve al reto con sus votos. Uno por PARTICIPACIÓN. */
+export function avisoParticipacionRestaurada(input: {
+  submissionId: string;
+  reto: RetoFoto;
+}): Aviso {
+  return {
+    tipo: "PARTICIPACION_RESTAURADA",
+    refType: "SUBMISSION",
+    refId: input.submissionId,
+    datos: { reto: input.reto },
+  };
+}
+
 export function avisoContenidoAutoOculto(input: {
   targetType: "VIDEO" | "COMMENT";
   targetId: string;
@@ -630,6 +650,15 @@ export function datosDeAviso(
                 clave: "participacionRetirada",
                 params: { reto: a.datos.reto.titulo },
               },
+        enlaceReto(a.datos.reto),
+      );
+    case "PARTICIPACION_RESTAURADA":
+      return ok(
+        {
+          espacio: "avisos",
+          clave: "participacionRestaurada",
+          params: { reto: a.datos.reto.titulo },
+        },
         enlaceReto(a.datos.reto),
       );
     case "VIDEO_FALLIDO":

@@ -1652,6 +1652,10 @@ export const VALORES_TIPO_NOTIFICACION = [
   "COBRO_PAGADO",
   // Moderación retiró tu participación (PQA-1). Uno por PARTICIPACIÓN; solo en la campana.
   "PARTICIPACION_RETIRADA",
+  // Moderación DESHIZO esa retirada (PQA-2 · Restaurar): tu vídeo vuelve al reto con sus votos. Uno
+  // por PARTICIPACIÓN; solo en la campana. Cada retirada y cada restauración borran el aviso anterior
+  // de SU tipo antes de escribir el suyo: si no, la clave única callaría la segunda vuelta.
+  "PARTICIPACION_RESTAURADA",
 ] as const;
 export type TipoNotificacion = (typeof VALORES_TIPO_NOTIFICACION)[number];
 
@@ -2522,6 +2526,8 @@ export const VALORES_AUDIT_ACCION = [
   "VIDEO_OBJETO_INEXISTENTE",
   "PUBLICIDAD_RETIRADA",
   "PUBLICIDAD_ABSUELTA",
+  // PQA-2: el admin deshizo la retirada de una participación (targetType VIDEO, su vídeo).
+  "PARTICIPACION_RESTAURADA",
   // Dinero.
   "WALLET_PRIZE_CREDIT",
   "WALLET_ADJUST",

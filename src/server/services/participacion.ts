@@ -342,6 +342,16 @@ export async function retirarParticipacionEnTx(
   // EL AVISO (PQA-1), solo si de verdad se retiró ahora: repetir la retirada no avisa otra vez (y la
   // clave del aviso, la participación, tampoco lo dejaría). En la MISMA transacción que la retirada.
   if (cambio.count > 0) {
+    // Si ya la habían retirado y RESTAURADO antes (PQA-2), el aviso de aquella retirada sigue en la
+    // campana y la clave única callaría este: se quita el viejo y se escribe el de ahora.
+    await tx.notification.deleteMany({
+      where: {
+        userId: sub.userId,
+        tipo: "PARTICIPACION_RETIRADA",
+        refType: "SUBMISSION",
+        refId: submissionId,
+      },
+    });
     await emitirAviso(
       tx,
       sub.userId,
