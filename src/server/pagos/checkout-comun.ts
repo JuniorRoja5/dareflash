@@ -3,8 +3,9 @@ import "server-only";
 import type Stripe from "stripe";
 
 import type { Idioma } from "@/lib/formato";
+import { ruta, type IdiomaDeTextos } from "@/lib/idioma-ruta";
 import type { Db } from "@/server/db/types";
-import { idiomaDeFormatoDeLaApi } from "@/server/http/textos-api";
+import { idiomaDeFormatoDeLaApi, idiomaDeLaApi } from "@/server/http/textos-api";
 
 /**
  * LO QUE LLEVAN TODOS LOS CHECKOUT DE STRIPE (PQA-1, punto 5): VIP, Boost y créditos.
@@ -53,4 +54,38 @@ export async function parametrosComunesCheckout(
     db.user.findUnique({ where: { id: userId }, select: { email: true } }),
   ]);
   return parametrosComunes(idioma, fila?.email ?? null);
+}
+
+/**
+ * A DÓNDE VUELVE STRIPE (PQA-2): la página de la app EN SU IDIOMA. La vuelta se escribía a mano en cada
+ * ruta (`${APP_URL}/vip?…`) y llevaba a la versión en castellano a quien compraba en inglés o alemán:
+ * pagaba en su idioma y volvía a otro. El idioma es el de la cookie de la API, el mismo que el de la
+ * `locale` de la página de pago; el prefijo lo pone `ruta`, la misma regla que el resto de enlaces.
+ */
+export interface VueltaCheckout {
+  success_url: string;
+  cancel_url: string;
+}
+
+/** La vuelta, sin la E/S: el idioma ya leído. Pura. */
+export function vuelta(
+  appUrl: string,
+  idioma: IdiomaDeTextos,
+  hrefOk: string,
+  hrefCancelada: string,
+): VueltaCheckout {
+  return {
+    success_url: `${appUrl}${ruta(idioma, hrefOk)}`,
+    cancel_url: `${appUrl}${ruta(idioma, hrefCancelada)}`,
+  };
+}
+
+/** La vuelta de una petición: el idioma de su cookie (el mismo que lee `textosApi`). */
+export async function vueltaCheckout(
+  req: Request,
+  appUrl: string,
+  hrefOk: string,
+  hrefCancelada: string,
+): Promise<VueltaCheckout> {
+  return vuelta(appUrl, await idiomaDeLaApi(req), hrefOk, hrefCancelada);
 }

@@ -66,8 +66,16 @@ export const POST = mutatingRoute(
 
     // El idioma de la página de Stripe y el correo de la cuenta, lo común a los tres Checkout
     // (PQA-1). El correo rellena el Checkout y es adonde Stripe manda el recibo.
-    const { parametrosComunesCheckout } = await import("@/server/pagos/checkout-comun");
+    const { parametrosComunesCheckout, vueltaCheckout } =
+      await import("@/server/pagos/checkout-comun");
     const comunes = await parametrosComunesCheckout(req, prisma, ambito.user.userId);
+    // Y la vuelta, en el mismo idioma (PQA-2).
+    const vueltaPago = await vueltaCheckout(
+      req,
+      env.APP_URL,
+      "/empresa/creditos?compra=ok",
+      "/empresa/creditos?compra=cancelada",
+    );
     const email = comunes.customer_email ?? null;
 
     try {
@@ -98,8 +106,7 @@ export const POST = mutatingRoute(
         tax_id_collection: { enabled: true },
         // El recibo de Stripe se manda a su correo y queda descargable desde el portal.
         ...(email ? { payment_intent_data: { receipt_email: email } } : {}),
-        success_url: `${env.APP_URL}/empresa/creditos?compra=ok`,
-        cancel_url: `${env.APP_URL}/empresa/creditos?compra=cancelada`,
+        ...vueltaPago,
       });
       if (!sesion.url) {
         console.error(`[creditos] Stripe no devolvió URL para la sesión ${sesion.id}`);

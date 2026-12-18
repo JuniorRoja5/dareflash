@@ -5,13 +5,21 @@
  * el CORREO DE LA CUENTA ya escrito (`customer_email`), por el mismo helper
  * (`parametrosComunesCheckout`). Antes solo créditos llevaba el correo y ninguno el idioma.
  *
- * Para romperlo: quitar `...comunes` de una de las tres rutas (rojo esa ruta), o cambiar la tabla de
- * `LOCALE_STRIPE` (rojo el idioma).
+ * Y (PQA-2) VUELVEN en el mismo idioma: `success_url` y `cancel_url` llevan el prefijo de la cookie
+ * (`/en/vip?…`; en castellano, sin prefijo), por `vueltaCheckout`. Ninguna ruta de checkout las escribe
+ * a mano.
+ *
+ * Para romperlo: quitar `...comunes` de una de las tres rutas (rojo esa ruta), cambiar la tabla de
+ * `LOCALE_STRIPE` (rojo el idioma), o volver a escribir una `success_url` con `${env.APP_URL}/…` (rojo
+ * la vuelta y el censo).
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PrismaClient } from "../src/generated/prisma/client";
-import { parametrosComunes } from "../src/server/pagos/checkout-comun";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { parametrosComunes, vuelta } from "../src/server/pagos/checkout-comun";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 
@@ -108,7 +116,12 @@ async function abrir(ruta: keyof typeof RUTAS, idioma?: string) {
     undefined,
   );
   expect(res.status, ruta).toBe(200);
-  return H.crearSesion.mock.calls.at(-1)?.[0] as { locale?: string; customer_email?: string };
+  return H.crearSesion.mock.calls.at(-1)?.[0] as {
+    locale?: string;
+    customer_email?: string;
+    success_url?: string;
+    cancel_url?: string;
+  };
 }
 
 describe("los tres Checkout llevan idioma y correo", () => {
@@ -136,7 +149,51 @@ describe("los tres Checkout llevan idioma y correo", () => {
   );
 });
 
+const VUELTA = {
+  vip: ["/vip?suscripcion=ok", "/vip?suscripcion=cancelada"],
+  boost: ["/boosts?compra=ok", "/boosts?compra=cancelada"],
+  creditos: ["/empresa/creditos?compra=ok", "/empresa/creditos?compra=cancelada"],
+} as const;
+
+describe("los tres Checkout vuelven en el idioma de la app (PQA-2)", () => {
+  it.each(Object.keys(RUTAS) as (keyof typeof RUTAS)[])(
+    "%s: con el prefijo del idioma; en castellano, sin prefijo",
+    async (ruta) => {
+      const [ok, cancelada] = VUELTA[ruta];
+      expect(await abrir(ruta, "en")).toMatchObject({
+        success_url: `https://x.test/en${ok}`,
+        cancel_url: `https://x.test/en${cancelada}`,
+      });
+      expect((await abrir(ruta, "de")).success_url).toBe(`https://x.test/de${ok}`);
+      expect(await abrir(ruta)).toMatchObject({
+        success_url: `https://x.test${ok}`,
+        cancel_url: `https://x.test${cancelada}`,
+      });
+    },
+  );
+
+  it("ninguna ruta de checkout escribe la vuelta a mano", () => {
+    for (const r of [
+      ["vip", "checkout"],
+      ["boost", "checkout"],
+      ["empresa", "creditos", "checkout"],
+    ]) {
+      const src = readFileSync(path.join("src", "app", "api", ...r, "route.ts"), "utf8");
+      expect(src, r.join("/")).not.toMatch(/(success|cancel)_url\s*:/);
+      expect(src, r.join("/")).toMatch(/\.\.\.vueltaPago/);
+    }
+  });
+});
+
 describe("la parte pura", () => {
+  it("la vuelta pone el prefijo del idioma y no lo duplica", () => {
+    expect(vuelta("https://a.test", "en", "/vip?x=1", "/vip?x=2")).toEqual({
+      success_url: "https://a.test/en/vip?x=1",
+      cancel_url: "https://a.test/en/vip?x=2",
+    });
+    expect(vuelta("https://a.test", "es", "/vip", "/vip").success_url).toBe("https://a.test/vip");
+  });
+
   it("cada idioma de la app tiene su locale de Stripe", () => {
     expect(parametrosComunes("es", "a@b.test")).toEqual({
       locale: "es",

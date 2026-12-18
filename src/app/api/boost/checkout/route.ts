@@ -51,8 +51,16 @@ export const POST = mutatingRoute(async (req, { user, env, prisma }) => {
   }
 
   // El idioma de la página de Stripe y el correo de la cuenta: lo común a los tres Checkout (PQA-1).
-  const { parametrosComunesCheckout } = await import("@/server/pagos/checkout-comun");
+  const { parametrosComunesCheckout, vueltaCheckout } =
+    await import("@/server/pagos/checkout-comun");
   const comunes = await parametrosComunesCheckout(req, prisma, user.userId);
+  // Y la vuelta, en el mismo idioma (PQA-2).
+  const vueltaPago = await vueltaCheckout(
+    req,
+    env.APP_URL,
+    "/boosts?compra=ok",
+    "/boosts?compra=cancelada",
+  );
 
   try {
     const stripe = clienteStripe(env.STRIPE_SECRET_KEY);
@@ -80,8 +88,7 @@ export const POST = mutatingRoute(async (req, { user, env, prisma }) => {
       // VUELVE A /boosts, que es desde donde se compró y donde está el saldo. Antes apuntaba a
       // /perfil, que no tenía nada que recoger: el usuario volvía de pagar a una pantalla que no
       // mencionaba la compra. Los dos valores de `?compra=` los lee esa página y nadie más.
-      success_url: `${env.APP_URL}/boosts?compra=ok`,
-      cancel_url: `${env.APP_URL}/boosts?compra=cancelada`,
+      ...vueltaPago,
     });
 
     if (!sesion.url) {

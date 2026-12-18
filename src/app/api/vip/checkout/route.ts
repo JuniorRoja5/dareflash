@@ -44,8 +44,16 @@ export const POST = mutatingRoute(async (_req, { user, env, prisma }) => {
   }
 
   // El idioma de la página de Stripe y el correo de la cuenta: lo común a los tres Checkout (PQA-1).
-  const { parametrosComunesCheckout } = await import("@/server/pagos/checkout-comun");
+  const { parametrosComunesCheckout, vueltaCheckout } =
+    await import("@/server/pagos/checkout-comun");
   const comunes = await parametrosComunesCheckout(_req, prisma, user.userId);
+  // Y la vuelta, en el mismo idioma (PQA-2).
+  const vueltaPago = await vueltaCheckout(
+    _req,
+    env.APP_URL,
+    "/vip?suscripcion=ok",
+    "/vip?suscripcion=cancelada",
+  );
 
   try {
     const stripe = clienteStripe(env.STRIPE_SECRET_KEY);
@@ -70,8 +78,7 @@ export const POST = mutatingRoute(async (_req, { user, env, prisma }) => {
       // por él (ver `lib/pago-tipo`).
       metadata: conTipo("vip", { userId: user.userId, plan: PLAN_VIP }),
       subscription_data: { metadata: conTipo("vip", { userId: user.userId, plan: PLAN_VIP }) },
-      success_url: `${env.APP_URL}/vip?suscripcion=ok`,
-      cancel_url: `${env.APP_URL}/vip?suscripcion=cancelada`,
+      ...vueltaPago,
     });
 
     if (!sesion.url) {
