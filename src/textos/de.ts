@@ -36,6 +36,7 @@ export const de = conMarcasConocidas({
     acceder: "Anmelden",
     menu: "Konto",
     opcion_perfil: "Mein Profil",
+    opcion_editar: "Profil und Konto bearbeiten",
     opcion_empresa: "Mein Unternehmen",
     opcion_cuenta: "Konto",
     opcion_logout: "Abmelden",

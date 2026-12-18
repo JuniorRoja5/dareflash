@@ -42,6 +42,7 @@ export const es = conMarcasConocidas({
     acceder: "Acceder",
     menu: "Cuenta",
     opcion_perfil: "Ver mi perfil",
+    opcion_editar: "Editar perfil y cuenta",
     opcion_empresa: "Mi empresa",
     opcion_cuenta: "Cuenta",
     opcion_logout: "Cerrar sesión",

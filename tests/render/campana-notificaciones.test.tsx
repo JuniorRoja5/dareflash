@@ -6,7 +6,8 @@
  *    sin nada nuevo no se pinta, y pasado el tope dice "99+";
  *  - abrir pide exactamente `NOTIF_DESPLEGABLE` y marca como leídas SOLO las que no lo estaban;
  *  - "Ver todas" aparece cuando hay más de las que caben;
- *  - el invitado ve una silueta genérica, no la inicial de nadie.
+ *  - el invitado ve una silueta genérica, no la inicial de nadie;
+ *  - con sesión, el menú ofrece «Editar perfil y cuenta» (PQA-2).
  *
  * Que el número SUBA solo cuando llega un aviso lo prueba `avisos-sondeo.test.tsx`.
  */
@@ -151,5 +152,12 @@ describe("el menú del INVITADO", () => {
     render(<MenuCuenta usuario={{ nombre: "Lucía", imagen: null, puntos: 0 }} />);
     expect(screen.getByRole("button").getAttribute("aria-label")).toBe("Tu cuenta");
     expect(screen.getByText("L")).toBeDefined();
+  });
+
+  it("al abrirlo, «Editar perfil y cuenta» lleva a /perfil/editar (PQA-2)", () => {
+    render(<MenuCuenta usuario={{ nombre: "Lucía", imagen: null, puntos: 0 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Tu cuenta" }));
+    const enlace = screen.getByText("Editar perfil y cuenta").closest("a");
+    expect(enlace?.getAttribute("href")).toBe("/perfil/editar");
   });
 });

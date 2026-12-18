@@ -103,7 +103,7 @@ describe("la nav de una empresa: mirar, y su cuenta", () => {
     expect(itemsMenuCuenta(true, true).map((i) => i.id)).toEqual(["empresa", "cuenta", "logout"]);
     expect(itemsMenuCuenta(true, true).map((i) => i.href)).not.toContain("/perfil");
     // El participante y el invitado, como estaban.
-    expect(itemsMenuCuenta(true).map((i) => i.id)).toEqual(["perfil", "logout"]);
+    expect(itemsMenuCuenta(true).map((i) => i.id)).toEqual(["perfil", "editar", "logout"]);
     expect(itemsMenuCuenta(false, true).map((i) => i.id)).toEqual(["entrar"]);
   });
 });

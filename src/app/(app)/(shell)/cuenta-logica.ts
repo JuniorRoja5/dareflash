@@ -10,7 +10,7 @@
  * menú desde los textos (`cuenta.opcion_<id>`, Fase 11 · P5b1); aquí solo se decide QUÉ sale.
  */
 export type ItemCuenta = {
-  id: "perfil" | "empresa" | "cuenta" | "logout" | "entrar";
+  id: "perfil" | "editar" | "empresa" | "cuenta" | "logout" | "entrar";
   href?: string;
 };
 
@@ -20,6 +20,9 @@ export type ItemCuenta = {
  *
  * UNA CUENTA DE EMPRESA NO TIENE PERFIL (Fase 9, P2): "Ver mi perfil" la llevaba a una página de
  * participante —vídeos, puntos, nivel— que no es la suya. Ve su portal y su cuenta.
+ *
+ * EDITAR PERFIL Y CUENTA (PQA-2): el participante no tenía entrada a `/perfil/editar` —nombre, foto,
+ * correo, contraseña y borrar la cuenta— desde el menú; había que adivinar que estaba dentro del perfil.
  */
 export function itemsMenuCuenta(haySesion: boolean, esCuentaEmpresa = false): ItemCuenta[] {
   if (haySesion && esCuentaEmpresa) {
@@ -30,7 +33,11 @@ export function itemsMenuCuenta(haySesion: boolean, esCuentaEmpresa = false): It
     ];
   }
   if (haySesion) {
-    return [{ id: "perfil", href: "/perfil" }, { id: "logout" }];
+    return [
+      { id: "perfil", href: "/perfil" },
+      { id: "editar", href: "/perfil/editar" },
+      { id: "logout" },
+    ];
   }
   return [{ id: "entrar", href: "/entrar" }];
 }
