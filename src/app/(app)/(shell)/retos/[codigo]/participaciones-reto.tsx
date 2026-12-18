@@ -272,7 +272,7 @@ function FeedDelReto({
         type="button"
         onClick={onCerrar}
         aria-label={t("volverAlReto")}
-        className="absolute top-4 left-4 z-[60] grid h-10 w-10 place-items-center rounded-full bg-void/60 text-white backdrop-blur-sm transition-colors duration-[var(--df-dur-fast)] ease-mechanical hover:bg-void/80"
+        className="absolute top-4 left-4 z-[60] grid h-10 w-10 place-items-center rounded-full bg-void/60 backdrop-blur-sm transition-colors duration-[var(--df-dur-fast)] ease-mechanical hover:bg-void/80"
         style={{ top: "calc(1rem + env(safe-area-inset-top))" }}
       >
         <svg
@@ -404,7 +404,7 @@ function Celda({
 /** Triángulo de "play" sobre el póster. SVG inline, como el resto del sistema (sin librerías). */
 function IconoPlay() {
   return (
-    <svg viewBox="0 0 24 24" className="h-9 w-9 text-white/85" fill="currentColor" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-9 w-9" fill="currentColor" aria-hidden>
       <path d="M9 6.5v11l9-5.5z" />
     </svg>
   );

@@ -233,7 +233,7 @@ export function BotonVoto({
         >
           <IconoVoto className="h-6 w-6" />
         </button>
-        <span className="text-2xs font-semibold text-white lg:text-text-dim">{contador}</span>
+        <span className="text-2xs font-semibold text-video-texto lg:text-text-dim">{contador}</span>
         {mover ? (
           <DialogoMover
             mensaje={mover.mensaje}

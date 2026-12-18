@@ -399,12 +399,7 @@ function Retirar({
 
 function IconoPlay() {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className="relative h-4 w-4 text-white/85"
-      fill="currentColor"
-      aria-hidden
-    >
+    <svg viewBox="0 0 24 24" className="relative h-4 w-4" fill="currentColor" aria-hidden>
       <path d="M9 6.5v11l9-5.5z" />
     </svg>
   );

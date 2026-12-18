@@ -98,7 +98,7 @@ export function CeldaVideo({ video, esPropio = false }: { video: VideoCelda; esP
 /** Triángulo de "play" sutil sobre el póster de cada celda publicada. */
 function IconoPlay() {
   return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6 text-white/85" fill="currentColor" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden>
       <path d="M9 6.5v11l9-5.5z" />
     </svg>
   );

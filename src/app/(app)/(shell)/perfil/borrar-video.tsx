@@ -73,7 +73,7 @@ export function BorrarVideo({ videoId, titulo }: { videoId: string; titulo: stri
           setAbierto(true);
         }}
         aria-label={conTitulo ? t("borrarConTitulo", { titulo: conTitulo }) : t("borrarSinTitulo")}
-        className="absolute top-1.5 right-1.5 z-10 grid h-8 w-8 place-items-center rounded-full bg-void/70 text-white backdrop-blur-sm transition-colors duration-[var(--df-dur-fast)] ease-mechanical hover:bg-alarm"
+        className="absolute top-1.5 right-1.5 z-10 grid h-8 w-8 place-items-center rounded-full bg-void/70 backdrop-blur-sm transition-colors duration-[var(--df-dur-fast)] ease-mechanical hover:bg-alarm"
       >
         <IconoPapelera />
       </button>

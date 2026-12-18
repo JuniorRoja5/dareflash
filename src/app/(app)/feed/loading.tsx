@@ -50,7 +50,7 @@ export default async function CargandoFeed() {
             pinta sobre el vídeo, y sin él el pie flotaría sobre nada. */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-56 bg-gradient-to-t from-black/75 to-transparent lg:hidden"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-56 bg-gradient-to-t from-video-velo/75 to-transparent lg:hidden"
         />
 
         {/* RAÍL DE ACCIONES: sobre el vídeo en móvil. Círculos, como los botones de verdad, y en el

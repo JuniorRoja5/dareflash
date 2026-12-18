@@ -85,6 +85,7 @@ de la marca.
 | `--df-nivel-*`                 | el emblema de cada nivel; misma familia de color en los dos temas |
 | `--df-void`/`surface`/`raised` | la profundidad se da por LUMINOSIDAD, no por sombra               |
 | `--df-qr-tinta`/`fondo`        | el QR **no sigue al tema**: lo lee una cámara, no una persona     |
+| `--df-video-texto`/`velo`      | **encima de un vídeo**: blanco sobre velo negro en los dos temas  |
 
 Los puntos, los votos y los recuentos van en **neutro**. Que una cifra sea grande no la convierte en
 dinero.

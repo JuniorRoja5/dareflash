@@ -61,6 +61,10 @@ describe("ningún token se queda sin contrapartida", () => {
     // siguieran al tema, en oscuro habría teléfonos que no cogerían el código — roto sin verse roto.
     "--df-qr-tinta": "el QR no sigue al tema: lo lee una cámara, no una persona",
     "--df-qr-fondo": "ídem: la placa del QR es clara en los dos temas",
+    // Lo que va ENCIMA DE UN VÍDEO (PQA-2): el vídeo es claro u oscuro según lo grabado, nunca según
+    // el tema, así que el texto va en blanco con un velo negro detrás en los dos.
+    "--df-video-texto": "encima de un vídeo: blanco en los dos temas, el vídeo no sigue al tema",
+    "--df-video-velo": "ídem: el velo negro que hace legible ese blanco sobre cualquier vídeo",
     // POR TEMA DONDE TIENE QUE LEERSE; IGUAL DONDE NO. El tinte de la VITRINA sí cambia con el tema
     // (sobre blanco el verde se lava y necesita más), y por eso no está en esta lista. La ATMÓSFERA
     // es lo contrario: un velo para que el fondo no sea plano, que NO tiene que leerse en ninguno de

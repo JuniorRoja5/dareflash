@@ -100,6 +100,8 @@
   --color-line: var(--df-line);
   --color-text: var(--df-text);
   --color-text-dim: var(--df-text-dim);
+  --color-video-texto: var(--df-video-texto);
+  --color-video-velo: var(--df-video-velo);
 }
 
 /* ============================================================================
@@ -257,6 +259,19 @@
      ------------------------------------------------------------------------------------------ */
   --df-qr-tinta: #0d1117;
   --df-qr-fondo: #ffffff;
+
+  /* ------------------------------------------------------------------------------------------
+     ENCIMA DEL VIDEO — los otros dos tokens que valen lo mismo en los dos temas (PQA-2).
+     Lo que se pinta SOBRE un video (el nombre, el reto y la columna de acciones del feed en movil,
+     la barra de progreso del reproductor) no esta sobre la pagina: esta sobre un video, que es
+     oscuro o claro segun lo que se grabo, nunca segun el tema. Va en BLANCO con un VELO NEGRO
+     detras, en los dos temas. Antes se escribia `text-white` y `from-black/75`, pero `@theme`
+     limpia la paleta de Tailwind (`--color-*: initial`): esas clases NO EXISTEN y no generaban
+     nada. El velo nunca se pinto y el "blanco" heredaba el color del tema (oscuro en el claro).
+     `feed-velos` prohibe volver a escribir `white`/`black`.
+     ------------------------------------------------------------------------------------------ */
+  --df-video-texto: #ffffff;
+  --df-video-velo: #000000;
 }
 
 /* ============================================================================
@@ -383,6 +398,10 @@
      omiten, para que el test de simetria siga exigiendo que todo token exista en los dos sitios. */
   --df-qr-tinta: #0d1117;
   --df-qr-fondo: #ffffff;
+
+  /* Lo de encima del video tampoco cambia con el tema: ver el porque en el bloque oscuro. */
+  --df-video-texto: #ffffff;
+  --df-video-velo: #000000;
 }
 
 /* Lo que NO depende del tema, o se DERIVA de el con color-mix (y entonces cambia solo). */

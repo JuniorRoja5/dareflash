@@ -62,7 +62,7 @@ export function BotonCompartir({ videoId, titulo }: { videoId: string; titulo?: 
       aria-label={t("compartir")}
       className="flex flex-col items-center gap-1"
     >
-      <span className="flex h-11 w-11 items-center justify-center text-white lg:text-text lg:hover:text-white">
+      <span className="flex h-11 w-11 items-center justify-center text-video-texto lg:text-text">
         <IconoCompartir />
       </span>
       {/* El estado se dice DEBAJO, en el hueco donde el resto de acciones llevan su número, para
@@ -73,7 +73,7 @@ export function BotonCompartir({ videoId, titulo }: { videoId: string; titulo?: 
           permanente —y con un feed de N vídeos, en N regiones de estado compitiendo—. */}
       <span
         {...(estado === "idle" ? {} : { role: "status" })}
-        className="text-2xs font-semibold text-white lg:text-text-dim"
+        className="text-2xs font-semibold text-video-texto lg:text-text-dim"
         data-estado={estado}
       >
         {estado === "copiado" ? t("copiado") : estado === "fallo" ? t("fallo") : t("compartir")}

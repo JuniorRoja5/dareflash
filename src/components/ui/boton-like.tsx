@@ -94,10 +94,10 @@ export function BotonLike({
       })}
       className="flex flex-col items-center gap-1 disabled:opacity-40"
     >
-      <span className="flex h-11 w-11 items-center justify-center text-white lg:text-text lg:hover:text-white">
+      <span className="flex h-11 w-11 items-center justify-center text-video-texto lg:text-text">
         <IconoCorazon relleno={dado} />
       </span>
-      <span className="text-2xs font-medium tabular-nums text-white lg:text-text-dim">
+      <span className="text-2xs font-medium tabular-nums text-video-texto lg:text-text-dim">
         {formatearContador(mostrados, idioma)}
       </span>
     </button>

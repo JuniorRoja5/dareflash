@@ -108,12 +108,12 @@ function Accion({
         className={
           destacado
             ? "flex h-14 w-14 items-center justify-center rounded-full bg-action text-void"
-            : "flex h-11 w-11 items-center justify-center text-white lg:text-text lg:hover:text-white"
+            : "flex h-11 w-11 items-center justify-center text-video-texto lg:text-text"
         }
       >
         {icono}
       </span>
-      <span className="text-2xs font-semibold tabular-nums text-white lg:text-text-dim">
+      <span className="text-2xs font-semibold tabular-nums text-video-texto lg:text-text-dim">
         {formatearContador(valor, idioma)}
       </span>
     </button>
@@ -130,10 +130,10 @@ function Cifra({ valor, etiqueta }: { valor: number; etiqueta: string }) {
   return (
     <div
       data-cifra-solo-lectura
-      className="flex flex-col items-center gap-0.5 text-white lg:text-text"
+      className="flex flex-col items-center gap-0.5 text-video-texto lg:text-text"
     >
       <span className="text-sm font-semibold tabular-nums">{formatearContador(valor, idioma)}</span>
-      <span className="text-2xs text-white/80 lg:text-text-dim">{etiqueta}</span>
+      <span className="text-2xs text-video-texto/80 lg:text-text-dim">{etiqueta}</span>
     </div>
   );
 }
@@ -223,9 +223,28 @@ function PostInicio({
             haySesion={haySesion}
           />
         </div>
-        {/* Scrim (velo) — solo movil (en desktop el video queda limpio) */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/50 to-transparent lg:hidden" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-56 bg-gradient-to-t from-black/75 to-transparent lg:hidden" />
+        {/* VELOS — solo móvil (en escritorio el vídeo queda limpio y los controles van fuera). Los iconos
+            y los textos de encima son BLANCOS en los dos temas, así que el velo es NEGRO en los dos
+            temas: no es un color de la paleta, es lo que hace legible el blanco sobre cualquier vídeo.
+
+            PQA-2 (hallazgo 34): el velo de abajo medía 224 px y la columna de acciones arranca a 96 px
+            del borde y sube más de 400: Votar, Compartir y el sonido quedaban sobre el vídeo desnudo, y
+            en un vídeo claro (o con el póster del tema claro detrás) no se veían. Ahora hay un velo
+            LATERAL, estrecho, detrás de la columna, y el de abajo sube lo que ocupa el texto. Los dos se
+            desvanecen hacia el centro: el vídeo del medio queda sin tocar. Medidas y tope de opacidad,
+            fijados en `feed-velos`. */}
+        <div
+          data-velo="arriba"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-video-velo/50 to-transparent lg:hidden"
+        />
+        <div
+          data-velo="abajo"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-80 bg-gradient-to-t from-video-velo/75 via-video-velo/35 to-transparent lg:hidden"
+        />
+        <div
+          data-velo="acciones"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-28 bg-gradient-to-l from-video-velo/45 via-video-velo/20 to-transparent lg:hidden"
+        />
         {/* Info sobre el video — solo movil. `pointer-events-none`: los taps la ATRAVIESAN y llegan a la
             capa de pausa/reanudar del player (no es un target interactivo).
 
@@ -254,11 +273,11 @@ function PostInicio({
               destacado={post.autorDestacado}
               esVip={post.autorVip}
               colorNombre={post.colorNombre}
-              claseNombre="text-base font-semibold text-white"
-              claseHandle="text-sm text-white/80"
+              claseNombre="text-base font-semibold text-video-texto"
+              claseHandle="text-sm text-video-texto/80"
             />
           </div>
-          <p className="mt-1 line-clamp-2 text-sm text-white/90">
+          <p className="mt-1 line-clamp-2 text-sm text-video-texto/90">
             {t("reto", { titulo: post.retoTitulo ?? t("videoSinTitulo") })}
           </p>
           {post.categoriaClave ? (
@@ -273,7 +292,7 @@ function PostInicio({
             atraviesa y desbloquea igual. Permanece montado (opacidad) para animar la salida. */}
         <div
           aria-hidden={!(mostrarHint && esActivo)}
-          className={`pointer-events-none absolute top-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-void/70 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-white backdrop-blur-sm transition-opacity duration-[var(--df-dur-reveal)] ease-mechanical ${mostrarHint && esActivo ? "opacity-100" : "opacity-0"}`}
+          className={`pointer-events-none absolute top-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-video-velo/60 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-video-texto backdrop-blur-sm transition-opacity duration-[var(--df-dur-reveal)] ease-mechanical ${mostrarHint && esActivo ? "opacity-100" : "opacity-0"}`}
         >
           <IconoSonido silenciado={false} />
           {t("sonido")}
@@ -345,7 +364,7 @@ function PostInicio({
           aria-label={muted ? t("activarSonido") : t("silenciar")}
           className="flex flex-col items-center"
         >
-          <span className="flex h-11 w-11 items-center justify-center text-white lg:text-text lg:hover:text-white">
+          <span className="flex h-11 w-11 items-center justify-center text-video-texto lg:text-text">
             <IconoSonido silenciado={muted} />
           </span>
         </button>
@@ -359,7 +378,7 @@ function PostInicio({
             haySesion={haySesion}
             emailVerificado={emailVerificado}
             esMio={post.esMio}
-            className="text-white/80 hover:text-white lg:text-text-dim lg:hover:text-text"
+            className="text-video-texto/80 hover:text-video-texto lg:text-text-dim lg:hover:text-text"
           />
         )}
       </div>

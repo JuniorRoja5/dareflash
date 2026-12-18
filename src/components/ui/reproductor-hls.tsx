@@ -412,7 +412,7 @@ export function ReproductorHls({
           pausado && !error ? "opacity-100" : "opacity-0"
         }`}
       >
-        <span className="grid h-16 w-16 place-items-center rounded-full bg-void/45 text-white backdrop-blur-sm">
+        <span className="grid h-16 w-16 place-items-center rounded-full bg-void/45 backdrop-blur-sm">
           <svg viewBox="0 0 24 24" className="ml-1 h-7 w-7" fill="currentColor" aria-hidden>
             <path d="M8 5v14l11-7z" />
           </svg>
@@ -431,17 +431,17 @@ export function ReproductorHls({
       >
         <div
           ref={barraRef}
-          className={`relative w-full rounded-full bg-white/25 transition-[height] duration-[var(--df-dur-fast)] ease-mechanical ${
+          className={`relative w-full rounded-full bg-video-texto/25 transition-[height] duration-[var(--df-dur-fast)] ease-mechanical ${
             pausado ? "h-1.5" : "h-[3px]"
           }`}
         >
           <div
-            className="absolute inset-y-0 left-0 rounded-full bg-white"
+            className="absolute inset-y-0 left-0 rounded-full bg-video-texto"
             style={{ width: `${progreso * 100}%` }}
           />
           {pausado ? (
             <div
-              className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[var(--df-shadow-sm)]"
+              className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-video-texto shadow-[var(--df-shadow-sm)]"
               style={{ left: `${progreso * 100}%` }}
             />
           ) : null}
