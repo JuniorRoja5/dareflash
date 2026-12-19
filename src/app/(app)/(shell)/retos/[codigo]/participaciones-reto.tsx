@@ -272,7 +272,7 @@ function FeedDelReto({
         type="button"
         onClick={onCerrar}
         aria-label={t("volverAlReto")}
-        className="absolute top-4 left-4 z-[60] grid h-10 w-10 place-items-center rounded-full bg-void/60 backdrop-blur-sm transition-colors duration-[var(--df-dur-fast)] ease-mechanical hover:bg-void/80"
+        className="absolute top-4 left-4 z-[60] grid h-10 w-10 place-items-center rounded-full bg-video-velo/60 text-video-texto backdrop-blur-sm transition-colors duration-[var(--df-dur-fast)] ease-mechanical hover:bg-video-velo/80"
         style={{ top: "calc(1rem + env(safe-area-inset-top))" }}
       >
         <svg
@@ -341,25 +341,28 @@ function Celda({
           overlays={
             <>
               {/* Velo + play: el póster es una miniatura, no una foto suelta; se lee que es vídeo. */}
+              {/* TODO LO DE ENCIMA DEL PÓSTER va en `video-velo` / `video-texto`, no en los tokens del tema:
+                  el vídeo no cambia con el tema, y en claro salía texto oscuro sobre el vídeo (PQA-2).
+                  Lo fija `tests/encima-del-video`. */}
               <span
-                className="pointer-events-none absolute inset-0 grid place-items-center bg-void/20"
+                className="pointer-events-none absolute inset-0 grid place-items-center bg-video-velo/20 text-video-texto"
                 aria-hidden
               >
                 <IconoPlay />
               </span>
               {/* Puesto: SOLO el número, en neutro. El oro/plata/bronce es del PODIO del ranking
                   (--df-rank), no de una rejilla; aquí sería un color semántico mal usado. */}
-              <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-void/70 px-2 py-0.5 text-2xs font-semibold tabular-nums text-text-dim backdrop-blur-sm">
+              <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-video-velo/70 px-2 py-0.5 text-2xs font-semibold tabular-nums text-video-texto/80 backdrop-blur-sm">
                 #{puesto}
               </span>
               {esMio ? (
-                <span className="pointer-events-none absolute top-2 right-2 rounded-full border border-line bg-void/70 px-2 py-0.5 text-2xs font-semibold tracking-wide text-text backdrop-blur-sm">
+                <span className="pointer-events-none absolute top-2 right-2 rounded-full border border-video-texto/25 bg-video-velo/70 px-2 py-0.5 text-2xs font-semibold tracking-wide text-video-texto backdrop-blur-sm">
                   {t("tu")}
                 </span>
               ) : null}
               {/* Votos: NEUTROS (la primitiva manda). No llevan `--df-money`: ese color es del DINERO, y un voto
                   no es dinero; el premio del reto ya ocupa ese color en la cabecera. */}
-              <span className="pointer-events-none absolute right-2 bottom-2 flex items-center gap-1 rounded-full bg-void/70 px-2 py-0.5 text-2xs font-semibold text-text backdrop-blur-sm">
+              <span className="pointer-events-none absolute right-2 bottom-2 flex items-center gap-1 rounded-full bg-video-velo/70 px-2 py-0.5 text-2xs font-semibold text-video-texto backdrop-blur-sm">
                 <RecuentoVotos
                   retoId={challengeId}
                   participacionId={p.submissionId}

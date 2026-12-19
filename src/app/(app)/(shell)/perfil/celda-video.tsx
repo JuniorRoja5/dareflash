@@ -64,12 +64,14 @@ export function CeldaVideo({ video, esPropio = false }: { video: VideoCelda; esP
           className="group relative flex aspect-[9/16] items-center justify-center overflow-hidden rounded-sm border border-line bg-raised bg-cover bg-center transition-[transform,box-shadow] duration-[var(--df-dur-fast)] ease-mechanical hover:-translate-y-0.5 hover:shadow-[var(--df-shadow-md)] focus-visible:-translate-y-0.5 focus-visible:shadow-[var(--df-shadow-md)] focus-visible:outline-none"
           style={{ backgroundImage: `url("${video.poster}")` }}
         >
-          <span className="absolute inset-0 bg-void/25" aria-hidden />
-          <span className="relative">
+          {/* Lo de encima del póster, en `video-velo` / `video-texto`: el vídeo no sigue al tema (PQA-2,
+              `tests/encima-del-video`). */}
+          <span className="absolute inset-0 bg-video-velo/25" aria-hidden />
+          <span className="relative text-video-texto">
             <IconoPlay />
           </span>
           {video.categoria ? (
-            <span className="absolute top-1.5 left-1.5 rounded-full bg-void/70 px-2 py-0.5 text-2xs font-semibold tracking-wide text-text backdrop-blur-sm">
+            <span className="absolute top-1.5 left-1.5 rounded-full bg-video-velo/70 px-2 py-0.5 text-2xs font-semibold tracking-wide text-video-texto backdrop-blur-sm">
               {nombreDeCategoria(tc, video.categoria)}
             </span>
           ) : null}
