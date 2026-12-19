@@ -39,7 +39,14 @@ const e = (d: Partial<EstadoVerificacionPersona>) => ({ ...base, ...d });
 describe("/verificacion: una vista por estado", () => {
   it.each([
     ["nunca empezó", e({}), "previa"],
-    ["en curso", e({ estado: "EN_CURSO" }), "previa"],
+    // PQA-2 (hallazgo 27): una sesión a medias ya no es la «previa» (que callaba que la hay).
+    ["en curso", e({ estado: "EN_CURSO" }), "enCurso"],
+    ["creada, sin abrir aún", e({ estado: "CREADA" }), "enCurso"],
+    [
+      "en curso, sin intentos (el servidor no deja abrirla)",
+      e({ estado: "EN_CURSO", intentosRestantes: 0 }),
+      "sinIntentos",
+    ],
     ["verificado", e({ estado: "APROBADA", habilitado: true }), "yaVerificado"],
     ["rechazada con intentos", e({ estado: "RECHAZADA", intentosRestantes: 2 }), "rechazada"],
     ["documento caducado", e({ estado: "DOCUMENTO_CADUCADO" }), "rechazada"],
@@ -69,10 +76,11 @@ describe("/verificacion: una vista por estado", () => {
     expect(vistaDeVerificacion(e({ habilitado: true, disponible: false }))).toBe("yaVerificado");
   });
 
-  it("el botón de empezar solo en previa, rechazada y sin terminar", () => {
-    const con = ["previa", "rechazada", "noTerminaste"];
+  it("el botón de empezar solo en previa, a medias (continuar), rechazada y sin terminar", () => {
+    const con = ["previa", "enCurso", "rechazada", "noTerminaste"];
     for (const v of [
       "previa",
+      "enCurso",
       "yaVerificado",
       "rechazada",
       "sinIntentos",

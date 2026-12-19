@@ -16,16 +16,24 @@ export async function GET(req: Request) {
   const { configIdentidad, verificacionDisponible } = await import("@/server/identidad-verificada");
   const { configDidit } = await import("@/server/didit-config");
   const { estadoDeVerificacion } = await import("@/server/services/verificacion");
+  const { sincronizarAlMirar } = await import("@/server/services/verificacion-al-mirar");
 
   const user = await getCurrentUser();
   if (!user) return apiError("UNAUTHENTICATED", t("noAutenticado"), 401);
 
+  const ahora = new Date();
+  const didit = configDidit();
+  // PQA-2 (hallazgo 27): la vuelta sondea AQUÍ. Con su última sesión sin resultado, se encola ya su
+  // sincronización con Didit (como mucho una por minuto): el estado no espera al barrido de 30 min.
+  if (didit && verificacionDisponible()) {
+    await sincronizarAlMirar(prisma, { userId: user.userId, entorno: didit.entorno, ahora });
+  }
   const estado = await estadoDeVerificacion(prisma, {
     userId: user.userId,
-    entorno: configDidit()?.entorno ?? null,
+    entorno: didit?.entorno ?? null,
     disponible: verificacionDisponible(),
     puerta: configIdentidad(),
-    ahora: new Date(),
+    ahora,
   });
   return apiOk({ ...estado });
 }

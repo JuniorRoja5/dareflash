@@ -58,6 +58,22 @@ describe("el texto del botón de empezar", () => {
   });
 });
 
+describe("PQA-2 (hallazgo 27): una sesión a medias", () => {
+  it("lo dice, cuenta los intentos CON esta y el botón la continúa (ni «Empezar» ni «Te quedan»)", () => {
+    const { container } = pintar("enCurso");
+    const texto = container.textContent ?? "";
+    expect(texto).toContain(es.verificacion.enCurso);
+    expect(texto).toContain(es.verificacion.enCursoTexto);
+    expect(texto).toContain("Contando esta, te quedan 2 intentos");
+    // La frase de la «previa» es justo la que mentía: aquí no sale.
+    expect(texto).not.toContain("Te quedan 2 intentos");
+    expect(
+      screen.getByRole("button", { name: es.verificacion.continuarVerificacion }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: es.verificacion.empezar })).toBeNull();
+  });
+});
+
 describe("«te avisamos» tiene una salida, secundaria", () => {
   it("con un `siguiente` seguro, el enlace lleva a él, sin el relleno del principal", () => {
     pintar("teAvisamos", "/retos/abc12345-salto");

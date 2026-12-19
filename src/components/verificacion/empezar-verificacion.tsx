@@ -22,16 +22,21 @@ import { esRutaLocalSegura } from "@/lib/ruta-siguiente";
  *
  * `reintentar`: tras una verificación RECHAZADA (con intentos) el botón dice «Volver a intentarlo»;
  * «Empezar la verificación» es para la primera vez y para la que caducó o se abandonó.
+ *
+ * `continuar` (PQA-2): con una sesión a medias, «Continuar la verificación». Es la MISMA llamada: Didit
+ * devuelve la sesión sin terminar en vez de abrir otra, así que no gasta otro intento.
  */
 export function EmpezarVerificacion({
   siguiente,
   textoSinConexion,
   reintentar = false,
+  continuar = false,
 }: {
   siguiente: string | null;
   /** `api.verificacionNoAbre`. */
   textoSinConexion: string;
   reintentar?: boolean;
+  continuar?: boolean;
 }) {
   const t = useTextos("verificacion");
   const [abriendo, setAbriendo] = useState(false);
@@ -66,7 +71,7 @@ export function EmpezarVerificacion({
         aria-busy={abriendo}
         onClick={() => void empezar()}
       >
-        {reintentar ? t("reintentar") : t("empezar")}
+        {continuar ? t("continuarVerificacion") : reintentar ? t("reintentar") : t("empezar")}
       </Boton>
       {error ? (
         <p role="alert" className="mt-3 text-sm text-alarm">

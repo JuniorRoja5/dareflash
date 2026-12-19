@@ -32,6 +32,7 @@ import {
 } from "@/config/constants";
 import type { Prisma } from "@/generated/prisma/client";
 import { codificarCursorTiempo, decodificarCursorTiempo } from "@/lib/cursor-tiempo";
+import { filasQueCuentan } from "@/lib/verificacion-intentos";
 import type { Db } from "@/server/db/types";
 
 export type FiltroVerificacionesPanel = "REVISION" | "INCIDENCIAS" | "TODAS";
@@ -127,6 +128,31 @@ export interface VerificacionEnPanel {
   documentoEnOtraCuenta: { id: string; alias: string } | null;
   /** PDC, solo informativo: el mismo documento estuvo en una cuenta que ya está borrada. */
   documentoEnCuentaBorrada: boolean;
+  /**
+   * PQA-2 (hallazgo 27): ¿esta sesión le gasta un intento a la persona? Con la MISMA regla que su
+   * pantalla (`filasQueCuentan`, sobre TODAS sus filas): una «En curso» que Didit reutilizará no cuenta,
+   * y el panel lo dice en vez de dejar que «En curso» y «Te quedan 3 intentos» parezcan contradecirse.
+   */
+  cuentaComoIntento: boolean;
+}
+
+/**
+ * Qué filas de la página cuentan como intento (PQA-2). UNA consulta por página: el estado y la fecha
+ * de TODAS las filas de las personas que salen (la regla depende de las demás), nada más.
+ */
+async function filasQueCuentanDe(db: Db, userIds: readonly string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const todas = await db.verificacionIdentidad.findMany({
+    where: { userId: { in: [...new Set(userIds)] } },
+    select: { id: true, userId: true, estado: true, creadaEn: true },
+  });
+  const porPersona = new Map<string, typeof todas>();
+  for (const f of todas) porPersona.set(f.userId, [...(porPersona.get(f.userId) ?? []), f]);
+  const cuentan = new Set<string>();
+  for (const filas of porPersona.values()) {
+    for (const f of filasQueCuentan(filas)) cuentan.add(f.id);
+  }
+  return cuentan;
 }
 
 /**
@@ -204,10 +230,16 @@ export async function listarVerificaciones(
   const hayMas = filas.length > VERIFICACION_PANEL_PAGINA;
   const pagina = hayMas ? filas.slice(0, VERIFICACION_PANEL_PAGINA) : filas;
   const ultima = pagina.at(-1);
-  const documento = await marcasDeDocumento(
-    db,
-    pagina.filter((f) => f.estado === "APROBADA").map((f) => ({ id: f.id, userId: f.user.id })),
-  );
+  const [documento, cuentan] = await Promise.all([
+    marcasDeDocumento(
+      db,
+      pagina.filter((f) => f.estado === "APROBADA").map((f) => ({ id: f.id, userId: f.user.id })),
+    ),
+    filasQueCuentanDe(
+      db,
+      pagina.map((f) => f.user.id),
+    ),
+  ]);
   return {
     items: pagina.map((f) => ({
       id: f.id,
@@ -222,6 +254,7 @@ export async function listarVerificaciones(
       menor: f.estado === "APROBADA" && f.user.identidadMenorEn !== null,
       documentoEnOtraCuenta: documento.get(f.id)?.documentoEnOtraCuenta ?? null,
       documentoEnCuentaBorrada: documento.get(f.id)?.documentoEnCuentaBorrada ?? false,
+      cuentaComoIntento: cuentan.has(f.id),
     })),
     proximoCursor:
       hayMas && ultima

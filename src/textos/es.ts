@@ -850,6 +850,15 @@ export const es = conMarcasConocidas({
     consejos: "Usa un documento en vigor, con buena luz y sin reflejos, y que se vea entero.",
     enRevision: "Una persona está revisando tu verificación. Te avisamos en cuanto termine.",
     noTerminaste: "No terminaste la verificación. Puedes empezar otra cuando quieras.",
+    // PQA-2 (hallazgo 27): una sesión empezada y sin resultado. Continuarla no gasta otro intento.
+    enCurso: "Tienes una verificación a medias.",
+    enCursoTexto:
+      "Continúala donde la dejaste: no gasta otro intento. Solo cuenta como intento si la terminas.",
+    intentosContandoEsta: {
+      one: "Contando esta, te queda {n} intento",
+      other: "Contando esta, te quedan {n} intentos",
+    },
+    continuarVerificacion: "Continuar la verificación",
     // Sin «Listo»: en ESTE dispositivo no sabemos el resultado (corrección del 6 dic).
     vueltaOtroDispositivo: "Vuelve al dispositivo donde empezaste para ver el resultado.",
     verificarMiIdentidad: "Verificar mi identidad",

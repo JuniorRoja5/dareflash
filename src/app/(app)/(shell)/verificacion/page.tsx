@@ -51,15 +51,23 @@ export default async function VerificacionPage({
   const { configIdentidad, verificacionDisponible } = await import("@/server/identidad-verificada");
   const { configDidit } = await import("@/server/didit-config");
   const { estadoDeVerificacion } = await import("@/server/services/verificacion");
+  const { sincronizarAlMirar } = await import("@/server/services/verificacion-al-mirar");
   const { frasesIdentidadApi } = await import("@/server/verificacion-frases");
 
+  const ahora = new Date();
+  const didit = configDidit();
+  // PQA-2 (hallazgo 27): con su última sesión sin resultado, se encola ya su sincronización con Didit
+  // (como mucho una por minuto). La página no espera a Didit: lo que enseña es la vista «enCurso».
+  if (didit && verificacionDisponible()) {
+    await sincronizarAlMirar(prisma, { userId: sesion.userId, entorno: didit.entorno, ahora });
+  }
   const [estado, t, frases, textosCliente] = await Promise.all([
     estadoDeVerificacion(prisma, {
       userId: sesion.userId,
-      entorno: configDidit()?.entorno ?? null,
+      entorno: didit?.entorno ?? null,
       disponible: verificacionDisponible(),
       puerta: configIdentidad(),
-      ahora: new Date(),
+      ahora,
     }),
     textos("verificacion"),
     frasesIdentidadApi(),

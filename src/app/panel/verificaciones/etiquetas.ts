@@ -20,6 +20,15 @@ export const ETIQUETA_ESTADO_VERIFICACION: Record<EstadoVerificacion, string> = 
   DOCUMENTO_CADUCADO: "Documento caducado",
 };
 
+/**
+ * PQA-2 (hallazgo 27): si la sesión le gasta un intento a la persona, con la misma regla que su
+ * pantalla. Una «En curso» que Didit reutilizará no cuenta todavía: si se dijera solo «En curso», el
+ * panel y el «Te quedan 3 intentos» de la persona parecerían contradecirse.
+ */
+export function etiquetaIntento(cuenta: boolean): string {
+  return cuenta ? "Cuenta como intento" : "No gasta intento";
+}
+
 export const ETIQUETA_ENTORNO_DIDIT: Record<string, string> = {
   live: "Real",
   sandbox: "Pruebas",

@@ -17,6 +17,7 @@ import {
   ETIQUETA_ENTORNO_DIDIT,
   ETIQUETA_FILTRO_VERIFICACIONES,
   etiquetaEstado,
+  etiquetaIntento,
 } from "./etiquetas";
 
 const S = seccionPorHref("/panel/verificaciones")!;
@@ -102,6 +103,9 @@ function Estado({ v }: { v: VerificacionEnPanel }) {
           </Link>
         </span>
       ) : null}
+      <span className="w-full text-xs text-text-dim" data-cuenta-intento={v.cuentaComoIntento}>
+        {etiquetaIntento(v.cuentaComoIntento)}
+      </span>
       {v.documentoEnCuentaBorrada ? (
         <span className="text-xs text-text-dim" data-documento-en-cuenta-borrada>
           Este documento ya estuvo en una cuenta borrada

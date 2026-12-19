@@ -62,6 +62,23 @@ export function PanelVerificacion({
                 {empezar}
               </>
             );
+          case "enCurso":
+            // PQA-2 (hallazgo 27): una sesión a medias. Lo dice, cuenta los intentos CON esta (aún no
+            // ha gastado ninguno: si la termina, sí) y el botón la continúa en vez de «empezar».
+            return (
+              <>
+                <Titular>{t("enCurso")}</Titular>
+                <p className="text-sm text-text-dim">{t("enCursoTexto")}</p>
+                <p className="text-sm text-text-dim">
+                  {t("intentosContandoEsta", { n: intentosRestantes })}
+                </p>
+                <EmpezarVerificacion
+                  siguiente={siguiente}
+                  textoSinConexion={frases.noAbre}
+                  continuar
+                />
+              </>
+            );
           case "yaVerificado":
             return (
               <>

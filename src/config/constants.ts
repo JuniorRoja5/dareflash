@@ -1190,6 +1190,13 @@ export const VERIFICACION_RECONCILIACION_CADENCIA_MS = 15 * 60 * 1000;
 export const VERIFICACION_RECONCILIACION_LOTE = 50;
 export const VERIFICACION_SIN_DECISION_MS = 30 * 60 * 1000;
 export const VERIFICACION_REVISION_CADA_MS = 6 * 60 * 60 * 1000;
+/**
+ * AL MIRAR (PQA-2, hallazgo 27): quien abre /verificacion, o la vuelta que sondea su estado, con una
+ * sesión SIN RESULTADO (creada o en curso) encola en el acto la sincronización de esa sesión, sin
+ * esperar a que el barrido la encuentre a los 30 min. Como mucho una por sesión cada `MIRAR_CADA_MS`:
+ * la vuelta sondea cada 3 s y cada sincronización es una llamada a Didit.
+ */
+export const VERIFICACION_SINCRONIZAR_AL_MIRAR_CADA_MS = 60 * 1000;
 
 /**
  * LO QUE EL PANEL CUENTA COMO INCIDENCIA DE VERIFICACIÓN (PV3b). Solo lectura: el admin no decide

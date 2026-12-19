@@ -48,6 +48,7 @@ export interface EstadoVerificacionPersona {
 /** Lo que enseña /verificacion. */
 export type VistaVerificacion =
   | "previa"
+  | "enCurso"
   | "yaVerificado"
   | "rechazada"
   | "sinIntentos"
@@ -59,12 +60,14 @@ export type VistaVerificacion =
 
 /** Lo que enseña /verificacion/vuelta con sesión: «comprobando» y «listo», o un estado de /verificacion. */
 export type VistaVuelta =
-  "comprobando" | "listo" | Exclude<VistaVerificacion, "previa" | "yaVerificado">;
+  "comprobando" | "listo" | Exclude<VistaVerificacion, "previa" | "enCurso" | "yaVerificado">;
 
 const EN_REVISION: ReadonlySet<EstadoVerificacion> = new Set(["EN_REVISION", "REENVIADA"]);
 /** El documento no valía (rechazada, o caducado): mismo mensaje y mismos consejos. */
 const RECHAZADA: ReadonlySet<EstadoVerificacion> = new Set(["RECHAZADA", "DOCUMENTO_CADUCADO"]);
 const SIN_TERMINAR: ReadonlySet<EstadoVerificacion> = new Set(["CADUCADA", "ABANDONADA"]);
+/** Empezada y sin resultado: la que Didit reutiliza si se vuelve a abrir (no gasta otro intento). */
+const A_MEDIAS: ReadonlySet<EstadoVerificacion> = new Set(["CREADA", "EN_CURSO"]);
 
 /**
  * La vista de /verificacion. El ORDEN importa: lo definitivo primero (menor), luego lo que ya está
@@ -82,6 +85,11 @@ export function vistaDeVerificacion(e: EstadoVerificacionPersona): VistaVerifica
   if (e.intentosRestantes <= 0) return "sinIntentos";
   if (e.estado && RECHAZADA.has(e.estado)) return "rechazada";
   if (e.estado && SIN_TERMINAR.has(e.estado)) return "noTerminaste";
+  // PQA-2 (hallazgo 27): con una sesión a medias la pantalla ya no es la «previa» («Te quedan 3
+  // intentos» y «Empezar»), que callaba que hay una empezada. Lo dice, y que continuarla no gasta otro
+  // intento: Didit devuelve esa misma sesión. Los intentos que enseña cuentan ESTA (aún no cuenta: si
+  // la termina, sí), así que la cifra es la de antes de terminarla, y lo dice así.
+  if (e.estado && A_MEDIAS.has(e.estado)) return "enCurso";
   return "previa";
 }
 
@@ -109,7 +117,7 @@ export function vueltaSigueComprobando(v: VistaVuelta): boolean {
 }
 
 /**
- * Las vistas que llevan el botón de empezar (o de volver a intentarlo). «duplicada», solo con intentos:
+ * Las vistas que llevan el botón de empezar (o de volver a intentarlo, o de continuar). «duplicada», solo con intentos:
  * si la otra cuenta ya no está viva, verificarse otra vez la habilita.
  */
 export function vistaConBotonEmpezar(
@@ -117,7 +125,7 @@ export function vistaConBotonEmpezar(
   intentosRestantes = 1,
 ): boolean {
   if (v === "duplicada") return intentosRestantes > 0;
-  return v === "previa" || v === "rechazada" || v === "noTerminaste";
+  return v === "previa" || v === "enCurso" || v === "rechazada" || v === "noTerminaste";
 }
 
 /**

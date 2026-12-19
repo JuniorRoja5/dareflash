@@ -694,6 +694,14 @@ export const en = conMarcasConocidas({
     enRevision:
       "A person is reviewing your verification. We'll let you know as soon as they're done.",
     noTerminaste: "You didn't finish the verification. You can start a new one whenever you like.",
+    enCurso: "You have a verification in progress.",
+    enCursoTexto:
+      "Pick it up where you left off: it doesn't use another attempt. It only counts as an attempt if you finish it.",
+    intentosContandoEsta: {
+      one: "Including this one, you have {n} attempt left",
+      other: "Including this one, you have {n} attempts left",
+    },
+    continuarVerificacion: "Continue verification",
     vueltaOtroDispositivo: "Go back to the device where you started to see the result.",
     verificarMiIdentidad: "Verify my identity",
     seccionIdentidad: "Identity verification",

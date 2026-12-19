@@ -77,6 +77,7 @@ const fila = (o: Partial<VerificacionEnPanel> = {}): VerificacionEnPanel => ({
   menor: false,
   documentoEnOtraCuenta: null,
   documentoEnCuentaBorrada: false,
+  cuentaComoIntento: true,
   ...o,
 });
 
@@ -208,5 +209,17 @@ describe("/panel/verificaciones", () => {
     const sig = c.querySelector('a[rel="next"]')!;
     expect(sig.getAttribute("href")).toContain("filtro=TODAS");
     expect(sig.getAttribute("href")).toContain("cursor=1733394600000.v1");
+  });
+
+  it("PQA-2: cada fila dice si gasta un intento (una a medias que Didit reutiliza, no)", async () => {
+    H.items = [
+      fila({ id: "va", estado: "EN_CURSO", cuentaComoIntento: false }),
+      fila({ id: "vb", estado: "RECHAZADA", cuentaComoIntento: true }),
+    ];
+    const c = await pagina({ filtro: "TODAS" });
+    const fa = c.querySelector('[data-verificacion-panel="va"]')!;
+    const fb = c.querySelector('[data-verificacion-panel="vb"]')!;
+    expect(fa.querySelector("[data-cuenta-intento]")?.textContent).toBe("No gasta intento");
+    expect(fb.querySelector("[data-cuenta-intento]")?.textContent).toBe("Cuenta como intento");
   });
 });

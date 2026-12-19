@@ -706,6 +706,14 @@ export const de = conMarcasConocidas({
       "Eine Person prüft gerade deine Verifizierung. Wir sagen dir Bescheid, sobald sie fertig ist.",
     noTerminaste:
       "Du hast die Verifizierung nicht abgeschlossen. Du kannst jederzeit eine neue starten.",
+    enCurso: "Du hast eine angefangene Verifizierung.",
+    enCursoTexto:
+      "Mach dort weiter, wo du aufgehört hast: Das kostet keinen weiteren Versuch. Sie zählt nur als Versuch, wenn du sie abschließt.",
+    intentosContandoEsta: {
+      one: "Diese mitgezählt, hast du noch {n} Versuch",
+      other: "Diese mitgezählt, hast du noch {n} Versuche",
+    },
+    continuarVerificacion: "Verifizierung fortsetzen",
     vueltaOtroDispositivo:
       "Geh zurück zu dem Gerät, auf dem du angefangen hast, um das Ergebnis zu sehen.",
     verificarMiIdentidad: "Meine Identität bestätigen",

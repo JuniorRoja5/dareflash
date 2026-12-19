@@ -42,14 +42,24 @@ export interface Intentos {
   puede: boolean;
 }
 
-export function intentosDeVerificacion(filas: readonly FilaIntento[], ahora: Date): Intentos {
-  const desde = ahora.getTime() - VERIFICACION_INTENTOS_VENTANA_MS;
+/**
+ * LAS FILAS QUE CUENTAN COMO INTENTO, una a una (PQA-2, hallazgo 27): la regla de arriba, para quien
+ * tiene que decirlo FILA A FILA (el panel de verificaciones). Recibe TODAS las filas de UNA persona:
+ * qué sesión es «la que Didit reutilizará» depende de las demás. Así el panel y la pantalla de la
+ * persona no pueden contar cosas distintas: las dos salen de aquí.
+ */
+export function filasQueCuentan<F extends FilaIntento>(filas: readonly F[]): F[] {
   const cuentan = filas.filter((f) => !NO_CUENTAN.has(f.estado));
   // La que Didit va a reutilizar no es un intento nuevo: se descuenta UNA (la más reciente).
   const reutilizable = cuentan
     .filter((f) => REUTILIZABLES.has(f.estado))
     .sort((a, b) => b.creadaEn.getTime() - a.creadaEn.getTime())[0];
-  const usadas = cuentan.filter((f) => f !== reutilizable);
+  return cuentan.filter((f) => f !== reutilizable);
+}
+
+export function intentosDeVerificacion(filas: readonly FilaIntento[], ahora: Date): Intentos {
+  const desde = ahora.getTime() - VERIFICACION_INTENTOS_VENTANA_MS;
+  const usadas = filasQueCuentan(filas);
   const total = usadas.length;
   const ventana = usadas.filter((f) => f.creadaEn.getTime() >= desde).length;
   const restantes = Math.max(
