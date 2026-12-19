@@ -142,6 +142,31 @@ export async function retirarPorModeracion(
 }
 
 /**
+ * RETIRAR UNA PARTICIPACIÓN DESDE LA FICHA DEL RETO (PQA-2, corrección de la revisión). Es la MISMA
+ * retirada que la de la cola: va de la participación a su vídeo y llama a `retirarPorModeracion`.
+ *
+ * ┌─ UN SOLO CAMINO PARA RETIRAR DESDE EL PANEL ────────────────────────────────────────────────────┐
+ * │ Antes la ficha del reto llamaba a `retirarParticipacion` a secas: retiraba, pero NO levantaba el │
+ * │ auto-oculto ni cerraba las denuncias. Un vídeo escondido por el umbral, retirado desde la ficha y │
+ * │ luego RESTAURADO volvía a PUBLISHED con el aviso «vuelve a estar en el reto»… y seguía fuera del │
+ * │ feed (`VIDEO_VISIBLE` exige `ocultoAutoEn: null`), con sus denuncias abiertas en la cola. Ahora    │
+ * │ las dos puertas hacen lo mismo en la misma transacción. Lo vigila `tests/panel-retira-un-camino`.  │
+ * └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+ */
+export async function retirarParticipacionPorModeracion(
+  db: PrismaClient,
+  submissionId: string,
+  eleccion: EleccionRetirada | null,
+): Promise<ResultadoModeracion> {
+  const sub = await db.submission.findUnique({
+    where: { id: submissionId },
+    select: { videoId: true },
+  });
+  if (!sub) return { estado: "rechazado", motivo: "NO_ENCONTRADO" };
+  return retirarPorModeracion(db, { targetType: "VIDEO", targetId: sub.videoId }, eleccion);
+}
+
+/**
  * DESCARTAR las denuncias: el contenido se queda como está y sus avisos pasan a DISMISSED.
  *
  * Y ES EL ÚNICO SITIO DE TODO EL CÓDIGO QUE LEVANTA UN AUTO-OCULTO sin retirar nada. Si el umbral

@@ -9,10 +9,14 @@
  *  - retirada por su autor → rechazada; autor suspendido o borrado → rechazada;
  *  - vídeo que ya no está en Bunny, o que nunca llegó a publicarse → rechazada;
  *  - doble clic (en paralelo, contra el servicio) → un cambio, una traza, un aviso;
- *  - retirar → restaurar → retirar → restaurar avisa en cada vuelta (la clave única no la calla).
+ *  - retirar → restaurar → retirar → restaurar avisa en cada vuelta (la clave única no la calla);
+ *  - (revisión) «visible» es con la regla del FEED (`VIDEO_VISIBLE`), no con `status`: un vídeo
+ *    escondido por 3 denuncias, retirado desde la ficha del reto y restaurado, sale en el feed y sin
+ *    denuncias abiertas; y uno con `ocultoAutoEn` (filas de antes) no se restaura: OCULTO_POR_DENUNCIAS.
  *
  * Para romperlo: quitar del servicio la comprobación de `closedAt`/resultados, la de `retiradaMotivo`,
- * la de la cuenta o el `FOR UPDATE` + `updateMany` condicionado (rojo con su caso).
+ * la de la cuenta o el `FOR UPDATE` + `updateMany` condicionado (rojo con su caso); volver a poner
+ * `retirarParticipacion` en la ruta de la ficha, o quitar la comprobación de `ocultoAutoEn` (rojo).
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,6 +39,9 @@ import {
   type SondeoVideo,
 } from "../src/server/services/participacion-restaurar";
 import { topDelReto } from "../src/server/services/ranking";
+import { denunciar } from "../src/server/services/denuncias";
+import { retirarParticipacionPorModeracion } from "../src/server/services/moderar";
+import { VIDEO_VISIBLE } from "../src/server/services/video-visible";
 import { generarPublicCode } from "../src/server/services/reto-codigo";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
@@ -99,6 +106,10 @@ async function participar(votos = 0, autor = userId) {
   return r;
 }
 
+/** ¿Lo sirve el feed? Con la MISMA regla que el feed y todo lo que cuelga de él. */
+const visibleEnFeed = async (videoId: string) =>
+  (await prisma.video.count({ where: { AND: [VIDEO_VISIBLE, { id: videoId }] } })) === 1;
+
 const avisos = (tipo: string, submissionId: string) =>
   prisma.notification.count({ where: { tipo, refType: "SUBMISSION", refId: submissionId } });
 
@@ -129,6 +140,8 @@ describe("restaurar devuelve la participación tal como estaba", () => {
       select: { status: true },
     });
     expect(v.status).toBe("PUBLISHED");
+    // Visible con la regla del FEED, no solo por `status` (revisión de la PQA-2).
+    expect(await visibleEnFeed(p.videoId)).toBe(true);
     expect(await prisma.vote.count({ where: { submissionId: p.submissionId } })).toBe(5);
 
     const despues = await topDelReto(prisma, challengeId);
@@ -351,5 +364,64 @@ describe("idempotente", () => {
     expect(retiradas).toHaveLength(1);
     expect(retiradas[0]!.id).not.toBe(retiradaPrimera.id);
     expect(await prisma.auditLog.count({ where: { action: "PARTICIPACION_RESTAURADA" } })).toBe(2);
+  });
+});
+
+describe("revisión: un vídeo escondido por denuncias", () => {
+  it("auto-oculto por 3 denuncias → retirado desde la ficha → restaurado: en el feed y sin denuncias", async () => {
+    const p = await participar(2);
+    for (let i = 0; i < 3; i += 1) {
+      const r = await denunciar(prisma, {
+        reporterId: await crearUsuario(prisma),
+        targetType: "VIDEO",
+        targetId: p.videoId,
+        reason: "SPAM",
+      });
+      expect(r.estado).not.toBe("rechazada");
+    }
+    const escondido = await prisma.video.findUniqueOrThrow({
+      where: { id: p.videoId },
+      select: { ocultoAutoEn: true },
+    });
+    expect(escondido.ocultoAutoEn).not.toBeNull();
+
+    // La ficha del reto retira por el MISMO camino que la cola.
+    const retirada = await retirarParticipacionPorModeracion(prisma, p.submissionId, {
+      motivo: "SPAM",
+      nota: null,
+    });
+    expect(retirada.estado).toBe("hecho");
+
+    expect(await restaurarParticipacion(prisma, p.submissionId, adminId, listo)).toEqual({
+      estado: "restaurada",
+    });
+    expect(await visibleEnFeed(p.videoId)).toBe(true);
+    expect(
+      await prisma.report.count({
+        where: { targetType: "VIDEO", targetId: p.videoId, status: "OPEN" },
+      }),
+    ).toBe(0);
+  });
+
+  it("con `ocultoAutoEn` puesto (filas de antes) Restaurar lo rechaza y no toca nada", async () => {
+    const p = await participar();
+    await prisma.video.update({ where: { id: p.videoId }, data: { ocultoAutoEn: new Date() } });
+    await retirarParticipacion(prisma, p.submissionId);
+
+    expect(await restaurarParticipacion(prisma, p.submissionId, adminId, listo)).toEqual({
+      estado: "rechazado",
+      motivo: "OCULTO_POR_DENUNCIAS",
+    });
+    const sub = await prisma.submission.findUniqueOrThrow({
+      where: { id: p.submissionId },
+      select: { status: true, retiradaMotivo: true },
+    });
+    expect(sub).toEqual({ status: "REMOVED", retiradaMotivo: "MODERACION" });
+    // Y no se levanta a escondidas: levantar un auto-oculto es cosa de la cola.
+    const v = await prisma.video.findUniqueOrThrow({
+      where: { id: p.videoId },
+      select: { ocultoAutoEn: true },
+    });
+    expect(v.ocultoAutoEn).not.toBeNull();
   });
 });

@@ -19,7 +19,11 @@
  *    (`AUTOR_NO_DISPONIBLE`);
  *  · el vídeo ya no está listo en Bunny, o nunca llegó a publicarse: se publicaría un vídeo que no se
  *    puede ver (`VIDEO_NO_DISPONIBLE`);
- *  · ya no existe (se desbloqueó, que la borra) — `NO_EXISTE`.
+ *  · ya no existe (se desbloqueó, que la borra) — `NO_EXISTE`;
+ *  · el vídeo sigue ESCONDIDO POR DENUNCIAS (`ocultoAutoEn`): volvería a PUBLISHED, se le diría a su
+ *    autor que vuelve al reto, y `VIDEO_VISIBLE` lo seguiría dejando fuera (`OCULTO_POR_DENUNCIAS`).
+ *    Desde la revisión de la PQA-2 retirar desde el panel ya levanta el auto-oculto; esto cubre las
+ *    filas de antes. NO se levanta aquí: levantar un auto-oculto es solo cosa de la cola.
  *
  * IDEMPOTENTE ante el doble clic: la fila se bloquea con `FOR UPDATE` y el cambio es un `UPDATE`
  * condicionado a seguir retirada; el segundo clic encuentra la participación ya visible y devuelve
@@ -64,7 +68,12 @@ export function sondeoBunny(cliente: ClienteBunny, config: ConfigBunny): SondeoV
 }
 
 export type MotivoNoRestaurar =
-  "NO_EXISTE" | "NO_MODERACION" | "RETO_CERRADO" | "AUTOR_NO_DISPONIBLE" | "VIDEO_NO_DISPONIBLE";
+  | "NO_EXISTE"
+  | "NO_MODERACION"
+  | "RETO_CERRADO"
+  | "AUTOR_NO_DISPONIBLE"
+  | "VIDEO_NO_DISPONIBLE"
+  | "OCULTO_POR_DENUNCIAS";
 
 export type ResultadoRestaurar =
   | { estado: "restaurada" }
@@ -102,7 +111,7 @@ export async function restaurarParticipacion(
           retiradaMotivo: true,
           videoId: true,
           userId: true,
-          video: { select: { durationSec: true } },
+          video: { select: { durationSec: true, ocultoAutoEn: true } },
           user: { select: { deletedAt: true, bannedAt: true } },
           challenge: {
             select: {
@@ -133,6 +142,10 @@ export async function restaurarParticipacion(
       }
       if (sub.user.deletedAt !== null || sub.user.bannedAt !== null) {
         return { estado: "rechazado", motivo: "AUTOR_NO_DISPONIBLE" } as const;
+      }
+      // Escondido por denuncias: restaurarlo diría «vuelve al reto» y seguiría fuera del feed.
+      if (sub.video.ocultoAutoEn !== null) {
+        return { estado: "rechazado", motivo: "OCULTO_POR_DENUNCIAS" } as const;
       }
       // `durationSec` solo se fija al PUBLICAR: sin él, el vídeo se retiró antes de terminar de
       // procesarse y nunca estuvo visible. Restaurarlo publicaría algo que no se vio jamás.

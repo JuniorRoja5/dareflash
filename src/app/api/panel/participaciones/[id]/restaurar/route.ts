@@ -24,6 +24,10 @@ const COPY: Record<string, { mensaje: string; http: number }> = {
     mensaje: "La cuenta de su autor está borrada o suspendida: no se puede restaurar.",
     http: 409,
   },
+  OCULTO_POR_DENUNCIAS: {
+    mensaje: "Tiene denuncias sin resolver: resuélvelas en la cola de moderación.",
+    http: 409,
+  },
   VIDEO_NO_DISPONIBLE: {
     mensaje:
       "El vídeo ya no está disponible en Bunny: no se puede restaurar. Con «Desbloquear» puede subir otro.",

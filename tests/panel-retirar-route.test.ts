@@ -14,15 +14,16 @@ const APP_URL = "http://test.local";
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
-  retirarParticipacion: vi.fn(),
+  retirarParticipacionPorModeracion: vi.fn(),
 }));
 
 vi.mock("@/config/env", () => ({ env: { APP_URL, AUTH_SECRET: SECRET } }));
 vi.mock("@/server/auth/current-user", () => ({ getCurrentUser: mocks.getCurrentUser }));
 vi.mock("@/server/db/client", () => ({ prisma: {} }));
-vi.mock("@/server/services/participacion", async (orig) => {
-  const real = await orig<typeof import("@/server/services/participacion")>();
-  return { ...real, retirarParticipacion: mocks.retirarParticipacion };
+// UN SOLO CAMINO (revisión PQA-2): la ruta retira por la misma vía que la cola de moderación.
+vi.mock("@/server/services/moderar", async (orig) => {
+  const real = await orig<typeof import("@/server/services/moderar")>();
+  return { ...real, retirarParticipacionPorModeracion: mocks.retirarParticipacionPorModeracion };
 });
 
 import { POST as RETIRAR } from "../src/app/api/panel/participaciones/[id]/retirar/route";
@@ -53,8 +54,11 @@ const retirar = (
 
 beforeEach(() => {
   mocks.getCurrentUser.mockReset();
-  mocks.retirarParticipacion.mockReset();
-  mocks.retirarParticipacion.mockResolvedValue({ retirada: true });
+  mocks.retirarParticipacionPorModeracion.mockReset();
+  mocks.retirarParticipacionPorModeracion.mockResolvedValue({
+    estado: "hecho",
+    denunciasCerradas: 0,
+  });
 });
 
 describe("POST /api/panel/participaciones/[id]/retirar", () => {
@@ -62,10 +66,14 @@ describe("POST /api/panel/participaciones/[id]/retirar", () => {
     mocks.getCurrentUser.mockResolvedValue(ADMIN);
     const res = await retirar(ADMIN, "sub-42");
     expect(res.status).toBe(200);
-    expect(mocks.retirarParticipacion).toHaveBeenCalledWith(expect.anything(), "sub-42", {
-      motivo: "SPAM",
-      nota: null,
-    });
+    expect(mocks.retirarParticipacionPorModeracion).toHaveBeenCalledWith(
+      expect.anything(),
+      "sub-42",
+      {
+        motivo: "SPAM",
+        nota: null,
+      },
+    );
   });
 
   it("sin motivo, o con uno fuera del catálogo -> 400 y NO retira", async () => {
@@ -73,35 +81,42 @@ describe("POST /api/panel/participaciones/[id]/retirar", () => {
     for (const cuerpo of [{}, { motivo: "INVENTADO" }, null]) {
       expect((await retirar(ADMIN, "sub-1", { cuerpo })).status, JSON.stringify(cuerpo)).toBe(400);
     }
-    expect(mocks.retirarParticipacion).not.toHaveBeenCalled();
+    expect(mocks.retirarParticipacionPorModeracion).not.toHaveBeenCalled();
   });
 
   it("«Otro» con su texto: llega recortado y es el que se le dirá a la persona", async () => {
     mocks.getCurrentUser.mockResolvedValue(ADMIN);
     await retirar(ADMIN, "sub-7", { cuerpo: { motivo: "OTRO", nota: "  No cumple las reglas  " } });
-    expect(mocks.retirarParticipacion).toHaveBeenCalledWith(expect.anything(), "sub-7", {
-      motivo: "OTRO",
-      nota: "No cumple las reglas",
-    });
+    expect(mocks.retirarParticipacionPorModeracion).toHaveBeenCalledWith(
+      expect.anything(),
+      "sub-7",
+      {
+        motivo: "OTRO",
+        nota: "No cumple las reglas",
+      },
+    );
   });
 
   it("USER -> 403 y NO retira (un usuario no puede retirar la de otro)", async () => {
     mocks.getCurrentUser.mockResolvedValue(USER);
     const res = await retirar(USER);
     expect(res.status).toBe(403);
-    expect(mocks.retirarParticipacion).not.toHaveBeenCalled();
+    expect(mocks.retirarParticipacionPorModeracion).not.toHaveBeenCalled();
   });
 
   it("sin token CSRF -> 403 y NO retira", async () => {
     mocks.getCurrentUser.mockResolvedValue(ADMIN);
     const res = await retirar(ADMIN, "sub-1", { csrf: null });
     expect(res.status).toBe(403);
-    expect(mocks.retirarParticipacion).not.toHaveBeenCalled();
+    expect(mocks.retirarParticipacionPorModeracion).not.toHaveBeenCalled();
   });
 
   it("participación inexistente -> 404", async () => {
     mocks.getCurrentUser.mockResolvedValue(ADMIN);
-    mocks.retirarParticipacion.mockResolvedValueOnce({ retirada: false });
+    mocks.retirarParticipacionPorModeracion.mockResolvedValueOnce({
+      estado: "rechazado",
+      motivo: "NO_ENCONTRADO",
+    });
     const res = await retirar(ADMIN, "fantasma");
     expect(res.status).toBe(404);
   });
