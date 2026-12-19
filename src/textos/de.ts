@@ -940,13 +940,10 @@ export const de = conMarcasConocidas({
     cobrados: "{importe} ausgezahlt",
     sinGanar: "Du hast noch nichts gewonnen. Gewinn eine Challenge, dann erscheint der Preis hier.",
     infoAria: "Infos zu Auszahlungen",
-    infoResumen: "So funktionieren Auszahlung und Gebühren",
+    infoResumen: "So funktioniert die Auszahlung",
     comoFunciona: "So funktioniert’s",
     comoFuncionaTexto:
       "Wenn du eine Auszahlung beantragst, wird der Betrag sofort von deinem Guthaben abgezogen. Das Team prüft sie und überweist dir das Geld über die Methode deiner Wahl. Das kann ein paar Tage dauern. Lehnen wir sie ab, geht das Geld vollständig zurück in deine Wallet.",
-    comisiones: "Gebühren",
-    comisionesTexto:
-      "Bankgebühren trägst du, nicht {marca}. Du bekommst den beantragten Betrag abzüglich dieser Gebühren: Beantragst du {pides}, kommen zum Beispiel {llegan} an.",
     solicitudes: "Deine Anträge",
     movimientos: "Letzte Buchungen",
     movimientosVacio:
@@ -1053,8 +1050,6 @@ export const de = conMarcasConocidas({
       "Wir haben diese Auszahlung angehalten, während wir die Aktivität des Kontos prüfen. Schreib uns an {soporte}, dann klären wir das gemeinsam.",
     rechazo_OTRO: "Wir konnten diese Auszahlung nicht abschließen.",
     rechazoDesconocido: "Wir konnten diese Auszahlung nicht abschließen.",
-    wiseExplica:
-      "Wir zahlen Preise in US-Dollar über Wise aus. Du kannst sie in der Währung deiner Bank erhalten: Wise rechnet zum Tageskurs um. Die Gebühr zahlen wir.",
     cargandoFormulario: "Das Formular deiner Bank wird geladen …",
     errorCargarFormulario:
       "Wir können das Formular deiner Bank gerade nicht laden. Versuch es in ein paar Minuten noch einmal.",
@@ -1063,9 +1058,9 @@ export const de = conMarcasConocidas({
     monedaCobro: "Währung, in der du es erhalten möchtest",
     monedaUnica: "Du erhältst es in {moneda}.",
     paisSinWise:
-      "Wise kann kein Geld an Banken in diesem Land senden. Wenn du ein Konto in einem anderen Land hast, wähl es aus: Entscheidend ist, wo deine Bank ist, nicht wo du wohnst.",
+      "Wir können kein Geld an Banken in diesem Land senden. Wenn du ein Konto in einem anderen Land hast, wähl es aus: Entscheidend ist, wo deine Bank ist, nicht wo du wohnst.",
     tipoCuenta: "Kontoart",
-    monedaSinTipos: "Wise kann diese Währung nicht an ein Privatkonto senden. Wähle eine andere.",
+    monedaSinTipos: "Wir können diese Währung nicht an ein Privatkonto senden. Wähle eine andere.",
     tuDireccion: "Deine Adresse",
     direccion_pais: "Land",
     direccion_ciudad: "Stadt",

@@ -1116,13 +1116,10 @@ export const es = conMarcasConocidas({
     cobrados: "{importe} cobrados",
     sinGanar: "Todavía no has ganado nada. Gana un reto y el premio aparecerá aquí.",
     infoAria: "Información sobre los cobros",
-    infoResumen: "Cómo funciona el cobro y las comisiones",
+    infoResumen: "Cómo funciona el cobro",
     comoFunciona: "Cómo funciona",
     comoFuncionaTexto:
       "Al pedir un cobro, ese importe sale de tu saldo al momento, el equipo lo revisa y te lo envía por el método que elijas. Puede tardar unos días. Si lo rechazamos, el dinero vuelve entero a tu monedero.",
-    comisiones: "Comisiones",
-    comisionesTexto:
-      "Las comisiones del banco corren por tu cuenta, no por la de {marca}. Recibirás el importe solicitado menos esas comisiones: si pides {pides}, pueden llegarte, por ejemplo, {llegan}.",
     solicitudes: "Tus solicitudes",
     movimientos: "Últimos movimientos",
     movimientosVacio: "Todavía no hay movimientos. Aquí verás cada entrada y salida de tu saldo.",
@@ -1255,9 +1252,6 @@ export const es = conMarcasConocidas({
       "Hemos parado este cobro mientras revisamos la actividad de la cuenta. Escríbenos a {soporte} y lo vemos contigo.",
     rechazo_OTRO: "No hemos podido completar este cobro.",
     rechazoDesconocido: "No hemos podido completar este cobro.",
-    // PCI: la cuenta de cobro con los campos que pide Wise para cada banco.
-    wiseExplica:
-      "Pagamos los premios en dólares por Wise. Puedes recibirlos en la moneda de tu banco: Wise hace la conversión al cambio del día. La comisión la pagamos nosotros.",
     cargandoFormulario: "Cargando el formulario de tu banco…",
     errorCargarFormulario:
       "Ahora mismo no podemos cargar el formulario de tu banco. Inténtalo en unos minutos.",
@@ -1266,9 +1260,9 @@ export const es = conMarcasConocidas({
     monedaCobro: "Moneda en la que quieres recibirlo",
     monedaUnica: "Lo recibirás en {moneda}.",
     paisSinWise:
-      "Wise no puede enviar dinero a bancos de este país. Si tienes una cuenta en otro país, elígelo: lo que cuenta es dónde está tu banco, no dónde vives.",
+      "No podemos enviar dinero a bancos de este país. Si tienes una cuenta en otro país, elígelo: lo que cuenta es dónde está tu banco, no dónde vives.",
     tipoCuenta: "Tipo de cuenta",
-    monedaSinTipos: "Wise no permite enviar esta moneda a una cuenta personal. Elige otra.",
+    monedaSinTipos: "No podemos enviar esta moneda a una cuenta personal. Elige otra.",
     tuDireccion: "Tu dirección",
     direccion_pais: "País",
     direccion_ciudad: "Ciudad",

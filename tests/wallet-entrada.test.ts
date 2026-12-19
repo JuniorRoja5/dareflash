@@ -293,27 +293,15 @@ describe("la información que hay que leer antes de cobrar", () => {
   /** El texto como lo lee una persona: sin saltos de línea del JSX ni llaves de interpolación. */
   const plano = info.replace(/\{"\s*"\}/g, " ").replace(/\s+/g, " ");
 
-  it("los dos textos están, literales", () => {
-    // Desde la P5b2a viven en el diccionario, palabra por palabra, y la sección los pinta.
+  it("el texto de cómo funciona está, literal, y nada de comisiones", () => {
+    // Desde la P5b2a vive en el diccionario, palabra por palabra, y la sección lo pinta.
     expect(es.monedero.comoFuncionaTexto).toBe(
       "Al pedir un cobro, ese importe sale de tu saldo al momento, el equipo lo revisa y te lo envía por el método que elijas. Puede tardar unos días. Si lo rechazamos, el dinero vuelve entero a tu monedero.",
     );
-    expect(es.monedero.comisionesTexto).toContain(
-      // La marca la pone `t` desde `config/marca` (Fase 11 · PM1); el texto pintado es el mismo.
-      "Las comisiones del banco corren por tu cuenta, no por la de {marca}. Recibirás el importe solicitado menos esas comisiones: si pides",
-    );
     expect(plano).toContain('t("comoFuncionaTexto")');
-    expect(plano).toContain('t("comisionesTexto"');
-  });
-
-  it("y las cifras del ejemplo de comisiones salen del formateador, no escritas a mano", () => {
-    // "$50.00" escrito en el texto se queda clavado el día que cambie la moneda o el formato.
-    expect(info).toMatch(/importeConMoneda\(5000, idioma, DEFAULT_CURRENCY\)/);
-    expect(info).toMatch(/importeConMoneda\(4890, idioma, DEFAULT_CURRENCY\)/);
-    expect(plano, "el importe del ejemplo está escrito a mano").not.toMatch(/\$\s?50\.00/);
-    expect(es.monedero.comisionesTexto, "el importe del ejemplo está escrito a mano").not.toMatch(
-      /\$\s?50\.00|\d/,
-    );
+    // Decisión del analista (19 dic 2026): las comisiones no son información para quien cobra.
+    expect(plano).not.toMatch(/comisi/i);
+    expect(es.monedero.infoResumen).toBe("Cómo funciona el cobro");
   });
 
   it("todo va dentro del desplegable: ya no queda un aviso que no se pueda plegar", () => {

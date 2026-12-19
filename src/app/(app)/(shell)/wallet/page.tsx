@@ -242,7 +242,7 @@ export default async function WalletPage({
         </div>
 
         <div className="mt-10 min-w-0 space-y-10 xl:mt-0">
-          <InformacionCobro idioma={idioma} />
+          <InformacionCobro />
 
           <section aria-labelledby="tus-solicitudes">
             <h2 id="tus-solicitudes" className="font-medium text-text">

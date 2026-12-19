@@ -365,8 +365,6 @@ export function FormularioCuenta({
 
   return (
     <form onSubmit={guardar} className="space-y-5" noValidate>
-      <p className="max-w-prose text-xs leading-relaxed text-text-dim">{t("wiseExplica")}</p>
-
       {paises === null && !errorWise ? (
         <p className="text-sm text-text-dim">{t("cargandoFormulario")}</p>
       ) : null}

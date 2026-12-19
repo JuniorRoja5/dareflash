@@ -920,13 +920,10 @@ export const en = conMarcasConocidas({
     cobrados: "{importe} paid out",
     sinGanar: "You haven't won anything yet. Win a challenge and the prize will show up here.",
     infoAria: "Information about payouts",
-    infoResumen: "How payouts and fees work",
+    infoResumen: "How payouts work",
     comoFunciona: "How it works",
     comoFuncionaTexto:
       "When you request a payout, that amount leaves your balance right away, the team reviews it and sends it to you by the method you choose. It can take a few days. If we reject it, the full amount goes back to your wallet.",
-    comisiones: "Fees",
-    comisionesTexto:
-      "Bank fees are on you, not on {marca}. You'll receive the amount you requested minus those fees: if you request {pides}, you might receive, for example, {llegan}.",
     solicitudes: "Your requests",
     movimientos: "Latest activity",
     movimientosVacio:
@@ -1033,8 +1030,6 @@ export const en = conMarcasConocidas({
       "We've paused this payout while we review the activity on the account. Write to us at {soporte} and we'll look into it with you.",
     rechazo_OTRO: "We couldn't complete this payout.",
     rechazoDesconocido: "We couldn't complete this payout.",
-    wiseExplica:
-      "We pay prizes in US dollars through Wise. You can receive them in your bank's currency: Wise converts at the day's rate. We pay the fee.",
     cargandoFormulario: "Loading your bank's form…",
     errorCargarFormulario: "We can't load your bank's form right now. Try again in a few minutes.",
     paisBanco: "Country of your bank",
@@ -1042,9 +1037,9 @@ export const en = conMarcasConocidas({
     monedaCobro: "Currency you want to receive",
     monedaUnica: "You'll receive it in {moneda}.",
     paisSinWise:
-      "Wise can't send money to banks in this country. If you have an account in another country, choose it: what matters is where your bank is, not where you live.",
+      "We can't send money to banks in this country. If you have an account in another country, choose it: what matters is where your bank is, not where you live.",
     tipoCuenta: "Account type",
-    monedaSinTipos: "Wise can't send this currency to a personal account. Choose another one.",
+    monedaSinTipos: "We can't send this currency to a personal account. Choose another one.",
     tuDireccion: "Your address",
     direccion_pais: "Country",
     direccion_ciudad: "City",

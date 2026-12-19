@@ -1,11 +1,11 @@
-import { DEFAULT_CURRENCY } from "@/config/constants";
-import { importeConMoneda } from "@/lib/dinero";
-import { type Idioma } from "@/lib/formato";
 import { textos } from "@/textos/servidor";
 
 /**
- * INFORMACIÓN — lo que hay que saber antes de pedir un cobro: cómo funciona y quién paga las
- * comisiones.
+ * INFORMACIÓN — lo que hay que saber antes de pedir un cobro: cómo funciona.
+ *
+ * SIN COMISIONES NI PROVEEDORES (decisión del analista, 19 dic 2026): quién paga qué comisión y con
+ * qué servicio se envía el dinero no es información para la persona que cobra, y no sale en ninguna
+ * pantalla suya. Lo vigila `tests/sin-comisiones-al-usuario`.
  *
  * RECOGIDA EN UN DESPLEGABLE, y es una decisión de jerarquía: esto se lee UNA vez, y el histórico y
  * los métodos se miran cada vez. Los bloques de prosa abiertos debajo del acordeón competían con él
@@ -20,7 +20,7 @@ import { textos } from "@/textos/servidor";
  * `<details>` NATIVO: abre y cierra sin JavaScript, y por tanto funciona en el primer pintado y con
  * el teclado sin que nadie tenga que implementarlo. Es un bloque de texto, no un widget.
  */
-export async function InformacionCobro({ idioma }: { idioma: Idioma }) {
+export async function InformacionCobro() {
   const t = await textos("monedero");
   return (
     <section aria-labelledby="info-cobro">
@@ -42,15 +42,6 @@ export async function InformacionCobro({ idioma }: { idioma: Idioma }) {
           <div>
             <h3 className="font-medium text-text">{t("comoFunciona")}</h3>
             <p className="mt-1.5 max-w-prose leading-relaxed">{t("comoFuncionaTexto")}</p>
-          </div>
-          <div>
-            <h3 className="font-medium text-text">{t("comisiones")}</h3>
-            <p className="mt-1.5 max-w-prose leading-relaxed">
-              {t("comisionesTexto", {
-                pides: importeConMoneda(5000, idioma, DEFAULT_CURRENCY),
-                llegan: importeConMoneda(4890, idioma, DEFAULT_CURRENCY),
-              })}
-            </p>
           </div>
         </div>
       </details>

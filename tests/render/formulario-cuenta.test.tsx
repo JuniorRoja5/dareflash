@@ -113,7 +113,8 @@ const altas = () => mocks.post.mock.calls.filter(([url]) => url === "/api/metodo
 describe("el formulario sigue a Wise", () => {
   it("México: la moneda única se elige sola, y salen la CLABE y la dirección", async () => {
     const { c } = await montar();
-    expect(c.textContent).toContain(es.cobros.wiseExplica);
+    // Ni el proveedor ni sus comisiones: no son información para quien cobra (19 dic 2026).
+    expect(c.textContent).not.toMatch(/wise|comisi/i);
     await cambiar(c.querySelector("#cuenta-pais")!, "MX");
     expect(c.textContent).toContain("MXN · peso mexicano");
     expect(campo(c, "clabe"), "no salió la CLABE").not.toBeNull();
