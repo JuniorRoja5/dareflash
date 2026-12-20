@@ -1057,6 +1057,8 @@ export const de = conMarcasConocidas({
     elegir: "Wähle eine Option",
     monedaCobro: "Währung, in der du es erhalten möchtest",
     monedaUnica: "Du erhältst es in {moneda}.",
+    monedaUsd:
+      "Preise werden in US-Dollar (USD) ausgezahlt. Wenn du eine andere Währung wählst, erhältst du den Gegenwert zum Tageskurs.",
     paisSinWise:
       "Wir können kein Geld an Banken in diesem Land senden. Wenn du ein Konto in einem anderen Land hast, wähl es aus: Entscheidend ist, wo deine Bank ist, nicht wo du wohnst.",
     tipoCuenta: "Kontoart",

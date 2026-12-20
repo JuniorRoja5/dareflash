@@ -399,6 +399,13 @@ export function FormularioCuenta({
           {t("paisSinWise")}
         </p>
       ) : null}
+      {/* EN QUÉ SE PAGA, junto a la moneda (elegida o única): es lo que va a cobrar, y lo necesita para
+          elegir con conocimiento. Sin proveedor ni comisiones (`tests/frase-moneda-cobro`). */}
+      {pais && monedas.length > 0 ? (
+        <p data-moneda-usd className="-mt-2 max-w-prose text-2xs leading-relaxed text-text-dim">
+          {t("monedaUsd")}
+        </p>
+      ) : null}
 
       {tipos && tipos.length > 1 ? (
         <Opciones

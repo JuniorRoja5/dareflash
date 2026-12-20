@@ -1036,6 +1036,8 @@ export const en = conMarcasConocidas({
     elegir: "Choose an option",
     monedaCobro: "Currency you want to receive",
     monedaUnica: "You'll receive it in {moneda}.",
+    monedaUsd:
+      "Prizes are paid in US dollars (USD). If you choose another currency, you receive the equivalent at the day's exchange rate.",
     paisSinWise:
       "We can't send money to banks in this country. If you have an account in another country, choose it: what matters is where your bank is, not where you live.",
     tipoCuenta: "Account type",

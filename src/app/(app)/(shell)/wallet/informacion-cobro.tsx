@@ -5,7 +5,9 @@ import { textos } from "@/textos/servidor";
  *
  * SIN COMISIONES NI PROVEEDORES (decisión del analista, 19 dic 2026): quién paga qué comisión y con
  * qué servicio se envía el dinero no es información para la persona que cobra, y no sale en ninguna
- * pantalla suya. Lo vigila `tests/sin-comisiones-al-usuario`.
+ * pantalla suya. Lo vigila `tests/sin-comisiones-al-usuario`. La MONEDA sí se dice (revisión de la
+ * PQA-2): en qué se paga el premio y qué recibe si elige otra es lo que va a cobrar, no cómo funciona
+ * la plataforma por dentro. Lo vigila `tests/frase-moneda-cobro`.
  *
  * RECOGIDA EN UN DESPLEGABLE, y es una decisión de jerarquía: esto se lee UNA vez, y el histórico y
  * los métodos se miran cada vez. Los bloques de prosa abiertos debajo del acordeón competían con él
@@ -22,6 +24,8 @@ import { textos } from "@/textos/servidor";
  */
 export async function InformacionCobro() {
   const t = await textos("monedero");
+  // La frase de la moneda es UNA clave, la del formulario (`cobros.monedaUsd`): una frase, un sitio.
+  const tc = await textos("cobros");
   return (
     <section aria-labelledby="info-cobro">
       <h2 id="info-cobro" className="sr-only">
@@ -42,6 +46,9 @@ export async function InformacionCobro() {
           <div>
             <h3 className="font-medium text-text">{t("comoFunciona")}</h3>
             <p className="mt-1.5 max-w-prose leading-relaxed">{t("comoFuncionaTexto")}</p>
+            <p data-moneda-usd className="mt-1.5 max-w-prose leading-relaxed">
+              {tc("monedaUsd")}
+            </p>
           </div>
         </div>
       </details>

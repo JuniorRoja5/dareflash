@@ -1259,6 +1259,8 @@ export const es = conMarcasConocidas({
     elegir: "Elige una opción",
     monedaCobro: "Moneda en la que quieres recibirlo",
     monedaUnica: "Lo recibirás en {moneda}.",
+    monedaUsd:
+      "Los premios se pagan en dólares (USD). Si eliges otra moneda, recibes el equivalente al cambio del día.",
     paisSinWise:
       "No podemos enviar dinero a bancos de este país. Si tienes una cuenta en otro país, elígelo: lo que cuenta es dónde está tu banco, no dónde vives.",
     tipoCuenta: "Tipo de cuenta",
