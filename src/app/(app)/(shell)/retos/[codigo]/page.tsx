@@ -4,6 +4,7 @@ import { redirigirPermanente } from "@/server/redirigir";
 import { Enlace } from "@/components/enlace";
 import { TextoConSoporte } from "@/components/soporte";
 import { Marcador } from "@/components/ui/marcador";
+import { saltarSoloTrasComa } from "@/components/ui/logic";
 import { PildoraCategoria } from "@/components/ui/pildora";
 import { soloMirar } from "@/lib/solo-mirar";
 import type { GanadorReto } from "@/server/services/retos-publico";
@@ -180,8 +181,12 @@ export default async function RetoDetallePage({ params }: { params: Promise<{ co
       ]);
     const [lista, zona] = await Promise.all([ganadoresDeReto(prisma, reto.id), zonaDeLaPeticion()]);
     ganadores = lista;
+    // La fecha solo salta tras una coma: la frase ya no es un bloque que no parte (PQA-2, a 1440 en
+    // inglés se cortaba), pero «01:54 PM» no puede quedar partido.
     cerradoEl = t("cerradoEl", {
-      fecha: formatearFechaParaQuienMira(reto.deadlineMs, idioma, zona, "diaMesAnoHora"),
+      fecha: saltarSoloTrasComa(
+        formatearFechaParaQuienMira(reto.deadlineMs, idioma, zona, "diaMesAnoHora"),
+      ),
     });
   }
   /**

@@ -97,7 +97,11 @@ export function Marcador({
           </span>
         ) : null}
         {cerradoEl !== undefined ? (
-          <span data-cerrado-el className="text-sm whitespace-nowrap text-text-dim">
+          // SALTA DE LÍNEA, pero solo tras una coma (PQA-2): con `whitespace-nowrap` la frase entera era
+          // un bloque, y a 1440 en inglés («Closed on Dec 17, 2026, 01:54 PM») se salía de su columna y
+          // se cortaba. Quien la monta pasa la fecha por `saltarSoloTrasComa`, así que «01:54 PM» o
+          // «17 dic» no se parten nunca. Lo fija `tests/render/reto-cerrado`.
+          <span data-cerrado-el className="text-sm text-text-dim">
             {cerradoEl}
           </span>
         ) : (

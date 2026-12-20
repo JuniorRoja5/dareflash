@@ -310,3 +310,13 @@ export function destinoActivo(pathname: string): DestinoClave | null {
   }
   return null;
 }
+
+/**
+ * UNA FECHA QUE SOLO SALTA DE LÍNEA TRAS UNA COMA: cada espacio que no va detrás de una coma pasa a
+ * ser de no separación. «Dec 17, 2026, 01:54 PM» puede partirse en «Dec 17, 2026,» y «01:54 PM»,
+ * nunca en «01:54» y «PM». Sirve igual en los tres idiomas porque `Intl` separa con coma los grupos
+ * (fecha, año, hora) y con espacio lo de dentro de cada uno. Para «Cerrado el …» (PQA-2).
+ */
+export function saltarSoloTrasComa(fecha: string): string {
+  return fecha.replace(/(?<!,) /g, "\u00A0");
+}

@@ -15,6 +15,11 @@
  * Para romperlo: devolver el `PLACEHOLDER` con `deadlineMs === null` en `CuentaAtras` (rojo en los tres),
  * quitar el `cerradoEl` de la ficha (rojo: no dice cuándo cerró), no pintar `votosGanador` o dejar
  * `estadoCierre` siempre en `null` (rojo: vuelve «1 ganador»).
+ *
+ * Y (PQA-2, revisión) «Cerrado el …» cabe en es/en/de a 390 y a 1440: la frase salta de línea, pero la
+ * fecha solo tras una coma (`saltarSoloTrasComa`), así que nunca queda «01:54» en una línea y «PM» en
+ * otra. Para romperlo: volver a poner `whitespace-nowrap` en `[data-cerrado-el]`, o quitar
+ * `saltarSoloTrasComa` de la ficha (rojo).
  */
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -111,9 +116,11 @@ describe("un reto cerrado", () => {
     ]);
     const texto = container.textContent ?? "";
     expect(texto).not.toContain(PLACEHOLDER);
-    expect(container.querySelector("[data-cerrado-el]")?.textContent).toBe(
-      "Cerrado el 10 dic 2026",
-    );
+    const cerradoEl = container.querySelector("[data-cerrado-el]");
+    // La fecha va con espacios de no separación: solo puede saltar tras una coma (PQA-2).
+    expect(cerradoEl?.textContent).toBe("Cerrado el 10\u00A0dic\u00A02026");
+    // Y la frase SÍ puede saltar: con `whitespace-nowrap` se salía de su columna a 1440 en inglés.
+    expect(cerradoEl?.className).not.toMatch(/nowrap|truncate/);
     const ganadores = container.querySelector("[data-ganadores]");
     expect(ganadores?.textContent).toBe("1.La Campeona12 votos2.Cuenta eliminada1 voto");
     // La cuenta eliminada no enlaza a ningún perfil.
