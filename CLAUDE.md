@@ -353,20 +353,19 @@ borran para "limpiar"**:
   nuevo: en `registerUser` y en `altaEmpresaDesdeCero`, el hash de la contraseña se llama EXACTAMENTE
   una vez y ANTES de la primera operación sobre `User` o de cualquier consulta EN CRUDO, con correo
   nuevo y con existente. SIN RELOJ (espía sobre el `hashPassword` real + extensión de Prisma a nivel de
-  cliente que apunta el orden, también `$queryRaw`). Los tests de tiempo (`registration`,
-  `registro-cuenta-existente`) son la SEGUNDA red y miden con
-  [tests/helpers/tiempo-argon2.ts](tests/helpers/tiempo-argon2.ts) lo que AÑADE EL HASH a la separación
-  entre caminos (`excesoDelHash`: misma ejecución con el hash real y con uno instantáneo), contra H/2:
-  nada de `retry`, `skip` ni umbral subido a ojo. **DECISIÓN (analista, 19 nov 2026):** la diferencia
-  de trabajo de BASE DE DATOS entre correo nuevo y existente es un RIESGO RESIDUAL ACEPTADO (pequeña
-  frente al argon2, con límite de intentos por IP, e igualarla exigiría trabajo falso). Medida sin
-  carga: ~7 ms en el registro y ~10 ms en el alta de empresa, frente a ~72 ms de argon2. Si crece, se
-  revisa. Los tests de tiempo CORREN SOLOS (`tests-de-tiempo-aislados`, PTA2): proyecto de vitest
-  `tiempo`, un worker, su BD (`<base>_tiempo`) y el último grupo; el general los excluye, y todo fichero
-  que importe `tiempo-argon2` va en `TESTS_DE_TIEMPO` (si no, rojo con su nombre). **Si fallan en
-  local:** repetirlos solos (`npx vitest run --project tiempo`); si pasan, fue un parón de la máquina; si
-  fallan también solos, es una regresión y se mira. `TIEMPO_ARGON2_REGISTRO=<fichero>` apunta el margen
-  de cada medición.
+  cliente que apunta el orden, también `$queryRaw`). La SEGUNDA red (`registration`,
+  `registro-cuenta-existente`) también es DETERMINISTA desde la revisión de la PQA-2 (dic 2026): espía
+  `argon2.hash` y exige que el camino del correo existente y el del nuevo hagan cada uno EXACTAMENTE
+  un argon2 con los parámetros de coste de `ARGON2_PARAMS`
+  ([tests/helpers/trabajo-argon2.ts](tests/helpers/trabajo-argon2.ts)); la versión rota (mirar antes
+  de hashear) hace 0 con el existente y la misma comprobación la caza. Antes se CRONOMETRABA (medianas
+  contra la mitad de un hash, en un proyecto de vitest aparte) y caía a veces con el código sano: con
+  carga en el MariaDB el argon2 pasaba de ~80 ms a ~500 en unas muestras y no en otras. Se comprueba
+  el trabajo, no el reloj: nada de volver a medir tiempo, ni `retry`, `skip` o umbrales.
+  **DECISIÓN (analista, 19 nov 2026):** la diferencia de trabajo de BASE DE DATOS entre correo nuevo y
+  existente es un RIESGO RESIDUAL ACEPTADO (pequeña frente al argon2, con límite de intentos por IP, e
+  igualarla exigiría trabajo falso). Medida sin carga: ~7 ms en el registro y ~10 ms en el alta de
+  empresa, frente a ~72 ms de argon2. Si crece, se revisa.
 - `reloj-adelantado` (+ el job de CI `tests-reloj-adelantado`) — la suite entera corre OTRA vez con
   el reloj de Node adelantado 400 días ([scripts/ci-tests-reloj-adelantado.sh](scripts/ci-tests-reloj-adelantado.sh),
   libfaketime) y las imágenes dependen de ese job. Un test con fechas fijas que llama a un servicio

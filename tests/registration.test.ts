@@ -3,18 +3,18 @@ import { contrasenaFalsa } from "./helpers/valores-falsos";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * EL INTERRUPTOR DEL HASH: el `hashPassword` real, o uno instantáneo cuando la medida de tiempo pide
- * su línea base (ver `excesoDelHash`). Por defecto, el real: los demás casos de este fichero no lo
- * notan.
+ * EL ESPÍA DEL HASH: cada `argon2.hash` apunta sus parámetros y llama al real (ver
+ * `helpers/trabajo-argon2`). Los demás casos de este fichero no lo notan: el hash sigue siendo el real.
  */
-const HASH = vi.hoisted(() => ({ real: true }));
-vi.mock("../src/server/auth/password", async (original) => {
-  const m = await original<typeof import("../src/server/auth/password")>();
-  return {
-    ...m,
-    hashPassword: (password: string) =>
-      HASH.real ? m.hashPassword(password) : Promise.resolve(m.DUMMY_HASH),
+const ARGON2 = vi.hoisted(() => ({ hashes: [] as Array<Readonly<Record<string, unknown>>> }));
+vi.mock("argon2", async (original) => {
+  const m = await original<typeof import("argon2")>();
+  const hash = (clave: string, opciones?: Parameters<typeof m.hash>[1]) => {
+    ARGON2.hashes.push({ ...opciones });
+    return m.hash(clave, opciones);
   };
+  // `password.ts` lo importa por defecto (interoperabilidad con CJS): el espía va en los dos sitios.
+  return { ...m, hash, default: { ...m, hash } };
 });
 import { generarCodigoReferido } from "../src/server/auth/codigo-referido";
 
@@ -29,7 +29,7 @@ import {
 } from "../src/server/auth/registration";
 
 import { createTestPrisma, resetDb } from "./helpers/db";
-import { costeArgon2, excesoDelHash } from "./helpers/tiempo-argon2";
+import { exigirMismoTrabajoCaro, hashesDeCadaCamino } from "./helpers/trabajo-argon2";
 
 /** P2002 con la forma del driver adapter de MariaDB (nombre de indice en constraint.index). */
 function p2002Adapter(index: string): Prisma.PrismaClientKnownRequestError {
@@ -67,34 +67,33 @@ const ACEPTO = new Date("2026-01-01T00:00:00.000Z");
 const PASS = contrasenaFalsa("suficientemente-larga");
 
 /*
- * EL TIEMPO, COMO SEGUNDA RED (la primera, sin reloj, es `argon2-antes-de-mirar`). La medida vive en
- * `helpers/tiempo-argon2`, compartida con el alta de empresa: H es la mediana de varios hashes, y lo
- * que se compara con H/2 es lo que AÑADE EL HASH a la separación entre caminos (`excesoDelHash`), no
- * la separación entera.
+ * SIN ORÁCULO POR TIEMPO, COMPROBADO SIN RELOJ (revisión de la PQA-2): lo que hace que un correo
+ * existente y uno nuevo tarden lo mismo es que los dos caminos hagan EXACTAMENTE un argon2 con los
+ * mismos parámetros de coste, y eso se CUENTA (`helpers/trabajo-argon2`). Antes se cronometraba, y el
+ * cronómetro medía también la carga de la máquina: caía a veces con el código sano. El orden (el hash
+ * ANTES de mirar la BD) lo fija `argon2-antes-de-mirar`.
  *
  * DECISIÓN (analista, 19 nov 2026): la diferencia de trabajo de BASE DE DATOS entre «correo nuevo» y
  * «correo existente» es un RIESGO RESIDUAL ACEPTADO, no algo que este test ignore por comodidad. Es
  * pequeña frente al argon2, que es lo que se iguala; el registro tiene límite de intentos por IP; e
- * igualarla exigiría trabajo falso en el alta. Su tamaño, medido SIN carga (mediana de la separación
- * con el hash instantáneo, 10 pasadas, 19 nov 2026): ~7 ms (máx. 7,6), frente a un argon2 de
- * ~71 ms. Si crece mucho, se revisa.
+ * igualarla exigiría trabajo falso en el alta. Su tamaño, medido SIN carga (19 nov 2026): ~7 ms (máx.
+ * 7,6), frente a un argon2 de ~71 ms. Si crece mucho, se revisa.
  */
 
 describe("registro: sin oraculo por tiempo ni carrera", () => {
-  it("NO ENUMERA por tiempo: hashea SIEMPRE, asi email nuevo y existente tardan casi igual", async () => {
-    const H = await costeArgon2();
-
-    const existente = "existe@test.com";
-    await prisma.user.create({
+  const crearExistente = (email: string) =>
+    prisma.user.create({
       data: {
         referralCode: generarCodigoReferido(),
-        email: existente,
+        email,
         username: generarHandle(),
         passwordHash: "x",
         birthDate: BIRTH,
       },
     });
 
+  it("NO ENUMERA por tiempo: email nuevo y existente hacen EXACTAMENTE un argon2, el mismo", async () => {
+    await crearExistente("existe@test.com");
     const registrar = (email: string) =>
       registerUser(prisma, {
         email,
@@ -105,21 +104,17 @@ describe("registro: sin oraculo por tiempo ni carrera", () => {
         idiomaElegido: null,
         idiomaDeLaPagina: "es" as const,
       });
-    const { exceso } = await excesoDelHash({
-      existente: () => registrar(existente),
-      nuevo: (i) => registrar(`nuevo${i}@test.com`),
-      hashReal: (activo) => void (HASH.real = activo),
+    const r = await hashesDeCadaCamino(ARGON2.hashes, {
+      existente: () => registrar("existe@test.com"),
+      nuevo: () => registrar("nuevo@test.com"),
     });
-
-    // Con hash SIEMPRE, el hash no añade separación entre caminos: ~0. El mismo umbral caza la
-    // version rota (abajo), donde un camino no lo paga y el exceso es ~H.
-    expect(Math.abs(exceso)).toBeLessThan(H * 0.5);
+    exigirMismoTrabajoCaro(r);
   });
 
-  it("DIENTES: la version ROTA (hash TRAS mirar existencia) SI separa las medianas", async () => {
-    // Reproduccion local del fallo que arreglamos: mirar si existe y solo entonces
-    // hashear. Demuestra que el umbral del test de arriba tiene dientes: esta version
-    // lo supera. Si alguien revierte registration.ts a este patron, el test cae.
+  it("DIENTES: la version ROTA (hash TRAS mirar existencia) no hace ningun hash con el existente", async () => {
+    // Reproduccion local del fallo que arreglamos: mirar si existe y solo entonces hashear. LA MISMA
+    // comprobación que el caso de arriba la caza: el camino del existente hace 0 argon2. Si alguien
+    // revierte registration.ts a este patron, el caso de arriba cae igual.
     async function registrarRoto(email: string): Promise<void> {
       const e = email.trim().toLowerCase();
       const existing = await prisma.user.findUnique({ where: { email: e }, select: { id: true } });
@@ -136,25 +131,14 @@ describe("registro: sin oraculo por tiempo ni carrera", () => {
       });
     }
 
-    const H = await costeArgon2();
-    const existente = "existe@test.com";
-    await prisma.user.create({
-      data: {
-        referralCode: generarCodigoReferido(),
-        email: existente,
-        username: generarHandle(),
-        passwordHash: "x",
-        birthDate: BIRTH,
-      },
+    await crearExistente("existe@test.com");
+    const r = await hashesDeCadaCamino(ARGON2.hashes, {
+      existente: () => registrarRoto("existe@test.com"),
+      nuevo: () => registrarRoto("nuevo@test.com"),
     });
-
-    // LA MISMA medida que el test de arriba: si el diente midiera de otra forma, no probaria nada.
-    const { exceso } = await excesoDelHash({
-      existente: () => registrarRoto(existente),
-      nuevo: (i) => registrarRoto(`nuevo${i}@test.com`),
-      hashReal: (activo) => void (HASH.real = activo),
-    });
-    expect(exceso).toBeGreaterThan(H * 0.5); // la rota SI se separa -> el test la caza
+    expect(r.existente).toHaveLength(0);
+    expect(r.nuevo).toHaveLength(1);
+    expect(() => exigirMismoTrabajoCaro(r)).toThrow(/EXISTENTE/);
   });
 
   it("CARRERA: dos registros simultaneos del mismo email nuevo -> un solo usuario, sin 500", async () => {

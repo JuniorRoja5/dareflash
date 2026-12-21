@@ -13,12 +13,13 @@
  *   1. correo existente → misma respuesta + EXACTAMENTE un aviso «ya tienes cuenta» + 0 empresas +
  *      0 avisos al admin;
  *   2. correo nuevo → una verificación (+ el aviso al admin, en el alta de empresa);
- *   3. mismo tiempo de respuesta (el argon2 se paga en los dos caminos);
+ *   3. el mismo trabajo caro: EXACTAMENTE un argon2, con los mismos parámetros, en los dos caminos
+ *      (contado, sin reloj: ver `helpers/trabajo-argon2`);
  *   4. el aviso «ya tienes cuenta» tiene TOPE: no sirve para bombardear el buzón de nadie.
  *
  * Para romperlo a propósito: volver al `return` mudo en la colisión (rojo el 1); quitar el día de la
  * clave del aviso (rojo el del día siguiente) o la clave entera (rojo el del tope); mirar si el
- * correo existe ANTES de hashear (rojo el del tiempo).
+ * correo existe ANTES de hashear (rojo el del argon2).
  */
 import { contrasenaFalsa, falso } from "./helpers/valores-falsos";
 
@@ -28,21 +29,22 @@ import type { PrismaClient } from "../src/generated/prisma/client";
 
 import { crearUsuario, createTestPrisma, resetDb } from "./helpers/db";
 import { congelarReloj, soltarReloj } from "./helpers/reloj";
-import { costeArgon2, excesoDelHash } from "./helpers/tiempo-argon2";
+import { exigirMismoTrabajoCaro, hashesDeCadaCamino } from "./helpers/trabajo-argon2";
 
 const H = vi.hoisted(() => ({ prisma: null as unknown as PrismaClient }));
 /**
- * EL INTERRUPTOR DEL HASH: el `hashPassword` real, o uno instantáneo cuando la medida de tiempo pide
- * su línea base (ver `excesoDelHash`). Por defecto, el real: los demás casos no lo notan.
+ * EL ESPÍA DEL HASH: cada `argon2.hash` apunta sus parámetros y llama al real (ver
+ * `helpers/trabajo-argon2`). Los demás casos no lo notan: el hash sigue siendo el real.
  */
-const HASH = vi.hoisted(() => ({ real: true }));
-vi.mock("@/server/auth/password", async (original) => {
-  const m = await original<typeof import("../src/server/auth/password")>();
-  return {
-    ...m,
-    hashPassword: (password: string) =>
-      HASH.real ? m.hashPassword(password) : Promise.resolve(m.DUMMY_HASH),
+const ARGON2 = vi.hoisted(() => ({ hashes: [] as Array<Readonly<Record<string, unknown>>> }));
+vi.mock("argon2", async (original) => {
+  const m = await original<typeof import("argon2")>();
+  const hash = (clave: string, opciones?: Parameters<typeof m.hash>[1]) => {
+    ARGON2.hashes.push({ ...opciones });
+    return m.hash(clave, opciones);
   };
+  // `password.ts` lo importa por defecto (interoperabilidad con CJS): el espía va en los dos sitios.
+  return { ...m, hash, default: { ...m, hash } };
 });
 
 vi.mock("@/server/db/client", () => ({
@@ -229,20 +231,19 @@ describe("el tope es por DÍA, no para siempre", () => {
 });
 
 /*
- * EL TIEMPO, COMO SEGUNDA RED (la primera, sin reloj, es `argon2-antes-de-mirar`). La medida vive en
- * `helpers/tiempo-argon2`, compartida con el registro de participante: H es la mediana de varios
- * hashes, y lo que se compara con H/2 es lo que AÑADE EL HASH a la separación entre caminos
- * (`excesoDelHash`), no la separación entera.
+ * EL MISMO TRABAJO CARO EN LOS DOS CAMINOS, CONTADO (revisión de la PQA-2): un argon2, con los mismos
+ * parámetros, con correo nuevo y con existente (`helpers/trabajo-argon2`). Antes se cronometraba, y el
+ * cronómetro medía también la carga de la máquina. El orden (el hash ANTES de mirar) lo fija
+ * `argon2-antes-de-mirar`.
  *
  * DECISIÓN (analista, 19 nov 2026): la diferencia de trabajo de BASE DE DATOS entre «correo nuevo» y
  * «correo existente» es un RIESGO RESIDUAL ACEPTADO, no algo que este test ignore por comodidad. Es
  * pequeña frente al argon2, que es lo que se iguala; el alta tiene límite de intentos por IP; e
  * igualarla exigiría trabajo falso en el alta. Aquí es mayor que en el registro de participante (el
  * alta nueva crea la cuenta, la empresa y el aviso al admin en una transacción). Su tamaño, medido
- * SIN carga (mediana de la separación con el hash instantáneo, 10 pasadas, 19 nov 2026): ~10 ms
- * (máx. 10,9), frente a un argon2 de ~73 ms. Si crece mucho, se revisa.
+ * SIN carga (19 nov 2026): ~10 ms (máx. 10,9), frente a un argon2 de ~73 ms. Si crece mucho, se revisa.
  */
-describe("mismo tiempo de respuesta en el alta de empresa", () => {
+describe("el mismo trabajo caro en el alta de empresa", () => {
   const aviso = {
     adminEmail: "admin@x.test",
     urlPanel: "https://x.test/p",
@@ -256,38 +257,31 @@ describe("mismo tiempo de respuesta en el alta de empresa", () => {
     tipoCuenta: "EMPRESA" as const,
     tipoNegocio: "FISICO" as const,
   });
-  const interruptor = (activo: boolean) => void (HASH.real = activo);
 
-  it("correo nuevo y existente tardan casi igual: el argon2 se paga en los dos caminos", async () => {
-    const argon2 = await costeArgon2();
-
+  it("correo nuevo y existente hacen EXACTAMENTE un argon2, con los mismos parámetros", async () => {
     await yaTieneCuenta("existe@test.test");
-    const { exceso } = await excesoDelHash({
+    const r = await hashesDeCadaCamino(ARGON2.hashes, {
       existente: () => altaEmpresaDesdeCero(prisma, datos("existe@test.test"), aviso),
-      nuevo: (i) => altaEmpresaDesdeCero(prisma, datos(`nuevo${i}@test.test`), aviso),
-      hashReal: interruptor,
+      nuevo: () => altaEmpresaDesdeCero(prisma, datos("nuevo@test.test"), aviso),
     });
-    // Con el hash en los dos caminos, el hash no añade separación: ~0. La versión rota (abajo) lo
-    // supera con un argon2 entero.
-    expect(Math.abs(exceso)).toBeLessThan(argon2 * 0.5);
+    exigirMismoTrabajoCaro(r);
   });
 
-  it("DIENTES: la versión ROTA (mirar si existe y solo entonces dar el alta) SÍ lo supera", async () => {
+  it("DIENTES: la versión ROTA (mirar si existe y solo entonces dar el alta) no hashea con el existente", async () => {
     // Un camino que no paga el argon2: el existente vuelve en cuanto ve la cuenta, y solo el nuevo
-    // llega al alta (que hashea). Con LA MISMA medida que el caso de arriba: si el diente midiera
-    // de otra forma, no probaría nada.
+    // llega al alta (que hashea). LA MISMA comprobación que el caso de arriba la caza.
     const altaRota = async (email: string) => {
       const ya = await prisma.user.findUnique({ where: { email }, select: { id: true } });
       if (ya) return;
       await altaEmpresaDesdeCero(prisma, datos(email), aviso);
     };
-    const argon2 = await costeArgon2();
     await yaTieneCuenta("existe@test.test");
-    const { exceso } = await excesoDelHash({
+    const r = await hashesDeCadaCamino(ARGON2.hashes, {
       existente: () => altaRota("existe@test.test"),
-      nuevo: (i) => altaRota(`nuevo${i}@test.test`),
-      hashReal: interruptor,
+      nuevo: () => altaRota("nuevo@test.test"),
     });
-    expect(exceso).toBeGreaterThan(argon2 * 0.5);
+    expect(r.existente).toHaveLength(0);
+    expect(r.nuevo).toHaveLength(1);
+    expect(() => exigirMismoTrabajoCaro(r)).toThrow(/EXISTENTE/);
   });
 });
