@@ -24,6 +24,7 @@ const MENU = [
   "app/(app)/(shell)/cuenta-logica.ts",
   "app/(app)/(shell)/menu-cuenta.tsx",
   "app/(app)/(shell)/barra-superior.tsx",
+  "app/(app)/(shell)/perfil/perfil-vista.tsx",
 ];
 
 describe("PNV · el rol del panel, en un solo sitio", () => {
@@ -36,6 +37,12 @@ describe("PNV · el rol del panel, en un solo sitio", () => {
 
   it.each(MENU)("%s no escribe ningún rol: pregunta a `puedeEntrarAlPanel`", (rel) => {
     expect(codigo(rel)).not.toMatch(/["'`](?:ADMIN|MODERATOR)["'`]/);
+  });
+
+  it("el perfil (el menú del móvil) saca la entrada de `itemsMenuCuenta`, no de su propia regla", () => {
+    expect(codigo("app/(app)/(shell)/perfil/perfil-vista.tsx")).toMatch(
+      /itemsMenuCuenta\(\s*true,\s*esCuentaEmpresa,\s*rol\s*\)/,
+    );
   });
 
   it("y la lógica del menú decide la entrada con `puedeEntrarAlPanel`", () => {

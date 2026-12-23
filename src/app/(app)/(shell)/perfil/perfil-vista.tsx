@@ -19,6 +19,7 @@ import type { EstadoVideo } from "./perfil-logic";
 import { RejillaVideos } from "./rejilla-videos";
 
 import { CerrarSesion } from "../cerrar-sesion";
+import { itemsMenuCuenta } from "../cuenta-logica";
 import { formatearMarcador, type Idioma } from "@/lib/formato";
 import type { FuncionT } from "@/textos/plantilla";
 import { textos, textosClienteDeLaPeticion, type Textos } from "@/textos/servidor";
@@ -188,6 +189,8 @@ export async function PerfilVista({
   colorNombre,
   puedeTocar = false,
   userId,
+  rol = null,
+  esCuentaEmpresa = false,
 }: {
   /** Nombre visible (opcional). Si falta, el `handle` hace de nombre. */
   displayName: string | null;
@@ -233,15 +236,27 @@ export async function PerfilVista({
   puedeTocar?: boolean;
   /** Id del dueño del perfil, para el toque. Solo viaja cuando hay botón que montar. */
   userId?: string;
+  /**
+   * Rol y tipo de cuenta de la SESIÓN, solo en el perfil PROPIO (PNV): deciden si sale la entrada al
+   * panel. Quien decide es `itemsMenuCuenta`, el mismo que el menú del avatar de escritorio.
+   */
+  rol?: string | null;
+  esCuentaEmpresa?: boolean;
 }) {
   // Identidad (modelo TikTok/YouTube): el displayName manda; el @handle va debajo y solo si hay
   // displayName (si no, el @handle ES el nombre prominente). Fuente única: `NombreUsuario`.
   const nombre = textoNombre(displayName, handle);
   const conHandle = conHandleSecundario(displayName);
-  const [t, textosRejilla] = await Promise.all([
+  const [t, tCuenta, textosRejilla] = await Promise.all([
     textos("perfil"),
+    textos("cuenta"),
     textosClienteDeLaPeticion(["perfilVideos"] as const),
   ]);
+  // LA PUERTA AL PANEL EN MÓVIL (PNV): la MISMA entrada que el menú del avatar de escritorio, salida
+  // de la MISMA función. Aquí no se escribe ningún rol.
+  const entradaPanel = esPropio
+    ? itemsMenuCuenta(true, esCuentaEmpresa, rol).find((i) => i.id === "panel")
+    : undefined;
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
       <div className="lg:grid lg:grid-cols-[320px_1fr] lg:gap-8">
@@ -401,6 +416,18 @@ export async function PerfilVista({
                 {/* Tema claro/oscuro: SOLO MÓVIL, por lo mismo que los avisos — en escritorio está en
                     la barra superior, y en móvil no hay barra donde ponerlo. */}
                 <ConmutadorTemaServidor conTexto className="mt-3 lg:hidden" />
+                {/* PANEL DE ADMINISTRACIÓN: SOLO MÓVIL, por lo mismo que los avisos — en escritorio
+                    está en el menú del avatar, y en móvil no hay barra superior (PNV). */}
+                {entradaPanel?.href ? (
+                  <Boton
+                    href={entradaPanel.href}
+                    variante="secundario"
+                    className="mt-3 w-full py-3 lg:hidden"
+                    data-entrada-panel
+                  >
+                    {tCuenta("opcion_panel")}
+                  </Boton>
+                ) : null}
                 {/* Cerrar sesión: acción de cuenta de baja jerarquía (fantasma). Aquí es la vía que
                     alcanza el MÓVIL, donde no hay barra superior con menú. */}
                 <CerrarSesion className="mt-3" />

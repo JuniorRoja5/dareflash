@@ -75,6 +75,8 @@ export default async function PerfilPage() {
       esPropio
       esVip={esVip}
       colorNombre={perfil.colorNombre}
+      rol={user.role}
+      esCuentaEmpresa={user.esCuentaEmpresa}
     />
   );
 }

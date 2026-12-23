@@ -47,7 +47,7 @@ vi.mock("@/app/(app)/(shell)/usar-cerrar-sesion", () => ({
 import { MenuCuenta } from "@/app/(app)/(shell)/menu-cuenta";
 import PanelLayout from "@/app/panel/layout";
 
-const NOMBRE = "Abre la web principal sin cerrar tu sesión";
+const NOMBRE = "Ir a la web: abre la web principal sin cerrar tu sesión";
 
 describe("PNV · «Ir a la web» en la cabecera del panel", () => {
   it.each(["ADMIN", "MODERATOR"])(

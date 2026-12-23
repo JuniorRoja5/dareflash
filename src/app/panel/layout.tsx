@@ -29,8 +29,12 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-/** El nombre accesible (y el `title`) de «Ir a la web»: dice que la sesión sigue abierta. */
-const NOMBRE_IR_A_LA_WEB = "Abre la web principal sin cerrar tu sesión";
+/**
+ * El nombre accesible (y el `title`) de «Ir a la web»: EMPIEZA por el texto visible (WCAG 2.5.3: quien
+ * usa control por voz dice lo que ve) y añade que la sesión sigue abierta. El mismo en móvil, donde
+ * solo se ve el icono.
+ */
+const NOMBRE_IR_A_LA_WEB = "Ir a la web: abre la web principal sin cerrar tu sesión";
 
 /** Una casa: la web principal. Decorativo; el nombre lo lleva el enlace. */
 function IconoWeb() {
