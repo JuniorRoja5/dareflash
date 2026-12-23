@@ -2,6 +2,7 @@ import "server-only";
 
 import { notFound, redirect } from "next/navigation";
 
+import { ROL_MINIMO_PANEL } from "@/lib/permisos";
 import { AuthError, requireRole } from "@/server/auth/rbac";
 import type { SessionUser } from "@/server/auth/session";
 
@@ -12,7 +13,8 @@ export const PANEL_PATH = "/panel";
 
 /**
  * GUARD DEL SHELL (lo llama el layout -> cubre TODO el subárbol). Exige MODERATOR o superior: el panel
- * dejó de ser exclusivo del administrador cuando existieron moderadores de verdad.
+ * dejó de ser exclusivo del administrador cuando existieron moderadores de verdad. El rol mínimo vive en
+ * `ROL_MINIMO_PANEL` (`lib/permisos`) porque el menú de cuenta de la web lo lee también (PNV).
  *
  *   - UNAUTHENTICATED -> a login, con vuelta al panel tras entrar.
  *   - FORBIDDEN / no verificado -> a "/", SIN revelar que el panel existe (ni 404 ni mensaje de admin).
@@ -24,7 +26,7 @@ export const PANEL_PATH = "/panel";
  */
 export async function protegerPanel(): Promise<SessionUser> {
   try {
-    return await requireRole("MODERATOR");
+    return await requireRole(ROL_MINIMO_PANEL);
   } catch (e) {
     if (e instanceof AuthError && e.code === "UNAUTHENTICATED") {
       redirect(`/entrar?siguiente=${encodeURIComponent(PANEL_PATH)}`);

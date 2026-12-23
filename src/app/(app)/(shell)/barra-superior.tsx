@@ -56,7 +56,7 @@ export function BarraSuperior({
         {usuario && !esCuentaEmpresa ? <CampanaNotificaciones /> : null}
 
         {/* Menú de cuenta (avatar + chevron -> desplegable real con "Cerrar sesión") */}
-        <MenuCuenta usuario={usuario} esCuentaEmpresa={esCuentaEmpresa} />
+        <MenuCuenta usuario={usuario} esCuentaEmpresa={esCuentaEmpresa} rol={rol} />
       </div>
     </header>
   );

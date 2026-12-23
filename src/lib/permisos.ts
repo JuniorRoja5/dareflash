@@ -19,6 +19,19 @@ export function alcanzaRol(rolSesion: string, rolMinimo: string): boolean {
   return tiene >= exige;
 }
 
+/**
+ * QUIÉN ENTRA AL PANEL: el rol mínimo, en UN sitio. Lo exige `protegerPanel` (el guard del layout del
+ * panel, la protección de verdad) y lo lee el menú de cuenta de la web para decidir si ofrece la entrada
+ * «Panel de administración» (PNV). Si el menú tuviera su propia lista, el día que cambie quién entra al
+ * panel el enlace se ofrecería a quien rebota, o se le escondería a quien entra.
+ */
+export const ROL_MINIMO_PANEL = "MODERATOR" as const;
+
+/** ¿Este rol entra al panel? Por jerarquía: MODERATOR y ADMIN. Un rol desconocido o ninguno, no. */
+export function puedeEntrarAlPanel(rol: string | null | undefined): boolean {
+  return rol != null && alcanzaRol(rol, ROL_MINIMO_PANEL);
+}
+
 /** Forma mínima del usuario para decidir permisos: rol + los flags por-usuario. */
 export interface UsuarioPermisos {
   role: string; // "USER" | "MODERATOR" | "ADMIN" (de la sesión o de Prisma)

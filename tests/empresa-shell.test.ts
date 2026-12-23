@@ -294,7 +294,7 @@ describe("el tipo de cuenta sale de la SESIÓN y llega a cada pieza", () => {
     expect(shell).toMatch(/esCuentaEmpresa=\{user\?\.esCuentaEmpresa \?\? false\}/);
     expect(barra).toMatch(/<CtaCrear rol=\{rol\} esCuentaEmpresa=\{esCuentaEmpresa\} \/>/);
     expect(barra).toMatch(
-      /<MenuCuenta usuario=\{usuario\} esCuentaEmpresa=\{esCuentaEmpresa\} \/>/,
+      /<MenuCuenta usuario=\{usuario\} esCuentaEmpresa=\{esCuentaEmpresa\} rol=\{rol\} \/>/,
     );
     expect(barra).toMatch(/usuario && !esCuentaEmpresa \? <CampanaNotificaciones \/>/);
   });

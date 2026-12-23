@@ -29,6 +29,29 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
+/** El nombre accesible (y el `title`) de «Ir a la web»: dice que la sesión sigue abierta. */
+const NOMBRE_IR_A_LA_WEB = "Abre la web principal sin cerrar tu sesión";
+
+/** Una casa: la web principal. Decorativo; el nombre lo lleva el enlace. */
+function IconoWeb() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4 shrink-0"
+      aria-hidden
+    >
+      <path d="M4 10.5 12 4l8 6.5" />
+      <path d="M6 9v10h12V9" />
+      <path d="M10 19v-5h4v5" />
+    </svg>
+  );
+}
+
 /**
  * LAYOUT del PANEL DE ADMIN — FUERA del (shell) de usuario (sin barra/nav de feed/retos/buscar). Guard
  * ESTRUCTURAL en un solo punto: `protegerPanel()` (requireRole ADMIN) protege TODO el subárbol; un
@@ -87,6 +110,22 @@ export default async function PanelLayout({ children }: { children: ReactNode })
           <span className="hidden max-w-[40ch] truncate text-sm text-text-dim sm:inline">
             {nombre}
           </span>
+          {/* IR A LA WEB (PNV): el admin entra directo al panel y no tenía forma de ver la web con su
+              sesión, solo «Salir». A "/" y no a una página concreta: así el proxy decide móvil o
+              escritorio y el idioma por la preferencia guardada, sin reglas nuevas. Botón secundario
+              de la cabecera, como «Salir». EN MÓVIL CABE: a 390 px la palabra no entra junto al resto
+              (ver arriba), así que se queda el icono con el MISMO nombre accesible; nunca un icono
+              sin nombre. */}
+          <Link
+            href="/"
+            data-ir-a-la-web
+            title={NOMBRE_IR_A_LA_WEB}
+            aria-label={NOMBRE_IR_A_LA_WEB}
+            className="flex min-h-[40px] items-center gap-2 rounded-sm border border-line px-3 text-sm font-medium text-text-dim transition-colors duration-150 ease-mechanical hover:bg-raised hover:text-text sm:px-4"
+          >
+            <IconoWeb />
+            <span className="hidden sm:inline">Ir a la web</span>
+          </Link>
           <SalirPanel />
         </div>
       </header>

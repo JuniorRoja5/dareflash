@@ -68,10 +68,13 @@ const CLASE_ITEM =
 export function MenuCuenta({
   usuario,
   esCuentaEmpresa = false,
+  rol = null,
 }: {
   usuario: { nombre: string; imagen: string | null; puntos: number } | null;
   /** Cuenta de EMPRESA: su menú (portal + cuenta) y su avatar SIN anillo de nivel. */
   esCuentaEmpresa?: boolean;
+  /** Rol de la sesión: decide si sale la entrada al panel (`itemsMenuCuenta`). */
+  rol?: string | null;
 }) {
   const t = useTextos("cuenta");
   const [abierto, setAbierto] = useState(false);
@@ -80,7 +83,7 @@ export function MenuCuenta({
   useCerrarDesplegable(ref, abierto, cerrar);
   const { salir, cargando, error } = useCerrarSesion(useFrasesSalir());
 
-  const items = itemsMenuCuenta(usuario !== null, esCuentaEmpresa);
+  const items = itemsMenuCuenta(usuario !== null, esCuentaEmpresa, rol);
 
   return (
     <div ref={ref} className="relative">

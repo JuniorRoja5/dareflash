@@ -17,6 +17,27 @@ describe("itemsMenuCuenta", () => {
     expect(items.find((i) => i.id === "logout")?.href).toBeUndefined();
   });
 
+  it("PNV · ADMIN y MODERATOR -> «Panel de administración» a /panel, justo antes de cerrar sesión", () => {
+    for (const rol of ["ADMIN", "MODERATOR"]) {
+      const items = itemsMenuCuenta(true, false, rol);
+      expect(items.map((i) => i.id)).toEqual(["perfil", "editar", "panel", "logout"]);
+      expect(items.find((i) => i.id === "panel")?.href).toBe("/panel");
+    }
+  });
+
+  it("PNV · un USER, un rol desconocido o sin rol: sin entrada al panel", () => {
+    for (const rol of ["USER", "SUPERADMIN", null]) {
+      expect(itemsMenuCuenta(true, false, rol).some((i) => i.id === "panel")).toBe(false);
+    }
+  });
+
+  it("PNV · una cuenta de EMPRESA no la ve (su menú es el del portal), ni un invitado", () => {
+    for (const rol of ["USER", "ADMIN", "MODERATOR"]) {
+      expect(itemsMenuCuenta(true, true, rol).some((i) => i.id === "panel")).toBe(false);
+      expect(itemsMenuCuenta(false, false, rol).some((i) => i.id === "panel")).toBe(false);
+    }
+  });
+
   it("invitado -> SOLO entrar (nunca 'cerrar sesión')", () => {
     const items = itemsMenuCuenta(false);
     expect(items.map((i) => i.id)).toEqual(["entrar"]);

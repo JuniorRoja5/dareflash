@@ -38,6 +38,7 @@ export const en = conMarcasConocidas({
     opcion_editar: "Edit profile and account",
     opcion_empresa: "My business",
     opcion_cuenta: "Account",
+    opcion_panel: "Admin panel",
     opcion_logout: "Log out",
     opcion_entrar: "Log in",
     cerrando: "Logging out…",
