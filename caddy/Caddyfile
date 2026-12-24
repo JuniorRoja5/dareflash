@@ -73,26 +73,48 @@
 		#    el video se sube como fichero, no se graba en el navegador.
 		Permissions-Policy "accelerometer=(), autoplay=(self), camera=(), display-capture=(), encrypted-media=(self), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(self), usb=()"
 
-		# CSP en REPORT-ONLY: NO bloquea nada, solo AVISA en la consola del navegador de lo que
-		# bloquearia. Es el paso previo obligatorio: pasar a enforce sin saber el conjunto exacto de
-		# origenes romperia la reproduccion o el login sin avisar.
+		# CSP BLOQUEANTE (P9). Paso de Report-Only a bloquear DESPUES de medirla con un navegador real
+		# (informe del 24 dic 2026): esta misma politica dio 0 violaciones en 324 navegaciones locales
+		# (todas las rutas, es/en/de, claro y oscuro, invitado, participante, empresa y admin con el
+		# panel) y en produccion con video real. Si algo se rompe en produccion, la vuelta atras es
+		# desplegar el SHA anterior: `deploy.sh` recarga tambien el Caddyfile de ese commit.
 		#
-		# ORIGENES ABIERTOS, uno a uno y por que:
-		#  - `img-src ... data:` -> los posters del CDN y los data: URI de iconos inline.
-		#  - `media-src ... blob:` -> hls.js reproduce por MediaSource: el <video> apunta a un blob:,
-		#    no a una URL. Sin `blob:` no se ve NADA. El host del CDN es para el HLS NATIVO de Safari,
-		#    que si apunta al .m3u8 directamente.
-		#  - `worker-src ... blob:` -> hls.js demultiplexa en un Web Worker que crea desde un blob.
-		#  - `connect-src` -> el CDN (playlist y segmentos, que pide hls.js con su loader propio) y
-		#    `video.bunnycdn.com`, que es el endpoint TUS al que el navegador sube el video DIRECTO.
-		#  - `script-src 'unsafe-inline'` -> Next inyecta scripts en linea para arrancar React y el
-		#    payload RSC. Quitarlo exige nonces por peticion; es el trabajo previo a poner enforce.
-		#  - `frame-ancestors 'none'` -> lo mismo que X-Frame-Options, en la version moderna.
+		# ES LA UNICA CSP: ni Next ni el proxy ponen otra. Dos politicas en una respuesta se aplican LAS
+		# DOS (el navegador exige que pase cada una), asi que una segunda seria una rotura silenciosa.
 		#
-		# El host del CDN esta FIJADO a proposito (no un comodin `*.b-cdn.net`, que valdria para la
-		# zona de cualquier otro cliente de Bunny). Debe coincidir con `BUNNY_CDN_HOSTNAME` del .env;
-		# si no coincidiera, la verificacion en vivo lo vera como violacion reportada, no como rotura.
-		Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: https://vz-d313c251-6e3.b-cdn.net; media-src 'self' blob: https://vz-d313c251-6e3.b-cdn.net; worker-src 'self' blob:; connect-src 'self' https://vz-d313c251-6e3.b-cdn.net https://video.bunnycdn.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
+		# DIRECTIVA A DIRECTIVA, y por que:
+		#  - `default-src 'self'` -> lo que no se nombra abajo, solo de nuestro origen.
+		#  - `script-src 'self' 'unsafe-inline'` -> Next inyecta scripts en linea (el payload RSC) y el
+		#    layout pone el de la zona. Quitar 'unsafe-inline' exige nonces por peticion (opcion a del
+		#    informe, fuera de esta pieza). Sin 'unsafe-eval': ni React ni Next lo usan en produccion.
+		#  - `style-src 'self' 'unsafe-inline'` -> los atributos `style` (variables de fuente, retrasos de
+		#    animacion). Un nonce no cubriria atributos.
+		#  - `img-src 'self' <CDN>` -> avatares y portadas (nuestras) y los posters de Bunny. SIN `data:`:
+		#    la medicion no encontro ninguna imagen data:.
+		#  - `media-src 'self' blob: <CDN>` -> hls.js reproduce por MediaSource: el <video> apunta a un
+		#    blob:. Sin `blob:` no se ve NADA. El CDN es para el HLS NATIVO de ultimo recurso, que apunta
+		#    al .m3u8 directamente.
+		#  - `connect-src 'self' <CDN> video.bunnycdn.com` -> la playlist y los segmentos (con su token,
+		#    que pide el loader propio de hls.js) y el endpoint TUS al que el navegador sube el video
+		#    DIRECTO.
+		#  - `worker-src 'self'` -> hoy no hay ningun worker (hls.js/light, el ESM, no crea el suyo), asi
+		#    que ya no se abre `blob:`. 'self' deja sitio al service worker de la P3.
+		#  - `manifest-src 'self'` -> el manifiesto de la web instalable (P3), solo nuestro.
+		#  - `font-src 'self'` -> las fuentes se sirven desde el repositorio. SIN `data:`.
+		#  - `frame-src 'none'` -> no embebemos nada: Stripe y Didit son navegaciones de pagina completa.
+		#  - `frame-ancestors 'none'` -> nadie nos embebe; lo mismo que X-Frame-Options, version moderna.
+		#  - `form-action 'self'`, `base-uri 'none'`, `object-src 'none'` -> un formulario, un <base> o un
+		#    <object> inyectados no pueden mandar datos fuera ni cambiar de donde se cargan los scripts.
+		#
+		# El host del CDN esta FIJADO a proposito (no un comodin `*.b-cdn.net`, que valdria para la zona de
+		# cualquier otro cliente de Bunny). Debe coincidir con `BUNNY_CDN_HOSTNAME` del .env: si no
+		# coincidiera, ahora el video NO se veria.
+		Content-Security-Policy "default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' https://vz-d313c251-6e3.b-cdn.net; media-src 'self' blob: https://vz-d313c251-6e3.b-cdn.net; worker-src 'self'; manifest-src 'self'; connect-src 'self' https://vz-d313c251-6e3.b-cdn.net https://video.bunnycdn.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'"
+
+		# AISLAMIENTO DE VENTANA (P9): una ventana de otro origen que abramos, o que nos abra, no conserva
+		# la referencia (`window.opener`) a la nuestra. No rompe nada: no abrimos ventanas emergentes, y
+		# Stripe y Didit son navegaciones en la misma pestana.
+		Cross-Origin-Opener-Policy "same-origin"
 
 		# El nombre y la version del servidor no ayudan a nadie salvo a quien busca vulnerabilidades.
 		-Server

@@ -21,7 +21,7 @@
  *
  * Fija las DECISIONES; la cobertura de "llega a todas las respuestas" es de esos `curl`.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -41,7 +41,8 @@ describe("Caddyfile · cabeceras de seguridad presentes", () => {
     ["Referrer-Policy", /Referrer-Policy\s+"strict-origin-when-cross-origin"/],
     ["Permissions-Policy", /Permissions-Policy\s+"[^"]+"/],
     ["Strict-Transport-Security", /Strict-Transport-Security\s+"max-age=\d+"/],
-    ["Content-Security-Policy-Report-Only", /Content-Security-Policy-Report-Only\s+"[^"]+"/],
+    ["Content-Security-Policy", /^\s*Content-Security-Policy\s+"[^"]+"/m],
+    ["Cross-Origin-Opener-Policy", /Cross-Origin-Opener-Policy\s+"same-origin"/],
   ])("%s", (_nombre, patron) => {
     expect(CONFIG).toMatch(patron);
   });
@@ -82,38 +83,97 @@ describe("Caddyfile · HSTS conservador (aún no es irreversible)", () => {
   });
 });
 
-describe("Caddyfile · la CSP no puede romper la app", () => {
-  const csp = /Content-Security-Policy-Report-Only\s+"([^"]+)"/.exec(CONFIG)?.[1] ?? "";
+/**
+ * LA CSP BLOQUEANTE (P9). Se pasó de Report-Only a bloquear después de medirla con un navegador real
+ * (0 violaciones en todas las rutas, roles, idiomas y temas, y con vídeo real). Lo que se fija aquí:
+ * que hay UNA sola política, que bloquea, y que es EXACTAMENTE la medida. Una directiva que se abre
+ * (un `data:` que vuelve, un comodín) no rompe nada y nadie lo ve; una que se cierra rompe la app en
+ * producción. Las dos son cambios que tienen que pasar por aquí a propósito.
+ */
+describe("Caddyfile · la CSP bloqueante (P9)", () => {
+  /** Todas las líneas de CONFIGURACIÓN que ponen una CSP, de cualquier variante. */
+  const lineasCsp = CONFIG.split("\n").filter((l) => /^\s*Content-Security-Policy/i.test(l));
+  const csp = /^\s*Content-Security-Policy\s+"([^"]+)"/m.exec(CONFIG)?.[1] ?? "";
+  /** La política como mapa directiva -> fuentes, en el orden en que se escriben. */
+  const directivas = Object.fromEntries(
+    csp
+      .split(";")
+      .map((d) => d.trim())
+      .filter(Boolean)
+      .map((d) => {
+        const [nombre = "", ...fuentes] = d.split(/\s+/);
+        return [nombre, fuentes.join(" ")];
+      }),
+  );
 
-  it("va en REPORT-ONLY: nunca en enforce sin conocer el conjunto exacto de orígenes", () => {
-    expect(csp).not.toBe("");
-    // Que no exista la variante que SÍ bloquea. Ponerla sin haber visto los reportes es el fallo.
-    expect(CONFIG).not.toMatch(/^\s*Content-Security-Policy\s+"/m);
+  const CDN = "https://vz-d313c251-6e3.b-cdn.net";
+  const POLITICA: Record<string, string> = {
+    "default-src": "'self'",
+    "base-uri": "'none'",
+    "object-src": "'none'",
+    "frame-src": "'none'",
+    "frame-ancestors": "'none'",
+    "form-action": "'self'",
+    "img-src": `'self' ${CDN}`,
+    "media-src": `'self' blob: ${CDN}`,
+    "worker-src": "'self'",
+    "manifest-src": "'self'",
+    "connect-src": `'self' ${CDN} https://video.bunnycdn.com`,
+    "script-src": "'self' 'unsafe-inline'",
+    "style-src": "'self' 'unsafe-inline'",
+    "font-src": "'self'",
+  };
+
+  it("hay EXACTAMENTE una CSP en el Caddyfile, y es la que BLOQUEA (no Report-Only)", () => {
+    expect(lineasCsp, lineasCsp.join("\n")).toHaveLength(1);
+    expect(lineasCsp[0]).toMatch(/^\s*Content-Security-Policy\s+"/);
+    expect(CONFIG).not.toMatch(/Content-Security-Policy-Report-Only/i);
+  });
+
+  it("la política es EXACTAMENTE la medida, directiva a directiva (ni una más, ni una menos)", () => {
+    expect(directivas).toEqual(POLITICA);
   });
 
   it.each([
-    // hls.js reproduce por MediaSource: el <video> apunta a un blob:, no a una URL. Sin esto, negro.
-    ["media-src con blob:", /media-src[^;]*\bblob:/],
-    // hls.js demultiplexa en un Web Worker creado desde un blob.
-    ["worker-src con blob:", /worker-src[^;]*\bblob:/],
-    // La playlist y los segmentos los pide hls.js al CDN de Bunny.
-    ["connect-src con el CDN", /connect-src[^;]*b-cdn\.net/],
-    // La subida del vídeo va DIRECTA del navegador al endpoint TUS de Bunny.
-    ["connect-src con el endpoint TUS", /connect-src[^;]*video\.bunnycdn\.com/],
-    // Los pósters del CDN.
-    ["img-src con el CDN", /img-src[^;]*b-cdn\.net/],
-    // Next inyecta scripts en línea para arrancar React y el payload RSC.
-    ["script-src permite lo que Next necesita", /script-src[^;]*'unsafe-inline'/],
-  ])("permite lo que la app SÍ usa: %s", (_nombre, patron) => {
-    expect(csp).toMatch(patron);
-  });
-
-  it("prohíbe el framing también por CSP (además del X-Frame-Options)", () => {
-    expect(csp).toMatch(/frame-ancestors 'none'/);
+    ["img-src", "data:"],
+    ["font-src", "data:"],
+    ["worker-src", "blob:"],
+    ["script-src", "'unsafe-eval'"],
+  ])("%s NO abre %s (medido: nada lo usa)", (directiva, fuente) => {
+    expect(directivas[directiva] ?? "").not.toContain(fuente);
   });
 
   it("no abre el CDN con un comodín (valdría para la zona de cualquier otro cliente de Bunny)", () => {
-    expect(csp).not.toMatch(/\*\.b-cdn\.net/);
+    expect(csp).not.toMatch(/\*/);
+  });
+
+  it("control: el lector de directivas ve la política (si no, la igualdad no mediría nada)", () => {
+    expect(Object.keys(directivas).length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+/**
+ * UN SOLO SITIO. La CSP vive en Caddy, que ve TODAS las respuestas. Si Next o el proxy pusieran otra,
+ * el navegador aplicaría las DOS a la vez y la más estrecha rompería en silencio lo que la otra deja.
+ */
+describe("la CSP no se pone en ningún otro sitio", () => {
+  function ficheros(dir: string): string[] {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const ruta = join(dir, e.name);
+      if (e.isDirectory()) return e.name === "generated" ? [] : ficheros(ruta);
+      return /\.(ts|tsx|js|mjs)$/.test(e.name) ? [ruta] : [];
+    });
+  }
+
+  it("ni next.config.ts ni nada de src/ escribe una Content-Security-Policy", () => {
+    const culpables = [join(RAIZ, "next.config.ts"), ...ficheros(join(RAIZ, "src"))].filter((f) =>
+      /content-security-policy/i.test(readFileSync(f, "utf8")),
+    );
+    expect(culpables.map((f) => f.slice(RAIZ.length + 1))).toEqual([]);
+  });
+
+  it("control: el recorrido de src/ ve ficheros", () => {
+    expect(ficheros(join(RAIZ, "src")).length).toBeGreaterThan(100);
   });
 });
 
